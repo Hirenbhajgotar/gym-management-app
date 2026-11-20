@@ -40,6 +40,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Enables bidirectional terminal synchronization and remote user display name storage.
 
 ### Changed
+- **Per-Gym Permission Cache Lifecycle & Write-Path Invalidation**:
+  - Removed the per-request `forgetCachedPermissions()` call from `TeamsPermission` middleware; the 24-hour per-gym Spatie permission cache now survives across requests instead of being deleted and rebuilt from the database on every web request.
+  - Made `TeamPermissionRegistrar::setPermissionsTeamId()` idempotent (Model-to-key normalization, no-op for an unchanged team id) and stabilized `$baseCacheKey` so cache keys keep exactly one `.gym.<id>` segment.
+  - Replaced eager `$user->load('roles')` with lazy `$user->unsetRelation('roles')`; role checks still resolve under the current tenant because `HasRoles::roles()` filters by team id at query time.
+  - Cache invalidation stays on write paths (`BasePermissionsPage::save()` flushes the current gym key; `SyncPermissionsCommand` flushes all variants) and is pinned by new tests for warm-cache reads, team switching, and gym-owner staff permission edits.
+  - See [ADR-0014](docs/adr/adr-0014-per-gym-permission-cache-lifecycle-and-write-path-invalidation.md).
 - **Idle Polling Telemetry Demoted to Debug**:
   - Demoted empty poll logging in `AdmsController::getRequest()` from `Log::info()` to `Log::debug()`, eliminating 10,000–30,000 lines/day of log noise per terminal in production.
 
