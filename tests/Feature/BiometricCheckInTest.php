@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvidersEnum;
 use App\Enums\DefaultRole;
 use App\Enums\PaymentStatus;
+use App\Events\Reports\AttendanceStatsUpdated;
+use App\Models\Attendances;
 use App\Models\BiometricConsent;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -324,6 +328,173 @@ class BiometricCheckInTest extends TestCase
             ->assertJson(['error' => 'Webhook signature is not configured for this device']);
     }
 
+    public function test_device_native_webhook_check_in_records_provider_metadata(): void
+    {
+        $nativeToken = 'native-metadata-token-12345';
+        $nativeDevice = BiometricDevice::factory()
+            ->withToken($nativeToken)
+            ->withWebhookSecret(self::WEBHOOK_SECRET)
+            ->create([
+                'gym_id' => $this->gym->id,
+                'status' => BiometricDeviceStatusEnum::Active,
+                'provider_type' => null,
+                'purpose' => BiometricDevicePurpose::DoorAccess,
+            ]);
+
+        $member = $this->activeMemberWithConsent();
+
+        $this->postSignedWebhook("/api/v1/biometric/webhook/{$nativeToken}", [
+            'member_id' => $member->id,
+        ])->assertOk();
+
+        $attendance = Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('device_id', $nativeDevice->id)
+            ->firstOrFail();
+
+        $this->assertSame('device_native', $attendance->provider_type);
+        $this->assertSame($nativeDevice->device_type, $attendance->biometric_type?->value);
+        $this->assertSame('granted', $attendance->check_in_result);
+        $this->assertEquals(1.0, (float) $attendance->confidence_score);
+        $this->assertEquals(1.0, (float) $attendance->liveness_score);
+        $this->assertSame('127.0.0.1', $attendance->check_in_ip);
+    }
+
+    public function test_device_native_check_in_broadcasts_attendance_stats_after_commit(): void
+    {
+        Event::fake([AttendanceStatsUpdated::class]);
+
+        $nativeToken = 'native-observer-token-12345';
+        BiometricDevice::factory()
+            ->withToken($nativeToken)
+            ->withWebhookSecret(self::WEBHOOK_SECRET)
+            ->create([
+                'gym_id' => $this->gym->id,
+                'status' => BiometricDeviceStatusEnum::Active,
+                'provider_type' => null,
+                'purpose' => BiometricDevicePurpose::AttendanceOnly,
+            ]);
+
+        $member = $this->activeMemberWithConsent();
+
+        $this->postSignedWebhook("/api/v1/biometric/webhook/{$nativeToken}", [
+            'member_id' => $member->id,
+        ])->assertOk();
+
+        Event::assertDispatched(
+            AttendanceStatsUpdated::class,
+            fn (AttendanceStatsUpdated $event): bool => $event->gymId === $this->gym->id
+        );
+    }
+
+    public function test_repeated_device_native_webhook_punch_same_day_is_deduplicated(): void
+    {
+        $nativeToken = 'native-dedupe-token-12345';
+        BiometricDevice::factory()
+            ->withToken($nativeToken)
+            ->withWebhookSecret(self::WEBHOOK_SECRET)
+            ->create([
+                'gym_id' => $this->gym->id,
+                'status' => BiometricDeviceStatusEnum::Active,
+                'provider_type' => null,
+                'purpose' => BiometricDevicePurpose::AttendanceOnly,
+            ]);
+
+        $member = $this->activeMemberWithConsent();
+
+        $this->postSignedWebhook("/api/v1/biometric/webhook/{$nativeToken}", [
+            'member_id' => $member->id,
+        ])->assertOk();
+
+        // The anti-passback lock is a separate, short-lived Redis guard. Clear it
+        // so the second punch reaches the shared creator's one-per-day dedupe.
+        $this->clearAntiPassbackLock($member);
+
+        $this->postSignedWebhook("/api/v1/biometric/webhook/{$nativeToken}", [
+            'member_id' => $member->id,
+        ])->assertOk();
+
+        $this->assertSame(1, $this->todayAttendanceCount($member));
+    }
+
+    public function test_repeated_device_native_rest_punch_same_day_is_deduplicated(): void
+    {
+        $nativeToken = 'native-rest-dedupe-token-999';
+        BiometricDevice::factory()
+            ->withToken($nativeToken)
+            ->create([
+                'gym_id' => $this->gym->id,
+                'status' => BiometricDeviceStatusEnum::Active,
+                'provider_type' => null,
+                'purpose' => BiometricDevicePurpose::AttendanceOnly,
+            ]);
+
+        $member = $this->activeMemberWithConsent();
+
+        $this->withHeaders(['Authorization' => 'Bearer ' . $nativeToken])
+            ->postJson('/api/v1/biometric/check-in', ['gym_member_id' => $member->id])
+            ->assertOk();
+
+        $this->clearAntiPassbackLock($member);
+
+        $this->withHeaders(['Authorization' => 'Bearer ' . $nativeToken])
+            ->postJson('/api/v1/biometric/check-in', ['gym_member_id' => $member->id])
+            ->assertOk();
+
+        $this->assertSame(1, $this->todayAttendanceCount($member));
+    }
+
+    public function test_device_native_denials_keep_audit_rows_for_door_and_attendance_only_devices(): void
+    {
+        $member = GymMember::factory()->create([
+            'gym_id' => $this->gym->id,
+            'membership_start' => now()->subMonths(2),
+            'membership_end' => now()->subDays(5),
+            'payment_status' => PaymentStatus::COMPLETED,
+            'is_frozen' => false,
+        ]);
+
+        BiometricConsent::query()->create([
+            'gym_member_id' => $member->id,
+            'gym_id' => $this->gym->id,
+            'version' => '1.0',
+            'ip_address' => '127.0.0.1',
+            'consented_at' => now(),
+        ]);
+
+        foreach ([BiometricDevicePurpose::DoorAccess, BiometricDevicePurpose::AttendanceOnly] as $purpose) {
+            $token = 'denial-audit-' . $purpose->value . '-token-123';
+            $device = BiometricDevice::factory()
+                ->withToken($token)
+                ->withWebhookSecret(self::WEBHOOK_SECRET)
+                ->create([
+                    'gym_id' => $this->gym->id,
+                    'status' => BiometricDeviceStatusEnum::Active,
+                    'provider_type' => null,
+                    'purpose' => $purpose,
+                ]);
+
+            $this->postSignedWebhook("/api/v1/biometric/webhook/{$token}", [
+                'member_id' => $member->id,
+            ])->assertForbidden();
+
+            $this->assertDatabaseHas('attendances', [
+                'gym_id' => $this->gym->id,
+                'device_id' => $device->id,
+                'check_in_result' => 'denied',
+                'denial_reason' => 'membership_expired',
+            ]);
+
+            if ($purpose === BiometricDevicePurpose::DoorAccess) {
+                $this->assertDatabaseHas('attendances', [
+                    'device_id' => $device->id,
+                    'door_status' => 'locked',
+                    'door_denial_reason' => 'membership_expired',
+                ]);
+            }
+        }
+    }
+
     /**
      * Post a webhook payload signed the way a provisioned device signs it.
      *
@@ -337,5 +508,41 @@ class BiometricCheckInTest extends TestCase
         return $this->postJson($uri, $payload, [
             'X-Signature' => 'sha256=' . hash_hmac('sha256', (string) json_encode($payload), self::WEBHOOK_SECRET),
         ]);
+    }
+
+    private function activeMemberWithConsent(): GymMember
+    {
+        $member = GymMember::factory()->create([
+            'gym_id' => $this->gym->id,
+            'membership_start' => now()->subMonth(),
+            'membership_end' => now()->addMonth(),
+            'payment_status' => PaymentStatus::COMPLETED,
+            'is_frozen' => false,
+        ]);
+
+        BiometricConsent::query()->create([
+            'gym_member_id' => $member->id,
+            'gym_id' => $this->gym->id,
+            'version' => '1.0',
+            'ip_address' => '127.0.0.1',
+            'consented_at' => now(),
+        ]);
+
+        return $member;
+    }
+
+    private function clearAntiPassbackLock(GymMember $member): void
+    {
+        app(RedisBiometricCacheService::class)->releaseAntiPassbackLock($this->gym->id, $member->id);
+    }
+
+    private function todayAttendanceCount(GymMember $member): int
+    {
+        return Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('attendanceable_id', $member->id)
+            ->where('attendanceable_type', GymMember::class)
+            ->whereDate('check_in_time', today())
+            ->count();
     }
 }
