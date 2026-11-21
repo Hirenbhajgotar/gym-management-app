@@ -66,6 +66,7 @@ class AttendanceCheckInCreator
                 'offline_id' => $data->offlineId,
                 'synced_at' => $data->syncedAt,
                 'check_in_ip' => $data->sourceIp,
+                'note' => $data->note,
             ]);
 
             $attendance->load('attendanceable');

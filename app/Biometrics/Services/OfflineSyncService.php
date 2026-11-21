@@ -6,6 +6,7 @@ namespace App\Biometrics\Services;
 
 use App\Biometrics\BiometricProviderRegistry;
 use App\Biometrics\Contracts\BiometricProvider;
+use App\Biometrics\DTOs\AttendanceCheckInData;
 use App\Biometrics\DTOs\BiometricSample;
 use App\Biometrics\DTOs\TemplateRef;
 use App\Enums\AttendanceStatus;
@@ -22,7 +23,8 @@ class OfflineSyncService
         protected BiometricProviderRegistry $registry,
         protected AntiSpoofGuard $antiSpoofGuard,
         protected MembershipGuard $membershipGuard,
-        protected FraudDetector $fraudDetector
+        protected FraudDetector $fraudDetector,
+        protected AttendanceCheckInCreator $attendanceCheckInCreator
     ) {}
 
     /**
@@ -311,26 +313,43 @@ class OfflineSyncService
             ? "Offline event older than {$maxTtlHours} hours. Requires manager review."
             : ($isSuspicious ? 'Suspicious offline duplicate check-in flagged for review.' : null);
 
-        $attendance = $gymMember->attendances()->create([
-            'gym_id' => $device->gym_id,
-            'check_in_time' => $capturedAt,
-            'status' => AttendanceStatus::Present,
-            'check_in_method' => 'biometric',
-            'device_id' => $device->id,
-            'offline_id' => $offlineId,
-            'biometric_type' => $event['biometric_type'] ?? $device->device_type ?? 'face',
-            'provider_type' => $providerType ?? $device->provider_type?->value,
-            'confidence_score' => $event['confidence_score'] ?? null,
-            'liveness_score' => $event['liveness_score'] ?? null,
-            'check_in_result' => $checkInResult,
-            'synced_at' => now(),
-            'note' => $note,
-        ]);
+        // All three biometric paths open their check-in through the shared
+        // creator, so the one-check-in-per-member-per-gym-per-day rule also
+        // applies to replayed offline punches. The captured-at time stays the
+        // check-in time; only the sync time is stamped with the current time.
+        $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
+            member: $gymMember,
+            gymId: $device->gym_id,
+            device: $device,
+            punchTime: $capturedAt,
+            biometricType: $event['biometric_type'] ?? $device->device_type ?? 'face',
+            providerType: $providerType ?? $device->provider_type?->value,
+            confidenceScore: isset($event['confidence_score']) ? (float) $event['confidence_score'] : null,
+            livenessScore: isset($event['liveness_score']) ? (float) $event['liveness_score'] : null,
+            checkInResult: $checkInResult,
+            offlineId: $offlineId,
+            syncedAt: now(),
+            shouldCreateAttendance: $device->shouldCreateAttendance(),
+            note: $note,
+        ));
+
+        if ($creation->outcome !== 'created' || $creation->attendance === null) {
+            // The creator deduplicated a distinct offline punch for a check-in
+            // already opened on this member/gym/day. Access is still accepted.
+            return [
+                'offline_id' => $event['offline_id'] ?? $offlineId,
+                'status' => 'accepted',
+                'attendance_id' => null,
+                'is_suspicious' => false,
+                'already_synced' => true,
+                'duplicate_suppressed' => true,
+            ];
+        }
 
         return [
             'offline_id' => $event['offline_id'] ?? $offlineId,
             'status' => $isOverTtl ? 'requires_review' : 'accepted',
-            'attendance_id' => $attendance->id,
+            'attendance_id' => $creation->attendance->id,
             'is_suspicious' => $isSuspicious,
             'requires_review' => $isOverTtl,
         ];
