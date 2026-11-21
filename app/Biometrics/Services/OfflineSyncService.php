@@ -333,14 +333,31 @@ class OfflineSyncService
             note: $note,
         ));
 
-        if ($creation->outcome !== 'created' || $creation->attendance === null) {
-            // The creator deduplicated a distinct offline punch for a check-in
-            // already opened on this member/gym/day. Access is still accepted.
+        if ($creation->outcome === 'failed') {
+            // The write failed after the punch was verified. This is not a
+            // duplicate — the device must not retry, but the response must
+            // not claim the event was already synced either.
             return [
                 'offline_id' => $event['offline_id'] ?? $offlineId,
-                'status' => 'accepted',
+                'status' => $isOverTtl ? 'requires_review' : 'accepted',
                 'attendance_id' => null,
-                'is_suspicious' => false,
+                'is_suspicious' => $isSuspicious,
+                'requires_review' => $isOverTtl,
+                'write_failed' => true,
+            ];
+        }
+
+        if ($creation->outcome !== 'created' || $creation->attendance === null) {
+            // The creator deduplicated a distinct offline punch for a check-in
+            // already opened on this member/gym/day. Access is still accepted,
+            // but the review signals computed for this punch must survive the
+            // suppression so stale or suspicious events stay visible to staff.
+            return [
+                'offline_id' => $event['offline_id'] ?? $offlineId,
+                'status' => $isOverTtl ? 'requires_review' : 'accepted',
+                'attendance_id' => $creation->attendance?->id,
+                'is_suspicious' => $isSuspicious,
+                'requires_review' => $isOverTtl,
                 'already_synced' => true,
                 'duplicate_suppressed' => true,
             ];

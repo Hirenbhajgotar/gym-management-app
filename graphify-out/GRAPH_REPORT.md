@@ -1,17 +1,17 @@
-# Graph Report - gym-app  (2026-11-21)
+# Graph Report - biometric-review-fixes  (2026-11-22)
 
 ## Corpus Check
-- 2714 files · ~2,009,197 words
+- 2720 files · ~2,013,799 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 165 file(s) not represented in the graph (top: .csv 107, (none) 27, .css 14)
+- Unclassified: 166 file(s) not represented in the graph (top: .csv 107, (none) 28, .css 14)
 
 ## Summary
-- 42154 nodes · 78982 edges · 4536 communities (1533 shown, 3003 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 6155 edges (avg confidence: 0.87)
+- 42223 nodes · 79242 edges · 4566 communities (1584 shown, 2982 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 6177 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `71f2d144`
+- Built from commit: `90863b78`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -31,7 +31,7 @@
 - filament-laravel-pulse.js
 - app/storage/framework/views/c57ab9b15a36e7867ec59c62007a8823.blade.php
 - BiometricDeviceResource
-- Attendances
+- Door Access Control
 - Request
 - Illuminate\Database\Schema\Blueprint
 - stat/chart.js
@@ -43,8 +43,8 @@
 - Filament\Forms\Components\Section
 - app/.cursor/environment.json
 - Laravel 13 Best Practices - Complete Guide
-- .error
-- TwilioMessagingService
+- Subscription
+- Illuminate\Contracts\Queue\ShouldQueue
 - DB
 - Queue
 - markdown-editor.js
@@ -53,16 +53,16 @@
 - .lock
 - deleteInDirection
 - Schema
-- .filled
+- Permissions Auto-Discovery Refactor
 - select.js
-- BiometricDevice
+- Illuminate\Http\Request
 - TeamPermissionRegistrar
-- Dt
+- qm
 - constructor
 - BiometricEnrollmentSyncTest
 - RevenueReports.php
-- WhatsAppTemplate
-- .forget
+- ProcessMetaTemplateWebhook
+- MemberReports
 - Laravel 13 Best Practices - Complete Guide
 - Laravel 13 Best Practices - Complete Guide
 - Laravel 13 Best Practices - Complete Guide
@@ -71,9 +71,9 @@
 - draw
 - .call
 - .agents/skills/ui-ux-pro-max/scripts/design_system.py
-- Admin/Resources/WhatsAppTemplateResource.php
-- Illuminate\Support\Str
-- Cache
+- WhatsAppTemplate
+- Country
+- Config
 - requestRender
 - Gym Management Software with CRM Rules for Kilo Code AI Agent
 - Vt
@@ -84,24 +84,24 @@
 - file-upload.js
 - AppServiceProvider
 - FollowUpsRelationManager.php
-- MetaWhatsAppProvider.php
+- AdmsDeviceCommand
 - GymMemberImport
 - Good Example
 - View
 - Eloquent
 - ImportWhatsAppTemplatesJob
 - ExpenseBudget
-- MetaTemplateService
+- TenantSocialConfig
 - _ide_helper.php
 - Gt
 - GymObserver
-- TwilioContext
+- Cache
 - lsp-253506b4f266ebf3.php
 - DurationMonth
 - Cn
 - Context
-- D
-- Broadcast.php
+- I
+- Carbon\Carbon
 - BasePolicy
 - .test
 - BiometricLogRedactor
@@ -115,7 +115,7 @@
 - Route
 - updateElements
 - ye
-- Ht
+- r
 - WhatsAppBillingService
 - Debugbar
 - Storage
@@ -125,31 +125,31 @@
 - TailwindConfigGenerator
 - QRAttendance
 - _a
-- ExpenseReportsCluster.php
+- ExpenseStatus
 - TODOs
 - te
 - scan.py
-- InvoiceablePayment
+- Payment
 - ot
-- TwilioAccountManager
+- AdmsEventService
 - Log
 - MemberReportExport.php
-- Illuminate\Support\Collection
+- ExpenseReportsCluster
 - TwilioWhatsAppProvider
 - Redirect
 - P
 - I
 - ErrorReportService
-- Page
-- BM25
+- CheckInService
+- .opencode/skills/design/scripts/logo/core.py
 - .sanitizeError
 - .make
 - .agents/skills/ui-ux-pro-max/scripts/core.py
 - Artisan
 - Illuminate\Database\Eloquent\Model
-- Filament\Forms\Form
+- .filled
 - Verification Strategy
-- .check
+- BiometricConsentTest
 - .createAndDispatch
 - MeasurementsRelationManager.php
 - Laravel Boost Guidelines
@@ -157,7 +157,7 @@
 - TODOs
 - dateRangeComponent.js
 - .opencode/skills/ui-ux-pro-max/scripts/core.py
-- re
+- .agents/skills/ui-ux-pro-max/scripts/validate_data.py
 - notifications.js
 - .flexible
 - formatDateTimeFromString
@@ -198,22 +198,22 @@
 - AdmsRebootDeviceCommandTest
 - filament-phone-input.js
 - Brand Guidelines v1.0
-- MembershipPlan
+- Illuminate\Support\Collection
 - require
 - Pulse
 - Brand Guidelines v1.0
-- BM25
+- .agents/skills/design-system/scripts/slide_search_core.py
 - color
 - .deprovision
 - color
 - Canvas Design System
 - Process
 - Canvas Design System
-- LeadReports.php
-- WhatsAppCreditService
+- LeadReports
+- MembershipExpiryNotification
 - Prerequisites
 - Gym Management System - Google Gemini Code Assistant Context
-- Illuminate\Contracts\Queue\ShouldQueue
+- Illuminate\Notifications\Messages\MailMessage
 - Prerequisites
 - package.json
 - spacing
@@ -226,45 +226,45 @@
 - Form & Input Components
 - Tailwind CSS Responsive Design
 - ProcessTwilioTemplateWebhook
-- GymMemberImporter
+- TrainerAttendanceResource
 - Filament\Actions\Exports\Models\Export
 - createLocationRangeFromDOMRange
 - WhatsAppPhoneNumber
-- r
+- updateElements
 - constructor
 - Form & Input Components
 - Tailwind CSS Responsive Design
-- GymRevenueChart
-- ec
+- .opencode/skills/ui-ux-pro-max/scripts/tests/test_design_system_mode.py
+- BiometricErasureLifecycleRound4Test
 - button
 - What You Must Do When Invoked
 - e
 - app/.sisyphus/plans/refactor-whatsapp-template-resource.md
 - Vite
 - button
-- BM25
+- .opencode/skills/design/scripts/cip/core.py
 - Typography Specifications
 - .agents/skills/ui-ux-pro-max/scripts/tests/test_design_system_mode.py
-- Component
+- DashboardCacheService
 - $e
 - Form Field Components
 - scan.js
 - Typography Specifications
 - yl
 - app/.sisyphus/plans/whatsapp-template-import.md
-- Filament\Clusters\Cluster
+- Number
 - Common System Designs
 - .fake
 - Bad Example
 - x
 - WhatsAppProviderInterface
-- BaseChartWidget
+- .delete
 - Laravel Best Practices (Cross-Cutting)
 - Laravel Best Practices (Cross-Cutting)
 - BiometricErasureHardeningTest
 - BiometricEnrollArchiveDenialTest
 - app/.sisyphus/plans/embedded-signup-refactor.md
-- WhatsAppTemplateService
+- TemplateFieldMapper
 - Logo Usage Rules
 - Component Specifications
 - .agents/skills/design-system/scripts/html-token-validator.py
@@ -277,13 +277,13 @@
 - app/.sisyphus/plans/whatsapp-provider-interface.md
 - app/.sisyphus/plans/whatsapp-setup-refactor.md
 - shadcn/ui Accessibility Patterns
-- .config
+- TODOs
 - .opencode/skills/design-system/scripts/fetch-background.py
 - radius
 - Building Blocks of Scalable Systems
 - steps
 - Oi
-- PaymentCompleted Failure — Subscription Never Created (Reliability Fix)
+- SubscriptionService
 - ADR-0012: Biometric Terminal Remote Reboot GUI Action, Asynchronous Queueing, and Multi-Tenant Completion Notification
 - Illuminate\Database\Migrations\Migration
 - WhatsApp Broadcast Scaling & Performance Plan
@@ -294,9 +294,9 @@
 - gray
 - Testing Resources
 - app/.sisyphus/plans/whatsapp-owner-superadmin-provider.md
-- ExpenseCategory
+- Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit
 - Mail
-- ImportTenantWhatsAppTemplates
+- it
 - gray
 - PulseDashboard.php
 - OfflineQueueManager
@@ -318,14 +318,14 @@
 - States and Variants
 - Reliability and Operations
 - UI Styling Skill
-- de
-- SQLite for the Test Suite — Feasibility Research
+- D
+- .lockForUpdate
 - app/.sisyphus/plans/whatsapp-embedded-signup-fix.md
 - TODOs
 - WARP.md
 - TwilioWhatsAppService
 - ZKTeco / eSSL MB20 ADMS User Name Synchronization: Deep Research, Findings & Solution
-- .createFromRegistrationData
+- ManageUserRoleCommand
 - BiometricTemplate
 - code:bash (php artisan queue:work --tries=3 --timeout=90)
 - Flow Analysis: {file_path}
@@ -364,7 +364,7 @@
 - Workflow
 - createNodes
 - Biometric Device Door Lock/Unlock Implementation Plan
-- pathlib
+- json
 - WhatsApp Per-Tenant Provider Selection Plan
 - FanOutBiometricConsentRequestsJob
 - Biometric Consent System — FluxFitness
@@ -385,19 +385,19 @@
 - Z
 - Biometric Consent System — FluxFitness
 - Blog Share Functionality Implementation Plan
-- .format
-- .tearDown
+- ErrorReportService.php
+- BiometricErasureRound5RemediationTest
 - .agents/skills/design-system/scripts/generate-slide.py
 - Back-of-the-Envelope Estimation
 - BiometricSchemaMigrationTest
 - GSD Runbook
 - Project Context
-- ScheduledReport
+- ExpenseDetailsSheet
 - AdminPanelProvider.php
-- BaseTableWidget
+- BaseWidget
 - ErrorReportResource
-- EditRecord
-- TODOs
+- AdmsDeviceCommandResource
+- RolesAndPermissionsService
 - _setCountry
 - Sitemap Generation with Spatie Laravel Sitemap
 - WhatsAppChannel
@@ -412,7 +412,7 @@
 - Database Design and Scaling
 - Quick Reference
 - WhatsApp Provider: Owner vs Super-Admin Implementation Plan
-- ExchangeRateService
+- .get
 - Quick Reference
 - Quick Reference
 - Flux
@@ -436,7 +436,7 @@
 - app/.sisyphus/plans/filament-otp-input.md
 - .opencode/skills/ui-ux-pro-max/scripts/tests/test_core_data_quality.py
 - with
-- InstagramLeadProcessor
+- WhatsAppCreditTransactionEnum
 - Relation
 - Routing by Task Type
 - fontSize
@@ -459,7 +459,7 @@
 - TemplateSubmissionResult
 - C
 - preload
-- J
+- p1
 - Gym Management System — Feature Overview & Catalog
 - Brand Consistency Checklist
 - CIP Mockup Prompt Engineering
@@ -468,17 +468,17 @@
 - .has
 - with
 - GEMINI.md
-- support.js
+- En
 - Brand Consistency Checklist
 - CIP Mockup Prompt Engineering
 - Color Semantics
-- InvoiceService
+- fn
 - .agents/skills/ui-ux-pro-max/scripts/tests/test_core.py
 - app/.sisyphus/plans/sitemap-generator.md
 - code:block1 (Wave 1 (Start Immediately — foundation):)
 - Response
 - web.php
-- GymOwnerRegister
+- Twilio Phone Number Cost Surcharge
 - ReportGoal
 - Design
 - PROJECT_RULES.md — GSD Canonical Rules
@@ -492,17 +492,17 @@
 - .ai/skills/phpunit-best-practices/SKILL.md
 - Blog
 - BirthdayNotification
-- AdmsAuthenticationAndTenancyTest
+- RebootBiometricDeviceAction
 - ImportDefaultPermissionsJob
 - .cursor/skills/phpunit-best-practices/SKILL.md
 - Filament v5 — Actions
 - .github/skills/phpunit-best-practices/SKILL.md
-- BiometricDeviceResource.php
+- AUTH
 - Biometric Check-in Flow
 - TodaysBirthdaysWidgetTest
 - Session File Manifest
 - OCR Review Workflow
-- Filament\Forms\Form
+- StateResource
 - WhatsApp Setup Page Refactor Plan
 - Fix phone_number_sid Storage Issue
 - E0
@@ -512,15 +512,15 @@
 - Design Principles
 - ee
 - Relation Managers
-- Cookie
+- Mail
 - Relation Managers
 - Schedule
 - notifyEditorElement
-- CreditManagementInterface
+- DatabaseWithoutRefreshDatabaseTest
 - G
 - notifyEditorElement
 - WhatsAppBillingModeEnum
-- Meta WhatsApp Template Status Webhook
+- BackfillAdmsCommKeyHashesCommandTest.php
 - app/.sisyphus/plans/stitch-blog-implementation.md
 - app/.sisyphus/plans/meta-whatsapp-refactor.md
 - Relation Managers
@@ -586,8 +586,8 @@
 - Tailwind CSS Development
 - CatalogRefreshTest
 - color-picker.js
-- TemplatePicker
-- WabaMigrationService
+- AdmsReclaimSummaryTest
+- WhatsAppBroadcastRecipientStatusEnum
 - Form Field Components
 - p
 - _bindDropdownListeners
@@ -608,14 +608,14 @@
 - Filament v5 — Resources
 - Filament v5 — Tables
 - Livewire Components
-- .agents/skills/design-system/scripts/fetch-background.py
+- csv
 - Biometric ADMS Push Protocol
 - Token Optimization Guide
 - require-dev
 - Filament v5 — Resources
 - Filament v5 — Tables
 - Livewire Components
-- ExpenseFactory.php
+- WabaMigration
 - Filament v5 — Resources
 - Filament v5 — Tables
 - Livewire Components
@@ -630,7 +630,7 @@
 - Layout Patterns
 - Tailwind Integration
 - Layout Patterns
-- RegisterGym
+- .clearCache
 - Add Meta Keywords Field to CMS Pages
 - .agents/skills/brand/references/update.md
 - reviews
@@ -639,7 +639,7 @@
 - Token Architecture
 - card
 - Good Example
-- CreateManager
+- Filament Permission Auto-Discovery
 - Routing & API Resources
 - Quick Reference
 - app/.sisyphus/plans/blog-seo-detail-redesign.md
@@ -653,12 +653,12 @@
 - Filament\Forms\Components\Wizard\Step
 - Routing & API Resources
 - Quick Reference
-- .set
+- DoorControlDualModeTest
 - ADR-0001: Biometric Hardware, Access Control, and Verification System Architecture
-- .disk
+- Partial Payments & Installment Tracking for Gym Members
 - UserRoleAssignmentSeederOptimizedTest
 - Good Example
-- SetupWizardSchema.php
+- .hasWelcomeCredits
 - Routing & API Resources
 - Quick Reference
 - Good Example
@@ -678,24 +678,24 @@
 - Filament v5 — Actions
 - QR Code Attendance
 - Draft: WhatsAppProviderInterface Refactor - Interface Segregation
-- WebhookTestController
+- .has
 - ShadcnInstaller
 - Draft: QR Code Attendance System
 - Final Verification Wave — RESULTS
 - Acquire Codebase Knowledge
-- SummaryStatCard
+- WhatsAppTransactionResource
 - Primitive Tokens
 - .agents/skills/design-system/scripts/validate-tokens.cjs
 - .agents/skills/design-system/templates/design-tokens-starter.json
 - Flux UI Development
 - e
-- OtpInput
+- LoginActivityService
 - Testing
 - getLength
 - 4.4: Apply Laravel Architecture Patterns
 - Testing
 - steps
-- PaymentForm
+- ADR-006: WhatsApp Broadcast Architecture
 - Flux UI Development
 - 6. Bugs & Anti-Patterns
 - 4.4: Apply Laravel Architecture Patterns
@@ -737,7 +737,7 @@
 - Laravel Code Review Skill (Comprehensive)
 - Entry Types
 - laravel-filament
-- .hasRealCommKeyHash
+- BiometricDevice
 - ManagerCreate
 - Laravel Code Review Skill (Comprehensive)
 - Entry Types
@@ -752,7 +752,7 @@
 - Flux UI Development
 - AdmsDeviceCommandResendTest
 - ADDED Requirements
-- Gemini Adapter
+- Claude Adapter
 - ProvisionBiometricWebhookSecretsTest
 - DatePresets
 - Illuminate\Database\Eloquent\Factories\Factory
@@ -784,7 +784,7 @@
 - Eloquent ORM
 - Authentication & Permissions
 - Sections
-- .user
+- Filament\Forms\Get
 - Artisan
 - .cursor/mcp.json
 - 10. Laravel-Specific Deep Patterns
@@ -797,15 +797,15 @@
 - .createDefaultTenantRolesAndAssignPermissions
 - 3. Deep Research Across Open-Source Packages & Protocol Repositories
 - Expense
-- .clearTemplateRefCache
+- Auto-Discovery of Default Role Permissions
 - 10. Laravel-Specific Deep Patterns
 - 11. Review Checklist by File Type
 - 5. Runtime Error Prevention
 - Eloquent ORM
 - Sections
 - Volt Development
-- ne
-- Atomic state API (preferred)
+- n
+- commands/map.md
 - Accessibility Engineer Reviewer
 - AI Engineer Reviewer
 - Anders Hejlsberg — Reviewer
@@ -840,7 +840,7 @@
 - TestShadcnInstaller
 - Volt Development
 - TestWebStackFreshness
-- QRCodeManager.php
+- Plan: Check-Out QR Code Implementation
 - pulse/dashboard.blade.php
 - BlogCategoryEnum
 - ChurnRiskService
@@ -855,9 +855,10 @@
 - CmsPage
 - TestTailwindConfigGenerator
 - Sections
+- BiometricLogRedactor.php
 - Filament v5 — Panels, Navigation & Theming
 - PHPUnit Best Practices
-- ld
+- sn
 - UserRoleAssignmentSeederFeatureTest
 - Make the Docker local environment fast (Option A)
 - Sections
@@ -866,8 +867,8 @@
 - PHPUnit Best Practices
 - .maxAttempts
 - AzureFaceProvider
-- Plan: GymMember Phone Not Nullable, Unique — Email Nullable
-- WhatsApp Services, Controllers & Commands
+- ValidEmailDomain
+- WhatsAppPhoneNumberStatusEnum
 - ResourceAccessTest
 - .table
 - ADR-0011: Biometric ADMS Remote Reboot, Embedded GUI Cache Synchronization, and In-Flight Safeguards
@@ -884,13 +885,13 @@
 - .relationship
 - Design for Subscription View Action
 - BiometricTemplateDeliveredScopeTest
-- WhatsAppBroadcastRecipient
+- WhatsAppUsageLogStatusEnum
 - Core Sections (Required)
 - Good Example
 - expandSelectionInDirection
 - .agents/skills/laravel-best-practices/rules/arch-service-classes.md
 - Filament v5 — Table Filters
-- RolePermissionsStatsWidget
+- ManagerResource
 - WhatsApp Setup Step 3 — Phone Number Source Selection
 - Flux UI Development
 - Eloquent ORM
@@ -907,14 +908,15 @@
 - .ai/skills/laravel-best-practices/rules/arch-service-classes.md
 - Filament v5 — Table Filters
 - 5.1: Execution Protocol
-- .agents/skills/ui-ux-pro-max/scripts/search.py
-- .mapStatus
+- .createAndDispatch
+- Summary: WhatsApp Template DTO Refactoring — Security Review
 - _plans.blade.php
+- Form Field Components
 - .cursor/skills/laravel-best-practices/rules/arch-service-classes.md
 - Filament v5 — Table Filters
 - 5.1: Execution Protocol
 - RequestContactResource.php
-- buildTicks
+- Ge
 - ImportTenantWhatsAppTemplatesTest
 - .github/skills/laravel-best-practices/rules/arch-service-classes.md
 - `door_events` — Field Reference
@@ -924,8 +926,8 @@
 - copilot-instructions.md
 - Biometric Consent System
 - Steps
-- .fromCounts
-- BM25
+- .download
+- .opencode/skills/design-system/scripts/slide_search_core.py
 - ADR-0006: Biometric ADMS Legacy Hardware Endpoint, ASPX Routing, and Transport Compatibility
 - Good Example
 - Slides Reference
@@ -956,7 +958,7 @@
 - Filament v5 — Notifications
 - Filament v5 — Widgets
 - BaseAttendanceStats
-- BM25
+- ReceptionistResource
 - Good Example
 - Good Example
 - Good Example
@@ -964,22 +966,22 @@
 - Filament v5 — Notifications
 - error-report-modal
 - Filament v5 — Widgets
-- FollowUpReminderNotification
-- ConnectExistingWabaAction
-- BaseStatsOverviewWidget
+- BaseTenantNotification
+- Added
+- AdmsDeviceCommandFactory.php
 - Slides Reference
 - HTML Slide Template
 - HTML Slide Template
 - r
 - Add Subscription View Action
 - Draft: WhatsApp Per-Tenant Provider Selection
-- GymMemberAttendanceResource
+- BaseAttendanceResource
 - BiometricDeviceFactory
 - Complete Tech Stack & Exact Versions
 - Create Architectural Decision Record
 - .agents/skills/laravel-best-practices/rules/controller-api-resources.md
-- GymHealthScoreService.php
-- Do Things the Laravel Way
+- Tailwind CSS
+- RecurringFrequency
 - Crypt
 - ADR-0016: Per-Gym ADMS Credential Deletion Buffer Setting
 - The #1 Source of Bugs: Action Namespaces
@@ -991,12 +993,12 @@
 - FilamentColor
 - WhatsAppTemplateStatusMapperTest
 - .ai/skills/laravel-best-practices/rules/controller-api-resources.md
-- Do Things the Laravel Way
-- 2026_10_31_000000_set_null_on_delete_for_biometric_templates_enrolled_by_device_id.php
+- ExpenseReports
+- 2026_10_31_000200_keep_adms_command_ledger_after_device_deletion.php
 - TwilioNumberSurchargeTest
 - BaseExcelImport
 - The #1 Source of Bugs: Action Namespaces
-- .lockForUpdate
+- GuardsArchivedOwner
 - ADR-0010: Biometric ADMS OPERLOG Handling, BioTime Standard USERINFO Struct Wire Serialization, and UTF-8 Charset
 - SummaryStatCardTest
 - Issue tracker: GitHub
@@ -1007,7 +1009,7 @@
 - 3. Database Transactions
 - 9. Testing Patterns
 - The #1 Source of Bugs: Action Namespaces
-- mutationIsSignificant
+- RequestOriginResolver
 - .github/skills/laravel-best-practices/rules/controller-api-resources.md
 - 13. Deep Analysis Checklist
 - 2. Race Conditions & Concurrency
@@ -1028,18 +1030,17 @@
 - Open Code Review - Agent Instructions
 - Slides
 - WelcomeNotification
-- WhatsAppSetup
 - Draft: Blog Management System Implementation
 - Draft: Fix phone_number_sid Storage Issue
 - Complete Tech Stack & Exact Versions
-- _notify
-- Do Things the Laravel Way
+- getDatasetMeta
+- ExpensePaymentMethod
 - phase_recommendations
 - WhatsAppAccountBillingModeTest
 - RequestContact
 - Brand Guidelines Template
-- Draft: WhatsApp EmbeddedSignup Flow Refactoring
-- ValidEmailDomain
+- BiometricDeviceObserver
+- WhatsApp Observers & Notifications
 - .agents/skills/laravel-best-practices/rules/arch-action-classes.md
 - .agents/skills/laravel-best-practices/rules/arch-dto-pattern.md
 - .agents/skills/laravel-best-practices/rules/arch-event-driven.md
@@ -1110,8 +1111,8 @@
 - .ai/skills/laravel-best-practices/rules/validation-custom-rules.md
 - .ai/skills/laravel-best-practices/rules/validation-form-requests.md
 - DeletionTerminalisation
-- GymMemberAttendanceResource.php
-- ReportGoalResource
+- S
+- Subscription & Payment System Redesign — Work Plan
 - capabilities
 - AdmsProtocolTest
 - psr-4
@@ -1148,12 +1149,12 @@
 - 7. Security Patterns
 - BillingModeStepTest
 - Complete Tech Stack & Exact Versions
-- WabaSetupSession
+- GPT & Open Source Models Adapter
 - EditGymProfileTest
 - app
-- BlogFactory.php
+- BiometricReceiptStatusEnum
 - Staff Panel Permission Gating - Final Test Results
-- 2025_12_15_134259_add_invoice_columns_to_payments_table.php
+- ErrorCategory
 - redis
 - ADR-003: Consent Before Enrollment
 - .table
@@ -1162,20 +1163,20 @@
 - .queueList
 - jobs
 - ADR-0013: Biometric ADMS USERINFO Clean Wire Format and Name Persistence
-- .applyScope
+- SubscriptionStatus
 - CrossTenantTest
 - True
 - Core Sections (Required)
 - Form Field Components
 - ADR-004: QR Code Attendance Architecture
-- BillingModeStepTest
+- WhatsappDashboard
 - .copyScript
 - WhatsAppAccount
-- ErrorReportMarkdownProjectionTest
-- BM25
-- ManageTrainers.php
+- Filament\Actions\Imports\Models\Import
+- UserResource
+- RequestDemo
 - BiometricCheckInTest
-- .every_step_returns_a_step_instance
+- `attendances` — Field Reference
 - ShareableReportLink
 - RolesAndPermissionsServiceImportDefaultPermissionsTest
 - ReportCacheService
@@ -1184,29 +1185,29 @@
 - 2026_10_13_000000_create_gym_member_archive_permissions.php
 - label
 - True
-- GymRevenueChart.php
+- date-time-picker.js
 - label
-- Filament\Forms\Components\Component
-- TemplatePreview
+- AdmsSafeAcknowledgementTest
+- Do Things the Laravel Way
 - .agents/skills/ui-ux-pro-max/scripts/reasoning_contract.py
-- li
-- ResourceAccessTest
+- BM25
+- TODOs
 - GenerateFavicons
 - 2025_05_05_125737_rename_state_id_column_in_cities.php
 - acquire-codebase-knowledge/SKILL.md
-- MemberPayment
+- .transaction
 - .opencode/skills/ui-ux-pro-max/scripts/reasoning_contract.py
 - ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login
 - phpmyadmin
-- `gym_members` — Field Reference
-- ValidEmailDomainTest.php
+- EditManager
+- WhatsAppPackageResource
 - WhatsappDashboardTest
-- Draft: Permissions Auto-Discover Refactor
+- AdmsLeaseDispatchPollTest
 - Core Sections (Required)
 - contents
 - BaseImporter
-- AdmsDeviceCommand
-- TODOs
+- .toAdmsCommandString
+- Do Things the Laravel Way
 - ue
 - .createForGym
 - env
@@ -1214,16 +1215,16 @@
 - gemini-scheduled-triage.yml
 - gemini-triage.yml
 - LeadSource
-- Laravel Boost Guidelines
+- Do Things the Laravel Way
 - ProcessLogo
 - fast_coder
-- Biometric name blanks after software re-enroll — root cause (device 6 / EUF7262500413)
-- 2026_04_13_000000_add_qr_code_checkout_token_to_gyms_table.php
+- Biometric display name blank after software enrolment — fresh, code-and-log-only findings
+- BM25
 - Translation Rules
 - .handleFailedRows
 - triage-labels.md
 - BackfillBiometricConsentNotificationSettingMigrationTest
-- ListGymMemberAttendances
+- BiometricOfflineSyncCreatorTest
 - Fe
 - 2026_10_31_000100_add_user_table_to_adms_device_commands_table.php
 - .github/skills/laravel-best-practices/rules/arch-action-classes.md
@@ -1258,7 +1259,7 @@
 - laravel-boost
 - Parallel Execution Waves
 - Brand Guidelines Template
-- qn
+- e
 - UserNotificationObserver
 - ADR-004: Biometric ADMS Push Protocol and Hardware Lifecycle Management
 - ADDED Requirements
@@ -1267,18 +1268,18 @@
 - dispatch
 - gemini-invoke.yml
 - Core Sections (Required)
-- Work Objectives
+- RequestCallbackAction
 - permissions
 - review
 - 2026_05_28_165130_add_batch_id_to_whatsapp_broadcasts.php
 - GenerateSvgLogo
-- Payment
-- CreateTrainer
+- RevenueStatsUpdated
+- .create
 - 📑 Table of Contents
 - ADR-002: Door Access Attendance Integrity
 - web
-- DashboardMemberAttendance
-- ValidPhone
+- BlogListing
+- ExpenseCategoryResource
 - 2025_04_15_155640_add_order_column_to_plan_features_table.php
 - TeamsPermission
 - Quick Reference
@@ -1286,38 +1287,38 @@
 - Laravel Intelligent Refactor Skill
 - Quick Reference
 - Quick Reference
-- Laravel Boost
-- n
+- BaseEmployeeExporter
+- Review Focus
 - 2025_05_10_161433_add_trainer_id_to_gym_members_table.php
-- 2026_03_31_175200_add_unique_constraint_to_whatsapp_templates_table.php
+- RequestContactFactory
 - 2025_07_18_162802_add_category_in_permissions.php
 - additional_context
 - additional_context
 - env
 - env
 - steps
-- 2025_04_20_154701_add_new_gym_membership_plan_id_in_gym_members.php
+- vl
 - additional_context
 - `biometric_devices` — Field Reference
 - env
-- ReportApiTest
+- Gemini Adapter
 - 2026_09_23_133154_add_adms_columns_to_biometric_devices_table.php
 - 2025_07_19_055437_add_display_name_and_description_in_permissions.php
-- 2025_10_10_080355_add_plan_id_to_gyms_table.php
+- TestGeneratedConfigIsValidJs
 - BlogDetail
-- TemplateCardTest.php
-- 2025_10_10_144622_remove_subscription_fields_from_gyms_table.php
-- 2025_11_24_122015_add_profile_photo_in_users.php
-- 2025_05_03_160716_create_activity_log_table.php
+- Review Focus
+- BiometricTemplateSyncStatusEnum.php
+- ErrorPriority
+- .getCheckoutQrCodeUrl
 - 2025_12_30_162911_add_latest_payment_at_to_gym_members_table.php
-- 2026_01_08_092808_remove_weight_height_from_gym_members_table.php
+- GymMemberExporter.php
 - reasoning
 - 2026_01_21_071829_change_twilio_columns_in_notification_settings_table.php
 - standard
 - 2026_03_14_000000_add_channel_sender_sid_to_whatsapp_phone_numbers_table.php
-- 2026_03_23_120003_add_biometric_columns_to_attendances_table.php
+- BiometricDeviceFactory.php
 - 2026_05_11_175525_drop_waba_mode_from_whatsapp_accounts_table.php
-- 2026_07_06_203337_add_discount_fields_to_member_payments_table.php
+- TestGeneratedConfigIsValidJs
 - 2026_05_22_220632_add_phone_number_surcharge_to_whatsapp_credit_transactions.php
 - 2026_05_29_000001_add_status_index_to_whatsapp_broadcasts.php
 - 2026_07_02_164437_add_unique_member_per_gym_to_gym_members_table.php
@@ -1329,39 +1330,39 @@
 - .ai/skills/frontend-design/SKILL.md
 - BiometricConsentGiven
 - WhatsAppTemplateStatusMapper
-- 2025_04_18_143451_update_gym_members_table_rename_plan_id.php
+- _row_identities
 - 2026_09_19_214637_add_token_hash_to_biometric_devices_table.php
 - Livewire
 - 2025_05_09_151642_add_index_of_status_in_states.php
-- 2026_09_25_100000_add_adms_comm_key_hash_to_biometric_devices_table.php
+- FeedbackResource
 - 2026_10_03_000001_add_hardware_confirmed_at_to_biometric_templates_table.php
 - firecrawl-mcp
 - laravel-boost
 - .cursor/skills/frontend-design/SKILL.md
-- 2026_10_16_000000_add_erasure_obligation_to_biometric_templates_table.php
+- GymLiveAttendance
 - 2026_10_17_000100_add_cloud_erasure_cooldown_to_biometric_templates_table.php
 - db
-- kn
+- .canSendMessage
 - environment
 - .hasTable
-- BiometricDeviceBulkDeleteAuthorizationTest
-- .test_legacy_invoice_number_backward_compatibility
+- TwilioService
+- 2026_01_31_180001_consolidate_expense_categories_to_system_defaults.php
 - triage
-- .make
-- ExportServiceProvider
+- CRITICAL: Required Artifacts (Must Create In Order)
+- Illuminate\Support\ServiceProvider
 - .github/skills/frontend-design/SKILL.md
 - For /graphify query
 - triage
 - steps
 - Builder
-- AssignedMembersColumn.php
-- BiometricConsentFactory
-- GymOwnerFactory
-- 2026_09_28_120000_add_adms_comm_key_salt_to_biometric_devices_table.php
-- Real-time Features with Laravel Reverb
+- Atomic state API (preferred)
+- co
+- _row_identities
+- BiometricConfigReaderTest.php
+- BiometricSingleAttendanceCreatorTest
 - laravel-boost
-- CommKeyAliasStripping
-- Factory
+- .agents/skills/design/scripts/logo/search.py
+- .opencode/skills/design/scripts/logo/search.py
 - T
 - .agents/skills/design/references/slides-create.md
 - Categories
@@ -1428,16 +1429,19 @@
 - .agents/skills/phpunit-best-practices/rules/_template.md
 - .agents/skills/slides/references/create.md
 - .ai/skills/laravel-best-practices/rules/eloquent-vector-search.md
-- Performance & Optimization Guidelines
-- 2025_06_14_170825_add_slug_to_gyms_table.php
+- InteractionType
+- MaritalStatusEnum
 - Gym Management Software with CRM Rules for Kilo Code AI Agent
-- Error Handling & Logging
-- Form Validation Patterns
+- NotificationVerificationStatusEnum
+- SocialPlatform
+- WabaMigrationStatusEnum
 - _notify
-- 2025_10_11_095836_add_grace_period_ends_at_to_subscriptions_table.php
-- Core Sections (Required)
-- Core Sections (Required)
+- WabaSetupSessionStatusEnum
+- LeadReportExport
+- .getCheckInQrCodeUrl
+- BiometricDeProvisionOutcome
 - .cursor/skills/laravel-best-practices/rules/eloquent-vector-search.md
+- TrainerImporter.php
 - Categories
 - Overview
 - .ai/skills/phpunit-best-practices/rules/attr-covers-class.md
@@ -1686,13 +1690,14 @@
 - code:bash ($(cat graphify-out/.graphify_python) -c ")
 - code:bash ($(cat graphify-out/.graphify_python) -c ")
 - code:bash ($(cat graphify-out/.graphify_python) -c ")
-- 2026_01_03_135244_add_logo_to_gyms_table.php
+- whatsapp_phone_numbers
 - PHASE 6: Final Verification (REGRESSION CHECK)
 - PHASE 6: Final Verification (REGRESSION CHECK)
 - _ide_helper_models.php
 - Part B - Semantic extraction (parallel subagents)
 - For /graphify path
-- Review Focus
+- Phase 0: Session State Verification (ALWAYS DO FIRST)
+- splice
 - WhatsAppBroadcastIntegrationTest.php
 - .opencode/commands/ocr/address.md
 - .opencode/commands/ocr/create-reviewer.md
@@ -1710,10 +1715,21 @@
 - Draft: WhatsApp Per-Tenant Provider Selection
 - code:block1 (Scenario: Send text message via Meta API (Happy path))
 - code:block9 (Scenario: Tests pass)
-- 2026_01_22_153209_add_verification_sid_and_meta_verification_status_to_the_notification_settings.php
-- 2026_02_18_113630_add_variable_placeholder_to_whatsapp_templates_table.php
+- GenderEnum
+- {closure#1}
+- MemberReportExport
+- LeadPolicy
+- 2026_01_18_125022_replace_is_active_with_status_in_users_table.php
+- close
 - Tool Integration Guide
-- 2025_05_18_122608_create_addresses_table.php
+- e
+- ProfileUpdateTest
+- AuthServiceProvider.php
+- 0001_01_01_000001_create_cache_table.php
+- 2025_06_02_132052_remove_address_in_gym_members.php
+- 2025_07_01_170527_add_files_column_in_feedback.php
+- 2025_07_16_071634_add_category_in_error_reports.php
+- 2025_08_05_141849_add_gym_id_in_member_payments.php
 - openspec/changes/add-subscription-view-action/tasks.md
 - openspec/changes/archive/2025-11-10-add-subscription-relation-management/tasks.md
 - code:block9 (Wave 1 (Start Immediately - Foundation):)
@@ -1752,6 +1768,7 @@
 - Good Example
 - Good Example
 - Good Example
+- 2025_10_10_131623_add_badge_column_in_plans.php
 - Flux UI Development
 - UserRoleAssignmentSeeder
 - Draft: Auto-Import WhatsApp Templates on Manual WABA Registration
@@ -1917,26 +1934,35 @@
 - Usage
 - What graphify is for
 - What You Must Do When Invoked
-- Lead
+- .error
 - OneTimeSecretStore
+- 2025_12_10_065600_add_razorpay_signature_to_payments_table.php
+- 2025_12_30_155350_add_invoice_columns_to_member_payments_table.php
 - errors::minimal
+- 2026_01_31_180000_add_system_expense_categories_support.php
 - .server
 - Tool Integration Guide
-- WhatsAppBroadcast
+- whatsapp_broadcasts
 - Tool Integration Guide
+- 2026_02_20_094450_add_individual_waba_support_to_whatsapp_accounts_table.php
 - app/.kilocode/rules/laravel-gym-app.md
+- 2026_03_04_110000_add_logged_out_at_to_user_login_logs_table.php
+- 2026_03_28_000002_add_door_columns_to_attendances_table.php
+- 2026_04_08_120000_add_qr_code_token_to_gyms_table.php
 - PHASE 3: Test Assessment (VERIFICATION STRATEGY)
 - {closure#5}
 - PHASE 4: Plan Generation
 - Laravel-Specific Patterns Reference
+- 2026_05_22_220537_add_last_number_cost_charged_at_to_whatsapp_phone_numbers.php
 - PHASE 3: Test Assessment (VERIFICATION STRATEGY)
 - Design for Subscription View Action
 - PHASE 4: Plan Generation
+- 2026_07_05_074500_add_last_reminded_at_to_leads_table.php
 - progress.md
 - Laravel-Specific Patterns Reference
-- 2025_05_27_172841_add_membership_start_end_date_in_member_payments.php
+- 2026_07_14_120000_add_razorpay_order_id_to_checkout_sessions.php
 - 2025_05_31_175537_update_payment_status_to_nullable_in_gym_members.php
-- 2026_03_18_111810_add_meta_keywords_to_cms_pages_table.php
+- 2026_08_18_000001_add_whatsapp_marketing_snapshot_to_gym_members_table.php
 - Good Example
 - Good Example
 - Good Example
@@ -1965,43 +1991,59 @@
 - app/.github/skills/laravel-best-practices/rules/eloquent-accessors-mutators.md
 - Good Example
 - Sections
+- 2026_09_08_000001_add_language_to_whatsapp_templates_table.php
 - Volt Development
 - services
 - volumes
 - .github/skills/laravel-best-practices/rules/eloquent-vector-search.md
+- 2026_09_19_215351_optimize_biometric_indexes_and_idempotency.php
+- 2026_09_25_110000_add_sync_status_to_biometric_templates_table.php
+- 2026_10_07_000000_index_deleted_at_on_biometric_templates_table.php
+- 2026_10_18_000000_add_epoch_credential_to_adms_device_commands_table.php
 - Development Workflow & Commands
+- Work Objectives
+- StaffPanelTestCaseSmokeTest
 - steps
+- LeadConversionChart
 - TestingEnvironmentDatabaseTest
-- Core PHP 8.2+ Development Patterns
-- Docker Development Environment
+- LeadFunnelChart
+- LeadSourceChart
 - PHASE 3: Test Assessment (VERIFICATION STRATEGY)
 - steps
 - PHASE 4: Plan Generation
 - Laravel-Specific Patterns Reference
-- Tailwind CSS v4 Conventions
+- Real-time Features with Laravel Reverb
+- Core PHP 8.2+ Development Patterns
 - PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)
 - CRITICAL RULES
+- Docker Development Environment
 - setup_search.sh script
+- Tailwind CSS v4 Conventions
+- Before Any Action: Intent Gate (MANDATORY)
+- Livewire v3 Component Patterns
+- W0
+- PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)
+- Currency.php
+- {closure#1}
+- CRITICAL RULES
 - Before Any Action: Intent Gate (MANDATORY)
 - PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)
+- CRITICAL RULES
+- Before Any Action: Intent Gate (MANDATORY)
 - Advanced Database Patterns
 - Advanced Filament Patterns
-- CRITICAL RULES
-- Before Any Action: Intent Gate (MANDATORY)
-- PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)
-- CRITICAL RULES
-- Before Any Action: Intent Gate (MANDATORY)
+- Advanced Testing Strategies
 - Security Best Practices
 - Artisan Commands for Gym Management
-- Authorization & Security Patterns
-- Job Queue Patterns
+- Performance & Optimization Guidelines
+- Common Business Logic Patterns
 - Export & Import Functionality
+- Testing Patterns & Requirements
 - Filament v3 Integration Patterns
-- ComponentAttributeBag
-- Gym Management
-- TestResponse
-- Rule
-- Str
+- ADR-0017: Normal-Punch Normalization and Shared Attendance Creator
+- Phase 1: Context Discovery (Including Requirements)
+- Phase 2: Gather Change Context
+- Phase 7: Synthesis
 - opcache-reset.sh
 - search_repo.sh script
 - laravel-boost
@@ -3711,14 +3753,14 @@
 - resources/views/shared-reports/trainers.blade.php
 
 ## God Nodes (most connected - your core abstractions)
-1. `Gym` - 604 edges
-2. `GymMember` - 555 edges
-3. `User` - 507 edges
-4. `TestCase` - 485 edges
-5. `BiometricDevice` - 458 edges
-6. `ReusesMigratedTestDatabase` - 401 edges
+1. `Gym` - 608 edges
+2. `GymMember` - 568 edges
+3. `User` - 509 edges
+4. `TestCase` - 489 edges
+5. `BiometricDevice` - 465 edges
+6. `ReusesMigratedTestDatabase` - 405 edges
 7. `Eloquent` - 392 edges
-8. `DefaultRole` - 253 edges
+8. `DefaultRole` - 255 edges
 9. `AdmsDeviceCommand` - 226 edges
 10. `WhatsAppTemplate` - 207 edges
 
@@ -3737,19 +3779,23 @@
 ## Import Cycles
 - None detected.
 
-## Communities (4536 total, 3003 thin omitted)
+## Communities (4566 total, 2982 thin omitted)
 
 ### Community 0 - ".now"
 Cohesion: 0.01
-Nodes (68): {closure#1}(), {closure#2}(), {closure#1}(), {closure#1}(), AttendanceReports, {closure#1}(), {closure#1}(), {closure#1}() (+60 more)
+Nodes (81): {closure#1}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#1}(), {closure#1}(), {closure#1}() (+73 more)
 
 ### Community 1 - "Filament\Resources\Pages\EditRecord"
-Cohesion: 0.02
-Nodes (31): EditTrainerAttendance, EditScheduledReport, EditExpenseBudget, EditExpenseCategory, EditExpense, EditGym, EditLead, EditManager (+23 more)
+Cohesion: 0.03
+Nodes (24): EditScheduledReport, EditExpenseBudget, EditExpenseCategory, EditExpense, EditGym, EditMembershipPlan, EditReportGoal, EditTrainer (+16 more)
+
+### Community 2 - "NotificationChannelResolver"
+Cohesion: 0.14
+Nodes (3): BiometricConsentTemplateResolver, NotificationChannelResolverDualGateTest, TemplateLookupTest
 
 ### Community 3 - "components/chart.js"
 Cohesion: 0.01
-Nodes (107): add(), ae(), _animateOptions(), beforeLayout(), $c(), _cachedScopes(), clone(), contains() (+99 more)
+Nodes (114): add(), ae(), _animateOptions(), beforeLayout(), $c(), _cachedScopes(), clone(), contains() (+106 more)
 
 ### Community 4 - "Laravel 13 Best Practices - Complete Guide"
 Cohesion: 0.03
@@ -3757,31 +3803,31 @@ Nodes (76): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRIT
 
 ### Community 5 - "Illuminate\Console\Command"
 Cohesion: 0.03
-Nodes (28): AutoCheckoutAttendance, BirthdayNotificationCommand, CheckMissingMembersByPhone, CleanDeletedGymOwnersCommand, CleanupDeletedWhatsAppTemplates, {closure#2}(), {closure#3}(), {closure#8}() (+20 more)
+Nodes (22): AdmsQueryUserCommand, AutoCheckoutAttendance, BirthdayNotificationCommand, CheckLowWhatsAppCreditsCommand, CheckMissingMembersByPhone, CleanDeletedGymOwnersCommand, CleanInvalidExportsCommand, CleanResolvedErrorReportsCommand (+14 more)
 
 ### Community 6 - "Illuminate\Database\Eloquent\Builder"
 Cohesion: 0.01
-Nodes (119): {closure#1}(), {closure#2}(), {closure#2}(), {closure#3}(), {closure#2}(), {closure#3}(), {closure#1}(), {closure#1}() (+111 more)
+Nodes (113): {closure#1}(), {closure#2}(), {closure#2}(), {closure#3}(), {closure#1}(), {closure#1}(), {closure#2}(), {closure#3}() (+105 more)
 
 ### Community 7 - "A"
-Cohesion: 0.05
-Nodes (38): A(), aa, al(), Bn(), ca(), cl(), da(), el() (+30 more)
+Cohesion: 0.06
+Nodes (32): A(), aa, al(), ca(), cl(), da(), el(), o() (+24 more)
 
 ### Community 9 - "Filament\Resources\Pages\ListRecords"
-Cohesion: 0.02
-Nodes (38): ListScheduledReports, ListExpenseBudgets, ListExpenseCategories, ListExpenses, ListGyms, ListLeads, ListMembershipPlans, ListReportGoals (+30 more)
+Cohesion: 0.03
+Nodes (45): {closure#1}(), {closure#2}(), {closure#3}(), ListScheduledReports, ListExpenseBudgets, ListExpenseCategories, {closure#1}(), {closure#3}() (+37 more)
 
 ### Community 10 - "rich-editor.js"
 Cohesion: 0.01
-Nodes (92): activateAttributeIfSupported(), attachmentDidChangeAttributes(), attachmentDidChangeUploadProgress(), attachmentForFile(), attachmentIsManaged(), attributesForFile(), box(), canAcceptDataTransfer() (+84 more)
+Nodes (89): activateAttributeIfSupported(), attachmentForFile(), attachmentIsManaged(), attributesForFile(), box(), canAcceptDataTransfer(), canRedo(), canUndo() (+81 more)
 
 ### Community 11 - "_update"
 Cohesion: 0.04
-Nodes (83): afterBuildTicks(), afterCalculateLabelRotation(), afterDataLimits(), afterFit(), afterSetDimensions(), afterUpdate(), beforeBuildTicks(), beforeCalculateLabelRotation() (+75 more)
+Nodes (71): Af(), afterBuildTicks(), afterCalculateLabelRotation(), afterDataLimits(), afterFit(), afterSetDimensions(), afterUpdate(), beforeBuildTicks() (+63 more)
 
 ### Community 12 - "filament-laravel-pulse.js"
 Cohesion: 0.02
-Nodes (163): Ac(), afterDatasetsUpdate(), Ao(), ar, ba(), bc(), beforeLayout(), Bi() (+155 more)
+Nodes (154): Ac(), afterDatasetsUpdate(), Ao(), ar, ba(), bc(), beforeLayout(), Bo() (+146 more)
 
 ### Community 13 - "app/storage/framework/views/c57ab9b15a36e7867ec59c62007a8823.blade.php"
 Cohesion: 0.50
@@ -3789,15 +3835,15 @@ Nodes (3): addToCart($event.detail.productId), pages, ___SINGLE_BACKTICK___
 
 ### Community 14 - "BiometricDeviceResource"
 Cohesion: 0.04
-Nodes (28): BiometricDeviceResource, 1. Default Wire Protocol Format Standardized to `USERINFO`, 2. Multi-Device Per-Terminal Isolation via `provider_config`, 3. Human-Centric UI in Filament Admin Panel, Decision, 1. Optional Communication Key in Admin Form (`BiometricDeviceResource`), 2. Strict Per-Device Backend Authentication (`AdmsDeviceAuthenticator`), 3. Server-Wide Compliance Gate Retention (`ADMS_REQUIRE_COMM_KEY`) (+20 more)
+Nodes (26): BiometricDeviceResource, 1. Default Wire Protocol Format Standardized to `USERINFO`, 2. Multi-Device Per-Terminal Isolation via `provider_config`, 3. Human-Centric UI in Filament Admin Panel, Decision, 1. Optional Communication Key in Admin Form (`BiometricDeviceResource`), 2. Strict Per-Device Backend Authentication (`AdmsDeviceAuthenticator`), 3. Server-Wide Compliance Gate Retention (`ADMS_REQUIRE_COMM_KEY`) (+18 more)
 
-### Community 15 - "Attendances"
-Cohesion: 0.02
-Nodes (56): AdmsEventResult, BiometricReceiptExecutionResult, CheckInResult, DoorControlResult, {closure#3}(), {closure#1}(), {closure#2}(), {closure#10}() (+48 more)
+### Community 15 - "Door Access Control"
+Cohesion: 0.08
+Nodes (20): ADMS Dual-Channel (Relay/Wiegand via Webhook + Provisioning via ADMS), API / Endpoints, Business Rules & Edge Cases, Compliance & Data Privacy, Database Writes, Door Access Control, Door Event Logging, Door Events & Audit Logging (+12 more)
 
 ### Community 17 - "Illuminate\Database\Schema\Blueprint"
 Cohesion: 0.02
-Nodes (143): {closure#1}(), {closure#2}(), {closure#3}(), down(), up(), {closure#1}(), {closure#2}(), down() (+135 more)
+Nodes (136): {closure#1}(), {closure#2}(), {closure#3}(), down(), up(), {closure#1}(), {closure#2}(), {closure#3}() (+128 more)
 
 ### Community 18 - "stat/chart.js"
 Cohesion: 0.02
@@ -3805,11 +3851,11 @@ Nodes (83): didClickDialogButton(), aa(), add(), addControllers(), addPlugins(),
 
 ### Community 19 - "BackfillAdmsCommKeyHashesCommandTest"
 Cohesion: 0.04
-Nodes (3): {closure#1}(), BackfillAdmsCommKeyHashesCommandTest, BiometricDeviceCommKeyTest
+Nodes (3): {closure#1}(), AdmsAuthenticationAndTenancyTest, BackfillAdmsCommKeyHashesCommandTest
 
 ### Community 20 - "MetaContext"
-Cohesion: 0.08
-Nodes (7): MetaContext, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), MetaWabaService, MetaWabaServiceTest
+Cohesion: 0.04
+Nodes (18): MetaApiClient, MetaContext, MetaCreditService, {closure#1}(), {closure#4}(), MetaMessagingService, {closure#1}(), MetaTemplateService (+10 more)
 
 ### Community 21 - "Laravel 13 Best Practices - Complete Guide"
 Cohesion: 0.01
@@ -3823,77 +3869,73 @@ Nodes (135): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRI
 Cohesion: 0.01
 Nodes (135): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRITICAL), 3. Controllers & Routing (HIGH), 4. Validation & Requests (HIGH), 5. Security (HIGH), 6. Performance (MEDIUM), 7. API Design (MEDIUM), API Resources for Response Transformation (+127 more)
 
-### Community 24 - "Filament\Forms\Components\Section"
-Cohesion: 0.07
-Nodes (3): {closure#3}(), MembershipPlanResource, RequestContactResource
-
 ### Community 26 - "Laravel 13 Best Practices - Complete Guide"
 Cohesion: 0.01
 Nodes (135): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRITICAL), 3. Controllers & Routing (HIGH), 4. Validation & Requests (HIGH), 5. Security (HIGH), 6. Performance (MEDIUM), 7. API Design (MEDIUM), API Resources for Response Transformation (+127 more)
 
-### Community 27 - ".error"
+### Community 27 - "Subscription"
 Cohesion: 0.04
-Nodes (16): CheckMembershipExpiry, {closure#1}(), {closure#32}(), {closure#2}(), {closure#4}(), {closure#3}(), {closure#1}(), {closure#1}() (+8 more)
+Nodes (18): SendSubscriptionExpiryAlerts, {closure#5}(), {closure#1}(), {closure#3}(), {closure#1}(), Subscription, SubscriptionFeature, SubscriptionCancelled (+10 more)
 
-### Community 28 - "TwilioMessagingService"
-Cohesion: 0.14
-Nodes (4): TestMessagingInterface, TwilioMessagingService, TwilioTestMessageService, TwilioMessagingServiceTest
+### Community 28 - "Illuminate\Contracts\Queue\ShouldQueue"
+Cohesion: 0.06
+Nodes (14): ReleasePendingTwilioResources, CleanResolvedErrorReportsJob, MigrateTenantToIndividualWaba, ReleaseTenantTwilioResources, SendLowWhatsAppCreditNotificationJob, SendMembershipExpiryNotificationJob, SendNotificationJob, {closure#2}() (+6 more)
 
 ### Community 31 - "markdown-editor.js"
 Cohesion: 0.04
-Nodes (153): _a(), Ac(), af(), ai(), al(), An(), ao(), ar() (+145 more)
+Nodes (117): Aa(), Ac(), af(), ai(), al(), An(), ao(), bf() (+109 more)
 
 ### Community 32 - "Filament\Support\Contracts\HasLabel"
-Cohesion: 0.01
-Nodes (127): AttendanceStatus, Absent, Completed, Present, ErrorPriority, CRITICAL, HIGH, LOW (+119 more)
+Cohesion: 0.06
+Nodes (13): ErrorStatus, INVESTIGATING, PENDING, RESOLVED, FollowUpStatus, COMPLETED, MISSED, PENDING (+5 more)
 
 ### Community 34 - ".lock"
-Cohesion: 0.07
-Nodes (9): {closure#1}(), WebhookSecretRotationService, {closure#2}(), UnreadableProviderConfigException, {closure#1}(), EditBiometricDevice, {closure#1}(), Rollout / Backward Compatibility (+1 more)
+Cohesion: 0.11
+Nodes (6): {closure#2}(), {closure#1}(), CreateBiometricDevice, {closure#2}(), EditBiometricDevice, BiometricDeviceCredentialConcurrencyTest
 
 ### Community 35 - "deleteInDirection"
 Cohesion: 0.05
-Nodes (76): attachmentManagerDidRequestRemovalOfAttachment(), breakFormattedBlock(), canDecreaseBlockAttributeLevel(), canDecreaseNestingLevel(), canIncreaseNestingLevel(), canSetCurrentAttribute(), canSetCurrentBlockAttribute(), canSetCurrentTextAttribute() (+68 more)
+Nodes (78): attachmentManagerDidRequestRemovalOfAttachment(), backspace(), breakFormattedBlock(), canDecreaseBlockAttributeLevel(), canDecreaseNestingLevel(), canIncreaseNestingLevel(), canSetCurrentAttribute(), canSetCurrentBlockAttribute() (+70 more)
 
 ### Community 36 - "Schema"
 Cohesion: 0.04
 Nodes (7): down(), {closure#1}(), {closure#1}(), {closure#2}(), down(), up(), Schema
 
-### Community 37 - ".filled"
-Cohesion: 0.02
-Nodes (59): {closure#1}(), {closure#4}(), {closure#5}(), EditGymProfile, {closure#2}(), {closure#4}(), {closure#5}(), {closure#6}() (+51 more)
+### Community 37 - "Permissions Auto-Discovery Refactor"
+Cohesion: 0.10
+Nodes (19): Agent Dispatch Summary, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave (MANDATORY — after ALL implementation tasks), Interview Summary (+11 more)
 
 ### Community 38 - "select.js"
-Cohesion: 0.06
-Nodes (78): [g](), $c(), X(), ca(), me(), D(), E(), g() (+70 more)
+Cohesion: 0.03
+Nodes (41): P(), a(), Be, ce, d(), de, e, ee() (+33 more)
 
-### Community 39 - "BiometricDevice"
-Cohesion: 0.01
-Nodes (147): AdmsDeviceAuthenticator, BiometricReceiptService, BiometricTimestampParser, AdmsAuthenticationFailureReason, InvalidOrMissingCommKey, LockedOut, Maintenance, MissingSerial (+139 more)
+### Community 39 - "Illuminate\Http\Request"
+Cohesion: 0.02
+Nodes (56): AdmsDeviceAuthenticator, AdmsAuthenticationFailureReason, InvalidOrMissingCommKey, LockedOut, Maintenance, MissingSerial, UnknownOrDisabledDevice, AdmsAuthenticationResult (+48 more)
 
-### Community 41 - "Dt"
-Cohesion: 0.11
-Nodes (21): defaultZone(), dg(), Di(), Dt(), Et(), fromDurationLike(), fromJSDate(), fromMillis() (+13 more)
+### Community 41 - "qm"
+Cohesion: 0.08
+Nodes (30): bt(), _d(), dg(), dl(), Do(), Eo(), ha(), hl() (+22 more)
 
 ### Community 42 - "constructor"
 Cohesion: 0.04
-Nodes (85): addAttribute(), addAttributeAtRange(), addAttributesAtRange(), applyBlockAttributeAtRange(), consolidate(), consolidateBlocksAtRange(), consolidateFromIndexToIndex(), constructor() (+77 more)
+Nodes (82): addAttributeAtRange(), addAttributesAtRange(), appendText(), applyBlockAttributeAtRange(), consolidate(), consolidateBlocksAtRange(), consolidateWith(), constructor() (+74 more)
 
 ### Community 43 - "BiometricEnrollmentSyncTest"
-Cohesion: 0.05
-Nodes (7): Biometric Templates Order & Refresh Implementation Plan, Global Constraints, Review Focus, Task 1: Default descending ordering by `created_at`, Task 2: Table-scoped Refresh header action, BiometricEnrollmentSyncTest, BiometricSupersededReasonTest
+Cohesion: 0.04
+Nodes (17): 1) Test Stack and Commands, 2) Test Layout, 3) Test Scope Matrix, 4) Mocking and Isolation Strategy, 5) Coverage and Quality Signals, 6) Evidence, Core Sections (Required), Testing Patterns (+9 more)
 
 ### Community 44 - "RevenueReports.php"
-Cohesion: 0.01
-Nodes (38): ReportErrorAction, {closure#1}(), EquipmentUsageReports, {closure#7}(), {closure#1}(), MemberLifetimeValueReports, {closure#2}(), {closure#3}() (+30 more)
+Cohesion: 0.06
+Nodes (5): {closure#6}(), PaymentMethodChart, RevenueByPlanChart, RevenueForecastChart, RevenueTrendChart
 
-### Community 45 - "WhatsAppTemplate"
-Cohesion: 0.02
-Nodes (45): WhatsAppTemplateStatusEnum, APPROVED, DISABLED, DRAFT, IN_REVIEW, PENDING, REJECTED, UNSUBMITTED (+37 more)
+### Community 45 - "ProcessMetaTemplateWebhook"
+Cohesion: 0.04
+Nodes (42): {closure#1}(), {closure#3}(), ListWhatsAppTemplates, ProcessMetaTemplateWebhook, Columns, Indexes, Key Helper Methods, Migration History (+34 more)
 
-### Community 46 - ".forget"
-Cohesion: 0.03
-Nodes (12): {closure#1}(), {closure#2}(), {closure#3}(), MemberReports, MemberProgressChart, {closure#1}(), {closure#2}(), BiometricRound2RemediationTest (+4 more)
+### Community 46 - "MemberReports"
+Cohesion: 0.08
+Nodes (3): {closure#11}(), MemberReports, MemberReportsTest
 
 ### Community 47 - "Laravel 13 Best Practices - Complete Guide"
 Cohesion: 0.03
@@ -3908,40 +3950,36 @@ Cohesion: 0.03
 Nodes (76): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRITICAL), 3. Controllers & Routing (HIGH), 4. Validation & Requests (HIGH), 5. Security (HIGH), 6. Performance (MEDIUM), 7. API Design (MEDIUM), API Resources for Response Transformation (+68 more)
 
 ### Community 50 - ".hit"
-Cohesion: 0.04
-Nodes (17): ClaimWelcomeCreditsAction, ProcessTwilioAccountAction, ProcessWabaSetupAction, PurchaseNumberAction, RegisterOwnNumberAction, RegisterWabaPhoneAction, SearchNumbersAction, SendTestMessageAction (+9 more)
+Cohesion: 0.05
+Nodes (15): ClaimWelcomeCreditsAction, ProcessWabaSetupAction, PurchaseNumberAction, RegisterOwnNumberAction, RegisterWabaPhoneAction, SearchNumbersAction, SendTestMessageAction, StartEmbeddedSignupAction (+7 more)
 
 ### Community 51 - "Illuminate\Queue\SerializesModels"
-Cohesion: 0.05
-Nodes (20): AdmsAccessDenied, DoorControllerUnreachable, EmbeddedSignupCompleted, ImportCompleted, LeadCreated, MemberCheckedIn, MemberCheckedOut, PaymentCompleted (+12 more)
+Cohesion: 0.07
+Nodes (14): AdmsAccessDenied, DoorControllerUnreachable, EmbeddedSignupCompleted, ImportCompleted, LeadCreated, MemberCheckedIn, MemberCheckedOut, LeadStatsUpdated (+6 more)
 
 ### Community 52 - "draw"
-Cohesion: 0.06
-Nodes (79): adjustHitBoxes(), ba(), Bn(), s(), buildTicks(), calculateLabelRotation(), _calculatePadding(), _computeGridLineItems() (+71 more)
+Cohesion: 0.05
+Nodes (88): _a(), adjustHitBoxes(), ba(), Bn(), _calculateBarValuePixels(), calculateLabelRotation(), _calculatePadding(), _computeGridLineItems() (+80 more)
 
 ### Community 53 - ".call"
-Cohesion: 0.06
-Nodes (5): {closure#55}(), LowWhatsAppCreditNotificationTest, BackfillStaffRolePermissionsTest, SyncPermissionsCommandTest, ReconcileBiometricEnrollmentsTest
+Cohesion: 0.07
+Nodes (4): BiometricScalabilityTest, BackfillStaffRolePermissionsTest, SyncPermissionsCommandTest, ReconcileBiometricEnrollmentsTest
 
 ### Community 54 - ".agents/skills/ui-ux-pro-max/scripts/design_system.py"
 Cohesion: 0.04
 Nodes (24): ansi_ljust(), _contrast_ratio(), _derive_dark_palette(), DesignSystemGenerator, _detect_page_type(), _filter_anti_patterns_for_mode(), format_ascii_box(), format_markdown() (+16 more)
 
-### Community 55 - "Admin/Resources/WhatsAppTemplateResource.php"
+### Community 55 - "WhatsAppTemplate"
 Cohesion: 0.02
-Nodes (91): {closure#8}(), {closure#23}(), {closure#27}(), {closure#3}(), {closure#4}(), {closure#10}(), {closure#11}(), {closure#14}() (+83 more)
+Nodes (58): TemplateCategoryEnum, AUTHENTICATION, MARKETING, UTILITY, WhatsAppTemplateStatusEnum, APPROVED, DISABLED, DRAFT (+50 more)
 
-### Community 56 - "Illuminate\Support\Str"
-Cohesion: 0.05
-Nodes (10): {closure#1}(), City, Country, State, CityObserver, CountryObserver, StateObserver, CityFactory (+2 more)
-
-### Community 57 - "Cache"
-Cohesion: 0.02
-Nodes (3): Cache, Config, GET /download-sample/{file}()
+### Community 56 - "Country"
+Cohesion: 0.14
+Nodes (3): Country, CountryObserver, CountryFactory
 
 ### Community 58 - "requestRender"
 Cohesion: 0.05
-Nodes (51): add(), attachFiles(), backspace(), beforeinput(), canApplyToDocument(), compositionend(), compositionstart(), compositionupdate() (+43 more)
+Nodes (53): add(), attachFiles(), beforeinput(), canApplyToDocument(), compositionend(), compositionstart(), compositionupdate(), createLinkHTML() (+45 more)
 
 ### Community 59 - "Gym Management Software with CRM Rules for Kilo Code AI Agent"
 Cohesion: 0.02
@@ -3949,63 +3987,59 @@ Nodes (89): Advanced Database Patterns, Advanced Filament Patterns, Advanced For
 
 ### Community 60 - "Vt"
 Cohesion: 0.07
-Nodes (7): Ct(), dl(), F(), nt(), Qt(), Vt, zs()
+Nodes (6): Ct(), F(), nt(), Qt(), Vt, zs()
 
 ### Community 61 - "ConnectExistingWabaAction"
-Cohesion: 0.08
-Nodes (24): Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+16 more)
+Cohesion: 0.07
+Nodes (26): ConnectExistingWabaAction, Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix (+18 more)
 
 ### Community 62 - "ct"
-Cohesion: 0.07
-Nodes (36): aa(), Af(), afterDatasetsUpdate(), an(), ar(), At(), bl(), cf() (+28 more)
+Cohesion: 0.11
+Nodes (19): afterDatasetsUpdate(), an(), bl(), ef(), Ga(), gd(), _getUniformDataChanges(), If() (+11 more)
 
 ### Community 63 - "Gym Management System - Google Gemini Code Assistant Context"
-Cohesion: 0.02
-Nodes (89): Advanced Database Patterns, Advanced Filament Patterns, Advanced Form Patterns with Filament, Advanced Livewire Patterns, Advanced Testing Strategies, API Authentication with Sanctum, Artisan Commands for Gym Management, Authorization & Security Patterns (+81 more)
+Cohesion: 0.06
+Nodes (34): Advanced Form Patterns with Filament, Advanced Livewire Patterns, Authorization & Security Patterns, Background Processing, Complex Form with Relationships, Core Technology Architecture, Custom Notification Classes, Data Analytics & Reporting (+26 more)
 
 ### Community 64 - "W"
-Cohesion: 0.05
-Nodes (17): ah(), ai(), bl(), ci(), Dn(), gc(), L(), le() (+9 more)
+Cohesion: 0.06
+Nodes (15): ah(), ai(), bl(), ci(), le(), nh(), ns(), oh() (+7 more)
 
 ### Community 65 - "file-upload.js"
-Cohesion: 0.04
-Nodes (70): e(), i(), l(), Ni(), o(), t(), u(), ba() (+62 more)
+Cohesion: 0.05
+Nodes (50): ba(), bi(), c(), ca(), clickPercent(), constructor(), de(), define() (+42 more)
 
 ### Community 67 - "FollowUpsRelationManager.php"
-Cohesion: 0.06
-Nodes (20): MeasurementsRelationManager, {closure#1}(), {closure#2}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}() (+12 more)
+Cohesion: 0.09
+Nodes (12): {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#3}(), {closure#7}(), {closure#8}() (+4 more)
 
-### Community 68 - "MetaWhatsAppProvider.php"
-Cohesion: 0.08
-Nodes (11): EmbeddedSignupInterface, WabaSetupInterface, MetaEmbeddedSignupService, Interview Summary, Original Request, Reference Pattern (Twilio), TL;DR, Context (+3 more)
+### Community 68 - "AdmsDeviceCommand"
+Cohesion: 0.06
+Nodes (18): DeliveryLease, {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#4}() (+10 more)
 
 ### Community 69 - "GymMemberImport"
-Cohesion: 0.06
-Nodes (9): DateHelper, {closure#1}(), GymMemberImport, Collection, BiometricEnrollRequestValidationTest, GymMemberCsvImportArchiveTest, BaseImporterCsvEscapeTest, GymMemberImportTest (+1 more)
+Cohesion: 0.05
+Nodes (12): DateHelper, {closure#1}(), GymMemberImport, ManagersImport, ReceptionistsImport, Collection, BiometricEnrollRequestValidationTest, GymMemberCsvImportArchiveTest (+4 more)
 
 ### Community 73 - "ImportWhatsAppTemplatesJob"
-Cohesion: 0.12
-Nodes (6): ImportWhatsAppTemplates, ImportWhatsAppTemplatesJob, TODOs, {closure#1}(), {closure#2}(), ImportWhatsAppTemplatesJobTest
+Cohesion: 0.09
+Nodes (17): ImportTenantWhatsAppTemplates, ImportWhatsAppTemplates, ImportWhatsAppTemplatesJob, 1. ConnectExistingWabaAction (Primary), 2. EmbeddedSignupController::manualConnect() (Secondary), Draft: Auto-Import WhatsApp Templates on Manual WABA Registration, Edge Cases, Existing Infrastructure (+9 more)
 
 ### Community 74 - "ExpenseBudget"
-Cohesion: 0.04
-Nodes (10): Number, {closure#2}(), {closure#1}(), {closure#2}(), {closure#3}(), ExpenseBudget, {closure#5}(), {closure#1}() (+2 more)
+Cohesion: 0.08
+Nodes (5): {closure#2}(), {closure#3}(), ExpenseBudget, ExpenseBudgetObserver, ExpenseBudgetPolicy
 
-### Community 75 - "MetaTemplateService"
-Cohesion: 0.09
-Nodes (8): MetaApiClient, {closure#1}(), {closure#4}(), {closure#1}(), MetaTemplateService, Task Details, MetaTemplateServiceSubmitTest, MetaTemplateServiceTest
+### Community 75 - "TenantSocialConfig"
+Cohesion: 0.06
+Nodes (9): {closure#15}(), {closure#16}(), {closure#17}(), {closure#1}(), EditTenantSocialConfig, TenantSocialConfigResource, ProcessSocialMediaLead, TenantSocialConfig (+1 more)
 
 ### Community 76 - "_ide_helper.php"
-Cohesion: 0.03
-Nodes (111): Arr, AttendanceReports, BasePage, BaseTableWidget, Benchmark, CreateBiometricDevice, CreateBlog, CreateBusinessType (+103 more)
+Cohesion: 0.02
+Nodes (239): AccountWidget, ActiveAndExpireSubscriptionStats, Arr, AttendanceHeatmapChart, AttendanceReports, Attendances, AttendanceTrendChart, BaseAttendanceStats (+231 more)
 
 ### Community 77 - "Gt"
 Cohesion: 0.05
-Nodes (12): ds(), gs(), Gt(), Ho, is(), or, R(), $s() (+4 more)
-
-### Community 79 - "TwilioContext"
-Cohesion: 0.05
-Nodes (13): {closure#1}(), {closure#2}(), TwilioContext, TwilioCreditService, {closure#1}(), {closure#2}(), TwilioPhoneService, {closure#1}() (+5 more)
+Nodes (11): ds(), gs(), Gt(), Ho, is(), or, R(), $s() (+3 more)
 
 ### Community 80 - "lsp-253506b4f266ebf3.php"
 Cohesion: 0.13
@@ -4016,60 +4050,56 @@ Cohesion: 0.02
 Nodes (100): DurationMonth, EIGHT_MONTHS, EIGHTEEN_MONTHS, EIGHTY_EIGHT_MONTHS, EIGHTY_FIVE_MONTHS, EIGHTY_FOUR_MONTHS, EIGHTY_MONTHS, EIGHTY_NINE_MONTHS (+92 more)
 
 ### Community 82 - "Cn"
-Cohesion: 0.12
-Nodes (59): getType(), parser(), Cn(), b(), Bt(), Ct(), dn(), Dt() (+51 more)
+Cohesion: 0.13
+Nodes (52): getType(), Cn(), b(), Bt(), Ct(), dn(), Dt(), Ft() (+44 more)
 
-### Community 84 - "D"
-Cohesion: 0.07
-Nodes (43): ar(), aspectRatio(), bc(), buildOrUpdateScales(), cc(), cl(), _computeLabelSizes(), _createItems() (+35 more)
+### Community 84 - "I"
+Cohesion: 0.06
+Nodes (43): ac(), Ai(), aspectRatio(), bc(), ca(), _computeLabelSizes(), _createItems(), da() (+35 more)
 
-### Community 85 - "Broadcast.php"
-Cohesion: 0.04
-Nodes (17): Broadcast, {closure#1}(), {closure#10}(), {closure#15}(), {closure#16}(), {closure#18}(), {closure#19}(), {closure#2}() (+9 more)
+### Community 85 - "Carbon\Carbon"
+Cohesion: 0.10
+Nodes (6): AttendanceCheckInData, CheckInResult, DoorControlResult, {closure#1}(), BiometricCheckInRequest, Key Methods
 
 ### Community 86 - "BasePolicy"
-Cohesion: 0.02
-Nodes (30): AdmsDeviceCommandPolicy, AttendancesPolicy, BasePolicy, BiometricDevicePolicy, CityPolicy, CountryPolicy, GymMemberAttendancePolicy, GymPolicy (+22 more)
+Cohesion: 0.03
+Nodes (22): {closure#14}(), ExpenseCategory, AdmsDeviceCommandPolicy, AttendancesPolicy, BasePolicy, BiometricDevicePolicy, CityPolicy, CountryPolicy (+14 more)
 
 ### Community 87 - ".test"
 Cohesion: 0.02
-Nodes (16): {closure#2}(), {closure#4}(), Task 3: RBAC regression guard for gym-owner staff permission edits, {closure#6}(), BiometricDeviceCommKeyFormTest, BiometricDeviceRebootActionTest, BiometricDeviceUserTableFormTest, MembershipPlanResourceTest (+8 more)
+Nodes (14): Task 3: RBAC regression guard for gym-owner staff permission edits, BiometricDeviceBulkDeleteAuthorizationTest, BiometricDeviceCommKeyFormTest, BiometricDeviceUserTableFormTest, MembershipPlanResourceTest, AssignPlanTest, CreateErrorReportTest, SuperAdminDashboardTest (+6 more)
 
 ### Community 89 - "FilamentPermissionDiscoveryTest"
-Cohesion: 0.07
-Nodes (9): 1. Enhanced HasFilamentPermissions Interface, 2. BaseResource Abstract Class, 3. BasePage Abstract Class, 4. BaseWidget Abstract Class, 5. Service Updates, 6. Seeder/Command Updates, Architecture Design, FilamentPermissionDiscoveryTest (+1 more)
+Cohesion: 0.06
+Nodes (13): 1. Enhanced HasFilamentPermissions Interface, 2. BaseResource Abstract Class, 3. BasePage Abstract Class, 4. BaseWidget Abstract Class, 5. Service Updates, 6. Seeder/Command Updates, Architecture Design, Draft: Permission Auto-Discovery for Default Roles (+5 more)
 
 ### Community 90 - "BackfillAdmsCommKeyHashesCommand.php"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (16): BackfillAdmsCommKeyHashesCommand, {closure#1}(), {closure#10}(), {closure#11}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+8 more)
 
 ### Community 91 - ".actingAs"
 Cohesion: 0.04
-Nodes (4): RequestContactResourceTest, WhatsAppSetupTest, PageTest, WhatsAppTestMessageRateLimitTest
+Nodes (5): RequestContactResourceTest, WhatsAppSetupTest, ActionsTest, PageTest, WhatsAppTestMessageRateLimitTest
 
 ### Community 93 - "filament/echo.js"
 Cohesion: 0.09
 Nodes (15): a(), ar(), b(), cr(), d(), f(), H(), ji() (+7 more)
 
 ### Community 95 - "BiometricSample"
-Cohesion: 0.03
-Nodes (45): BiometricProviderRegistry, BiometricProvider, HostResolverInterface, BiometricSample, TemplateRef, VerificationResult, BioIDProvider, CustomApiProvider (+37 more)
+Cohesion: 0.05
+Nodes (12): BiometricProvider, BiometricSample, TemplateRef, VerificationResult, BioIDProvider, CustomApiProvider, LocalModelProvider, RekognitionProvider (+4 more)
 
 ### Community 97 - "updateElements"
-Cohesion: 0.10
-Nodes (30): applyStack(), as(), _calculateBarIndexPixels(), _calculateBarValuePixels(), calculateCircumference(), _circumference(), countVisibleElements(), dr() (+22 more)
+Cohesion: 0.07
+Nodes (42): Ao(), applyStack(), as(), _calculateBarIndexPixels(), _calculateBarValuePixels(), calculateCircumference(), _circumference(), countVisibleElements() (+34 more)
 
 ### Community 98 - "ye"
-Cohesion: 0.08
-Nodes (5): At(), Ki, pi(), Xe, ye()
+Cohesion: 0.07
+Nodes (6): At(), Dn(), Ki, pi(), Xe, ye()
 
-### Community 99 - "Ht"
-Cohesion: 0.06
-Nodes (38): beforeDatasetDraw(), beforeDatasetsDraw(), beforeDraw(), bu(), cr(), Do(), du(), Eo() (+30 more)
-
-### Community 100 - "WhatsAppBillingService"
-Cohesion: 0.06
-Nodes (9): {closure#1}(), {closure#1}(), CreateUser, RazorpayWebhookController, GymOwnerRegistrationService, RazorpayService, WhatsAppBillingService, TL;DR (+1 more)
+### Community 99 - "r"
+Cohesion: 0.05
+Nodes (49): aa(), ai(), ar(), At(), au(), r(), bd(), beforeDatasetDraw() (+41 more)
 
 ### Community 103 - "Model Selection Playbook"
 Cohesion: 0.17
@@ -4077,23 +4107,23 @@ Nodes (11): Anti-Patterns, Capability Tiers, Code Implementation, Code Review, D
 
 ### Community 104 - "Filament\Resources\Pages\CreateRecord"
 Cohesion: 0.03
-Nodes (26): CreateScheduledReport, ScheduledReportResource, CreateExpenseBudget, CreateExpenseCategory, CreateExpense, CreateGym, CreateLead, CreateMembershipPlan (+18 more)
+Nodes (26): CreateScheduledReport, {closure#1}(), {closure#1}(), CreateExpenseBudget, CreateExpenseCategory, CreateExpense, CreateGym, CreateLead (+18 more)
 
 ### Community 105 - "AppServiceProvider.php"
-Cohesion: 0.04
-Nodes (13): {closure#2}(), {closure#6}(), TrainerImporter, FilamentChannel, ImportPolicy, {closure#4}(), {closure#5}(), {closure#6}() (+5 more)
+Cohesion: 0.03
+Nodes (19): {closure#1}(), PaymentMethod, CASH, CREDIT_DEBIT_CARD, UPI, BiometricConsentGiven, {closure#3}(), MembershipPlanResource (+11 more)
 
 ### Community 107 - "QRAttendance"
-Cohesion: 0.05
-Nodes (15): UpdateSpatiePermissionCacheOnTenantSwitch, QRAttendance, OtpService, QRAttendanceService, Architecture, Classes & Services Involved, Data Flow, Design Patterns Used (+7 more)
+Cohesion: 0.12
+Nodes (8): QRAttendance, QRAttendanceService, Architecture, Classes & Services Involved, Data Flow, Design Patterns Used, External Dependencies, QRAttendanceServiceTest
 
 ### Community 108 - "_a"
-Cohesion: 0.09
-Nodes (57): _a(), aa(), ba(), Be(), br(), Ca(), ce(), Cr() (+49 more)
+Cohesion: 0.08
+Nodes (56): _a(), aa(), ai(), B(), ba(), Be(), br(), Ca() (+48 more)
 
-### Community 109 - "ExpenseReportsCluster.php"
-Cohesion: 0.02
-Nodes (26): {closure#1}(), ExpensePaymentMethod, BANK_TRANSFER, CASH, CHEQUE, CREDIT_DEBIT_CARD, ONLINE, PETTY_CASH (+18 more)
+### Community 109 - "ExpenseStatus"
+Cohesion: 0.04
+Nodes (12): {closure#1}(), ExpenseStatus, APPROVED, CANCELLED, DRAFT, PAID, PENDING, REJECTED (+4 more)
 
 ### Community 110 - "TODOs"
 Cohesion: 0.25
@@ -4101,95 +4131,111 @@ Nodes (8): code:block10 (Scenario: Interface file syntax validation), code:block
 
 ### Community 111 - "te"
 Cohesion: 0.04
-Nodes (9): Bi(), bn(), ji(), qd(), Ri(), te(), Vi(), et() (+1 more)
+Nodes (11): Bi(), bn(), Id(), ji(), qd(), qi(), Ri(), te() (+3 more)
 
 ### Community 112 - "scan.py"
 Cohesion: 0.07
 Nodes (21): collect_code_metrics(), detect_ci_cd_pipelines(), detect_containers(), detect_monorepo(), detect_performance_markers(), detect_security_configs(), find_entry_points(), find_env_templates() (+13 more)
 
-### Community 114 - "ot"
+### Community 113 - "Payment"
 Cohesion: 0.04
-Nodes (17): as(), Be, D(), De(), di(), dr(), ha(), he() (+9 more)
+Nodes (13): InvoiceablePayment, MemberInvoiceController, GenerateInvoiceJob, {closure#1}(), Payment, GymOwnerWelcomeNotification, InvoiceService, {closure#1}() (+5 more)
+
+### Community 114 - "ot"
+Cohesion: 0.03
+Nodes (19): as(), Be, D(), De(), di(), dr(), gc(), ha() (+11 more)
+
+### Community 115 - "AdmsEventService"
+Cohesion: 0.10
+Nodes (11): AdmsEventResult, BiometricReceiptExecutionResult, AdmsEventService, {closure#3}(), BiometricReceiptService, {closure#1}(), BiometricTimestampParser, {closure#2}() (+3 more)
 
 ### Community 117 - "MemberReportExport.php"
-Cohesion: 0.06
-Nodes (7): CategorySummarySheet, ExpenseDetailsSheet, LeadReportExport, MemberReportExport, MembersExport, RevenueReportExport, TrainerReportExport
+Cohesion: 0.08
+Nodes (4): RevenueReportExport, TrainerReportExport, {closure#18}(), {closure#6}()
 
-### Community 118 - "Illuminate\Support\Collection"
-Cohesion: 0.04
-Nodes (9): {closure#1}(), SeedSampleDataCommand, {closure#6}(), ExpenseReportsCluster, ExpenseReports, {closure#1}(), GymLiveAttendance, {closure#1}() (+1 more)
+### Community 118 - "ExpenseReportsCluster"
+Cohesion: 0.07
+Nodes (4): {closure#6}(), ExpenseReportsCluster, ExpenseResource, PaymentForm
 
 ### Community 119 - "TwilioWhatsAppProvider"
-Cohesion: 0.08
-Nodes (3): AccountManagementInterface, PhoneNumberManagementInterface, TwilioWhatsAppProvider
+Cohesion: 0.02
+Nodes (43): AccountManagementInterface, CreditManagementInterface, MessagingInterface, PhoneNumberManagementInterface, TestMessagingInterface, TwilioWhatsAppProvider, {closure#2}(), {closure#1}() (+35 more)
 
 ### Community 121 - "P"
 Cohesion: 0.04
-Nodes (68): afterTickToLabelConversion(), ah(), applyStack(), aspectRatio(), au(), beforeTickToLabelConversion(), _calculateBarIndexPixels(), _calculateBarValuePixels() (+60 more)
+Nodes (60): afterTickToLabelConversion(), ah(), aspectRatio(), beforeTickToLabelConversion(), buildTicks(), _calculateBarIndexPixels(), _convertTicksToLabels(), determineDataLimits() (+52 more)
 
 ### Community 122 - "I"
-Cohesion: 0.18
-Nodes (34): Bi(), I(), c(), d(), di(), f(), g(), Hn() (+26 more)
+Cohesion: 0.15
+Nodes (41): ar(), q(), Bi(), I(), c(), H(), d(), di() (+33 more)
 
 ### Community 123 - "ErrorReportService"
-Cohesion: 0.17
-Nodes (5): ErrorReportService, GET /router/test-adms-error-report(), GET /router/test/api/v1/biometric/webhook/{token}(), GET /router/test-error-report(), POST /router/test-livewire-error-report()
+Cohesion: 0.11
+Nodes (7): ExceptionTraceFormatter, ErrorReportService, ExceptionStorageService, GET /router/test-adms-error-report(), GET /router/test/api/v1/biometric/webhook/{token}(), GET /router/test-error-report(), POST /router/test-livewire-error-report()
 
-### Community 124 - "Page"
-Cohesion: 0.07
-Nodes (28): Attendances, BasePermissionsPage, Cluster, Dashboard, EditGymProfile, EditProfile, EditTenantProfile, GymManagement (+20 more)
+### Community 124 - "CheckInService"
+Cohesion: 0.11
+Nodes (17): HostResolverInterface, AntiSpoofGuard, AttendanceCheckInCreator, CheckInService, DnsHostResolver, DoorControlService, FraudDetector, FusionEngine (+9 more)
+
+### Community 125 - ".opencode/skills/design/scripts/logo/core.py"
+Cohesion: 0.13
+Nodes (6): BM25, detect_domain(), _load_csv(), search(), search_all(), _search_csv()
 
 ### Community 127 - ".make"
-Cohesion: 0.15
+Cohesion: 0.12
 Nodes (7): 2. `tests/Unit/UserRoleAssignmentSeederAdditionalTest.php`, Demo User Creation for All Gyms, Role Assignment to Existing Users, Role Updates for Existing Users, Summary Display Tests, User Management Edge Cases, UserRoleAssignmentSeederAdditionalTest
 
 ### Community 128 - ".agents/skills/ui-ux-pro-max/scripts/core.py"
-Cohesion: 0.06
-Nodes (31): BM25, _contains_phrase(), detect_domain(), _domain_keywords(), _exact_match_diagnostic(), _exact_row_identity(), _exact_stack_identifier(), _file_signature() (+23 more)
+Cohesion: 0.08
+Nodes (26): _contains_phrase(), detect_domain(), _domain_keywords(), _exact_match_diagnostic(), _exact_stack_identifier(), _file_signature(), _get_bm25(), _legacy_successor_guidance() (+18 more)
 
 ### Community 130 - "Illuminate\Database\Eloquent\Model"
-Cohesion: 0.02
-Nodes (25): AdmsUserTableCast, DefaultResourcesCast, {closure#47}(), {closure#3}(), Address, {closure#3}(), BiometricErasureRegisterExport, BusinessDetail (+17 more)
-
-### Community 131 - "Filament\Forms\Form"
 Cohesion: 0.01
-Nodes (42): {closure#2}(), {closure#3}(), {closure#62}(), {closure#8}(), {closure#15}(), {closure#6}(), {closure#2}(), {closure#4}() (+34 more)
+Nodes (92): AdmsUserTableCast, DefaultResourcesCast, ProviderConfigCast, SafeEncryptedArray, Currency, INR, USD, ProviderProvenanceException (+84 more)
+
+### Community 131 - ".filled"
+Cohesion: 0.01
+Nodes (124): ReportErrorAction, Permissions, {closure#1}(), EquipmentUsageReports, MemberLifetimeValueReports, Reports, ScheduledReportResource, GymSettings (+116 more)
 
 ### Community 132 - "Verification Strategy"
 Cohesion: 0.40
 Nodes (4): Plan: Auto-Import WhatsApp Templates on Manual WABA Registration, QA Policy, Test Decision, Verification Strategy
 
+### Community 133 - "BiometricConsentTest"
+Cohesion: 0.07
+Nodes (3): BiometricConsentStoreRequest, EmailVerificationTest, BiometricConsentTest
+
 ### Community 134 - ".createAndDispatch"
-Cohesion: 0.06
-Nodes (29): ProcessScheduledBroadcastsCommand, BroadcastOrchestrator, Commit Strategy, Concrete Deliverables, Context, Core Objective, Critical Path, Current Architecture (Problems) (+21 more)
+Cohesion: 0.08
+Nodes (26): ProcessScheduledBroadcastsCommand, Commit Strategy, Concrete Deliverables, Context, Core Objective, Critical Path, Current Architecture (Problems), Definition of Done (+18 more)
 
 ### Community 135 - "MeasurementsRelationManager.php"
-Cohesion: 0.11
-Nodes (7): {closure#5}(), {closure#2}(), BmiHelper, {closure#1}(), {closure#2}(), MemberMeasurement, MemberMeasurementObserver
+Cohesion: 0.06
+Nodes (9): {closure#5}(), {closure#6}(), MeasurementsRelationManager, {closure#2}(), BmiHelper, {closure#1}(), {closure#2}(), MemberMeasurement (+1 more)
 
 ### Community 136 - "Laravel Boost Guidelines"
-Cohesion: 0.03
-Nodes (63): APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization, Available Components, Available Search Syntax, Canonical Rules, Comments (+55 more)
+Cohesion: 0.04
+Nodes (52): Application Structure & Architecture, Artisan, Available Components, Available Search Syntax, Canonical Rules, Comments, Common Patterns, Constructors (+44 more)
 
 ### Community 137 - "Laravel Boost Guidelines"
-Cohesion: 0.04
-Nodes (47): Application Structure & Architecture, Artisan, Available Components, Available Search Syntax, Comments, Common Patterns, Constructors, Conventions (+39 more)
+Cohesion: 0.03
+Nodes (58): APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization, Available Components, Available Search Syntax, Comments, Common Patterns (+50 more)
 
 ### Community 138 - "TODOs"
 Cohesion: 0.67
 Nodes (3): code:block14 (Scenario: Verify DTO return types), code:block16 (Scenario: Verify DTO return types), TODOs
 
 ### Community 139 - "dateRangeComponent.js"
-Cohesion: 0.05
-Nodes (31): aM(), Az(), cM(), db(), fM(), g(), G2(), ib() (+23 more)
+Cohesion: 0.06
+Nodes (34): aM(), Az(), c0(), c1(), cM(), db(), fM(), g() (+26 more)
 
 ### Community 140 - ".opencode/skills/ui-ux-pro-max/scripts/core.py"
-Cohesion: 0.06
-Nodes (31): BM25, _contains_phrase(), detect_domain(), _domain_keywords(), _exact_match_diagnostic(), _exact_row_identity(), _exact_stack_identifier(), _file_signature() (+23 more)
+Cohesion: 0.08
+Nodes (26): _contains_phrase(), detect_domain(), _domain_keywords(), _exact_match_diagnostic(), _exact_stack_identifier(), _file_signature(), _get_bm25(), _legacy_successor_guidance() (+18 more)
 
-### Community 141 - "re"
-Cohesion: 0.02
-Nodes (86): detect_domain(), get_cip_brief(), _load_csv(), search(), search_all(), _search_csv(), detect_domain(), _load_csv() (+78 more)
+### Community 141 - ".agents/skills/ui-ux-pro-max/scripts/validate_data.py"
+Cohesion: 0.09
+Nodes (38): _catalog_date(), _check_app_interface_contract(), _check_catalog_contract(), _check_catalog_summary(), _check_chart_contract(), _check_color_contract(), _check_core_data_contract(), _check_file() (+30 more)
 
 ### Community 142 - "notifications.js"
 Cohesion: 0.05
@@ -4197,15 +4243,15 @@ Nodes (36): Command Pruning Lifecycle, Device Command Queue & Status Enum, Fail-
 
 ### Community 143 - ".flexible"
 Cohesion: 0.02
-Nodes (32): {closure#10}(), {closure#11}(), {closure#13}(), {closure#6}(), {closure#7}(), {closure#8}(), {closure#1}(), ReportsDashboard (+24 more)
+Nodes (24): {closure#1}(), ReportsDashboard, {closure#5}(), {closure#7}(), RevenueReports, TrainerReports, AttendanceHeatmapChart, AttendanceTrendChart (+16 more)
 
 ### Community 144 - "formatDateTimeFromString"
-Cohesion: 0.08
-Nodes (29): Ac(), Cc(), ci(), Cm(), Fc(), fi(), Fo(), fromFormat() (+21 more)
+Cohesion: 0.10
+Nodes (22): Ac(), ci(), Cm(), fi(), fromFormat(), fromFormatParser(), fromHTTP(), fromISO() (+14 more)
 
 ### Community 145 - "_update"
-Cohesion: 0.04
-Nodes (81): afterBuildTicks(), afterCalculateLabelRotation(), afterDataLimits(), afterFit(), afterSetDimensions(), afterTickToLabelConversion(), afterUpdate(), beforeBuildTicks() (+73 more)
+Cohesion: 0.06
+Nodes (59): afterBuildTicks(), afterCalculateLabelRotation(), afterDataLimits(), afterFit(), afterSetDimensions(), afterTickToLabelConversion(), afterUpdate(), beforeBuildTicks() (+51 more)
 
 ### Community 146 - ".opencode/skills/ui-ux-pro-max/scripts/validate_data.py"
 Cohesion: 0.09
@@ -4225,7 +4271,7 @@ Nodes (36): Authentication and Tokens, Authorization: Policies and Gates, code:p
 
 ### Community 151 - "Illuminate\Console\Command"
 Cohesion: 0.05
-Nodes (6): {closure#1}(), ArchiveInactiveMembersResult, ArchiveInactiveGymMembersTest, {closure#1}(), {closure#2}(), MemberArchiveIsolationTest
+Nodes (4): ArchiveInactiveMembersResult, ArchiveInactiveGymMembersTest, {closure#1}(), MemberArchiveIsolationTest
 
 ### Community 152 - "Laravel Security Best Practices"
 Cohesion: 0.05
@@ -4241,7 +4287,7 @@ Nodes (43): Arbitrary Values, Aspect Ratio, Background Colors, Border Color, Bor
 
 ### Community 155 - ".setUp"
 Cohesion: 0.03
-Nodes (11): Anti-goals, Approaches considered, Constraints, Goals, Intent / why, Non-goals, Spatie permission cache — design (2026-11-20), What is left to the builder (+3 more)
+Nodes (16): Anti-goals, Approaches considered, Constraints, Goals, Intent / why, Non-goals, Spatie permission cache — design (2026-11-20), What is left to the builder (+8 more)
 
 ### Community 157 - "Tailwind CSS Utility Reference"
 Cohesion: 0.05
@@ -4256,8 +4302,8 @@ Cohesion: 0.22
 Nodes (8): 2.1: Construct Definitive Codemap, 2.2: Identify Refactoring Constraints, Dimension Integration in 6-Phase Protocol, Laravel Intelligent Refactor Skill, PHASE 2: Build Codemap (DEPENDENCY MAPPING), Philosophy, The 9 Refactor Dimensions, When to Activate
 
 ### Community 160 - "Closure"
-Cohesion: 0.16
-Nodes (3): {closure#29}(), {closure#30}(), TemplateCard
+Cohesion: 0.03
+Nodes (16): {closure#4}(), {closure#29}(), {closure#30}(), {closure#22}(), {closure#8}(), {closure#24}(), {closure#14}(), {closure#15}() (+8 more)
 
 ### Community 162 - ".agents/skills/ui-ux-pro-max/scripts/tests/test_data_contracts.py"
 Cohesion: 0.07
@@ -4266,10 +4312,6 @@ Nodes (7): read_rows(), split_values(), style_identities(), TestGeneratedCatalog
 ### Community 163 - "WhatsApp Sandbox Test Message for Broadcast Page"
 Cohesion: 0.09
 Nodes (21): Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave, Must Have (+13 more)
-
-### Community 164 - "ExpenseFactory.php"
-Cohesion: 0.10
-Nodes (10): {closure#1}(), RecurringFrequency, BIWEEKLY, DAILY, HALF_YEARLY, MONTHLY, QUARTERLY, WEEKLY (+2 more)
 
 ### Community 165 - "PhoneNumberTest"
 Cohesion: 0.07
@@ -4280,7 +4322,7 @@ Cohesion: 0.22
 Nodes (4): il, tl(), Tn(), Ui()
 
 ### Community 168 - "SendBroadcastJob"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (9): SendBroadcastJob, {closure#1}(), {closure#23}(), {closure#25}(), {closure#27}(), WhatsAppBroadcastIntegrationTest, {closure#2}(), {closure#3}() (+1 more)
 
 ### Community 169 - ".opencode/skills/ui-ux-pro-max/scripts/tests/test_data_contracts.py"
@@ -4288,12 +4330,12 @@ Cohesion: 0.07
 Nodes (7): read_rows(), split_values(), style_identities(), TestGeneratedCatalogContract, TestLandingAndStackContract, TestReasoningContract, TestStyleIdentityContract
 
 ### Community 170 - ".dispatch"
-Cohesion: 0.09
-Nodes (17): RequestBiometricConsentAction, {closure#24}(), {closure#25}(), {closure#27}(), {closure#28}(), {closure#30}(), {closure#48}(), {closure#49}() (+9 more)
+Cohesion: 0.10
+Nodes (6): SyncWabaStatusCommand, RequestBiometricConsentAction, {closure#49}(), {closure#1}(), {closure#3}(), BiometricConsentDispatchReport
 
 ### Community 171 - "Illuminate\Database\Seeder"
-Cohesion: 0.08
-Nodes (12): BusinessTypeSeeder, DatabaseSeeder, GenerateGymSlug, GymOwnerSeeder, LeadSeeder, MemberPaymentSeeder, PermissionDescriptionSeeder, SuperAdminSeeder (+4 more)
+Cohesion: 0.06
+Nodes (13): BusinessTypeSeeder, DatabaseSeeder, ExpenseCategorySeeder, GenerateGymSlug, GymOwnerSeeder, LeadSeeder, MemberPaymentSeeder, PermissionDescriptionSeeder (+5 more)
 
 ### Community 172 - ".opencode/skills/ui-ux-pro-max/scripts/design_system.py"
 Cohesion: 0.04
@@ -4301,19 +4343,19 @@ Nodes (24): ansi_ljust(), _contrast_ratio(), _derive_dark_palette(), DesignSyste
 
 ### Community 173 - ".count"
 Cohesion: 0.05
-Nodes (10): BiometricPropagationResult, {closure#1}(), DeleteOldLeads, ValidatePhoneNumberSidsCommand, {closure#1}(), {closure#1}(), {closure#2}(), ChartToImageService (+2 more)
+Nodes (9): BiometricPropagationResult, {closure#1}(), ValidatePhoneNumberSidsCommand, {closure#1}(), {closure#1}(), {closure#2}(), ChartToImageService, {closure#4}() (+1 more)
 
 ### Community 175 - "withTargetDOMRange"
 Cohesion: 0.10
 Nodes (21): deleteByDrag(), formatIndent(), formatOutdent(), formatRemove(), getCurrentTextAttributes(), getTargetDOMRange(), insertAttachment(), insertAttachments() (+13 more)
 
 ### Community 176 - "PendingLeadNotification"
-Cohesion: 0.14
-Nodes (6): {closure#3}(), PendingLeadNotification, {closure#3}(), {closure#4}(), {closure#5}(), PendingLeadNotificationCommandTest
+Cohesion: 0.13
+Nodes (7): {closure#3}(), PendingLeadNotificationCommand, PendingLeadNotification, {closure#3}(), {closure#4}(), {closure#5}(), PendingLeadNotificationCommandTest
 
 ### Community 177 - "PurchaseCredits"
-Cohesion: 0.06
-Nodes (18): {closure#2}(), PurchaseCredits, {closure#5}(), Columns, Indexes, Key Helper Methods, Migration History, Relationships (+10 more)
+Cohesion: 0.15
+Nodes (4): {closure#2}(), PurchaseCredits, Purchase Flow, TODOs
 
 ### Community 179 - "AdmsRebootDeviceCommandTest"
 Cohesion: 0.10
@@ -4327,9 +4369,9 @@ Nodes (26): _addToDialCodeMap(), _formatNumberAsYouType(), getExtension(), _getF
 Cohesion: 0.05
 Nodes (37): 1. Color Palette, 2. Typography, 3. Logo Usage, 4. Voice & Tone, 5. Imagery Guidelines, 6. Design Components, Accessibility, AI Image Generation (+29 more)
 
-### Community 182 - "MembershipPlan"
-Cohesion: 0.07
-Nodes (7): {closure#1}(), GymMembersImport, {closure#8}(), MembershipPlan, {closure#1}(), {closure#2}(), MembershipPlanObserver
+### Community 182 - "Illuminate\Support\Collection"
+Cohesion: 0.03
+Nodes (16): {closure#1}(), SeedSampleDataCommand, {closure#10}(), {closure#6}(), {closure#7}(), {closure#8}(), MemberDemographicsChart, MemberPlanDistributionChart (+8 more)
 
 ### Community 183 - "require"
 Cohesion: 0.05
@@ -4339,9 +4381,17 @@ Nodes (38): require, aws/aws-sdk-php, barryvdh/laravel-dompdf, codeat3/blade-pho
 Cohesion: 0.05
 Nodes (37): 1. Color Palette, 2. Typography, 3. Logo Usage, 4. Voice & Tone, 5. Imagery Guidelines, 6. Design Components, Accessibility, AI Image Generation (+29 more)
 
+### Community 186 - ".agents/skills/design-system/scripts/slide_search_core.py"
+Cohesion: 0.08
+Nodes (14): BM25, calculate_pattern_break(), detect_domain(), get_background_config(), get_color_for_emotion(), get_layout_for_goal(), get_typography_for_slide(), _load_csv() (+6 more)
+
 ### Community 187 - "color"
 Cohesion: 0.05
 Nodes (37): $type, $value, background, destructive, destructive-foreground, foreground, muted, muted-foreground (+29 more)
+
+### Community 188 - ".deprovision"
+Cohesion: 0.10
+Nodes (3): {closure#5}(), BiometricDeProvisionOutcomeTest, ReconcilePendingBiometricDeletionsTest
 
 ### Community 189 - "color"
 Cohesion: 0.05
@@ -4355,21 +4405,25 @@ Nodes (35): 1. Visual Communication First, 2. Minimal Text Integration, 3. Exper
 Cohesion: 0.06
 Nodes (35): 1. Visual Communication First, 2. Minimal Text Integration, 3. Expert Craftsmanship, 4. Systematic Patterns, Analog Meditation, Approach, Canvas Boundaries, Canvas Design System (+27 more)
 
-### Community 194 - "WhatsAppCreditService"
-Cohesion: 0.10
-Nodes (6): {closure#2}(), MetaMessagingService, WhatsAppBroadcastService, WhatsAppCreditService, 5. Shared Services, MetaMessagingServiceTest
+### Community 193 - "LeadReports"
+Cohesion: 0.06
+Nodes (4): AttendanceReports, {closure#5}(), LeadReports, ReportPdfChartDataTest
+
+### Community 194 - "MembershipExpiryNotification"
+Cohesion: 0.09
+Nodes (6): MembershipExpiryNotification, PasswordResetTest, {closure#1}(), {closure#2}(), {closure#3}(), SendMembershipExpiryAlertsCommandTest
 
 ### Community 195 - "Prerequisites"
 Cohesion: 0.06
 Nodes (34): Accessibility, Available Domains, Available Stacks, Common Rules for Professional UI, Common Sticking Points, Example Workflow, How to Use This Skill, Icons & Visual Elements (+26 more)
 
 ### Community 196 - "Gym Management System - Google Gemini Code Assistant Context"
-Cohesion: 0.06
-Nodes (35): Advanced Form Patterns with Filament, Advanced Livewire Patterns, Advanced Testing Strategies, Common Business Logic Patterns, Complex Form with Relationships, Core Technology Architecture, Custom Notification Classes, Data Analytics & Reporting (+27 more)
-
-### Community 197 - "Illuminate\Contracts\Queue\ShouldQueue"
 Cohesion: 0.02
-Nodes (58): {closure#1}(), ReconcileSubscriptionsCommand, SendSubscriptionExpiryAlerts, {closure#1}(), {closure#4}(), {closure#2}(), {closure#21}(), {closure#2}() (+50 more)
+Nodes (89): Advanced Database Patterns, Advanced Filament Patterns, Advanced Form Patterns with Filament, Advanced Livewire Patterns, Advanced Testing Strategies, API Authentication with Sanctum, Artisan Commands for Gym Management, Authorization & Security Patterns (+81 more)
+
+### Community 197 - "Illuminate\Notifications\Messages\MailMessage"
+Cohesion: 0.03
+Nodes (21): AccountActivatedNotification, AccountDeactivatedNotification, ExpensePendingApprovalNotification, ExpenseStatusChangedNotification, LowWhatsAppCreditNotification, MemberActionNotification, MemberFrozenNotification, PaymentFailedNotification (+13 more)
 
 ### Community 198 - "Prerequisites"
 Cohesion: 0.06
@@ -4384,20 +4438,20 @@ Cohesion: 0.06
 Nodes (34): $type, $value, $type, $value, $type, $value, $type, $value (+26 more)
 
 ### Community 202 - "initOffsets"
-Cohesion: 0.09
-Nodes (23): afterAutoSkip(), bd(), bf(), buildLookupTable(), Ds(), getBasePixel(), getBasePosition(), getBaseValue() (+15 more)
+Cohesion: 0.11
+Nodes (20): afterAutoSkip(), bf(), buildLookupTable(), Ds(), getBasePixel(), getBasePosition(), getBaseValue(), getDecimalForPixel() (+12 more)
 
 ### Community 203 - "Convert `pt_salary_per_member` to Percentage-Based Commission"
-Cohesion: 0.10
-Nodes (22): Concrete Deliverables, Context, Convert `pt_salary_per_member` to Percentage-Based Commission, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave (+14 more)
+Cohesion: 0.11
+Nodes (19): Concrete Deliverables, Context, Convert `pt_salary_per_member` to Percentage-Based Commission, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Metis Review (+11 more)
 
 ### Community 205 - "spacing"
 Cohesion: 0.06
 Nodes (34): $type, $value, $type, $value, $type, $value, $type, $value (+26 more)
 
 ### Community 206 - "b"
-Cohesion: 0.14
-Nodes (37): _0(), _1(), A2(), b(), b1(), C(), c2(), D() (+29 more)
+Cohesion: 0.15
+Nodes (29): _0(), A2(), b(), b1(), C(), D(), D1(), d2() (+21 more)
 
 ### Community 207 - "Form & Input Components"
 Cohesion: 0.06
@@ -4408,32 +4462,32 @@ Cohesion: 0.06
 Nodes (32): 1. Mobile-First Design, 2. Consistent Breakpoint Usage, 3. Test at Breakpoint Boundaries, 4. Use Container for Content Width, 5. Progressive Enhancement, 6. Avoid Too Many Breakpoints, Best Practices, Breakpoint System (+24 more)
 
 ### Community 209 - "ProcessTwilioTemplateWebhook"
-Cohesion: 0.08
-Nodes (23): ProcessTwilioTemplateWebhook, Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+15 more)
+Cohesion: 0.05
+Nodes (26): ProcessTwilioTemplateWebhook, WhatsAppTemplateStatusMapper, Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Core Objective, Definition of Done, Dependency Matrix (+18 more)
 
-### Community 210 - "GymMemberImporter"
-Cohesion: 0.06
-Nodes (5): {closure#57}(), {closure#58}(), GymMemberImporter, GymMemberArchivingTest, MemberArchiveAuthorizationTest
+### Community 210 - "TrainerAttendanceResource"
+Cohesion: 0.07
+Nodes (8): CreateTrainerAttendance, EditTrainerAttendance, {closure#1}(), {closure#2}(), {closure#3}(), ListTrainerAttendances, TrainerAttendanceResource, TrainerResource
 
 ### Community 211 - "Filament\Actions\Exports\Models\Export"
-Cohesion: 0.10
-Nodes (6): BaseEmployeeExporter, ManagerExporter, ReceptionistExporter, ExportPolicy, AuthServiceProvider, {closure#1}()
+Cohesion: 0.20
+Nodes (3): ManagerExporter, ExportPolicy, {closure#1}()
 
 ### Community 212 - "createLocationRangeFromDOMRange"
-Cohesion: 0.11
-Nodes (19): compositionControllerDidFocus(), compositionDidRequestChangingSelectionToLocationRange(), createDOMRangeFromPoint(), createLocationRangeFromDOMRange(), didMouseDown(), domRangeWithinElement(), findAttachmentElementParentForNode(), findLocationFromContainerAndOffset() (+11 more)
+Cohesion: 0.09
+Nodes (23): compositionControllerDidFocus(), compositionDidRequestChangingSelectionToLocationRange(), createDOMRangeFromLocationRange(), createDOMRangeFromPoint(), createLocationRangeFromDOMRange(), didMouseDown(), domRangeWithinElement(), findAttachmentElementParentForNode() (+15 more)
 
 ### Community 213 - "WhatsAppPhoneNumber"
-Cohesion: 0.07
-Nodes (12): WhatsAppPhoneNumber, TwilioService, Columns, Indexes, Key Helper Methods, Migration History, Relationships, SID Types (+4 more)
+Cohesion: 0.12
+Nodes (4): WhatsAppPhoneNumber, Key Helper Methods, TODOs, WhatsAppPhoneNumberTest
 
-### Community 214 - "r"
-Cohesion: 0.07
-Nodes (35): ai(), r(), determineDataLimits(), l(), Fn(), formatDateTimeFromString(), formatDurationFromString(), formatWithSystemDefault() (+27 more)
+### Community 214 - "updateElements"
+Cohesion: 0.09
+Nodes (29): applyStack(), calculateCircumference(), _circumference(), _computeAngle(), countVisibleElements(), _getCircumference(), getMaxOffset(), getMaxOverflow() (+21 more)
 
 ### Community 215 - "constructor"
-Cohesion: 0.11
-Nodes (20): Ft(), Rs(), an(), color(), constructor(), describe(), fr(), Fs() (+12 more)
+Cohesion: 0.14
+Nodes (18): Ft(), addElements(), buildOrUpdateElements(), configure(), constructor(), _dataCheck(), describe(), getDataset() (+10 more)
 
 ### Community 216 - "Form & Input Components"
 Cohesion: 0.06
@@ -4443,13 +4497,9 @@ Nodes (32): Accordion, Alert, Alert Dialog, Avatar, Badge, Button, Card, Checkbo
 Cohesion: 0.06
 Nodes (32): 1. Mobile-First Design, 2. Consistent Breakpoint Usage, 3. Test at Breakpoint Boundaries, 4. Use Container for Content Width, 5. Progressive Enhancement, 6. Avoid Too Many Breakpoints, Best Practices, Breakpoint System (+24 more)
 
-### Community 218 - "GymRevenueChart"
-Cohesion: 0.07
-Nodes (7): CRMStatsWidget, ExpenseStatsWidget, GymRevenueChart, ActiveAndExpireSubscriptionStats, CollectionStatsWidget, BaseStatsOverviewWidget, LoginActivityStatsWidget
-
-### Community 219 - "ec"
-Cohesion: 0.12
-Nodes (19): Ai(), ca(), ec(), Fc(), ic(), kl(), lc(), Li() (+11 more)
+### Community 218 - ".opencode/skills/ui-ux-pro-max/scripts/tests/test_design_system_mode.py"
+Cohesion: 0.06
+Nodes (5): TestAntiPatternGating, TestEndToEndCoherence, TestLuminance, TestModeResolution, TestPaletteSelection
 
 ### Community 220 - "button"
 Cohesion: 0.08
@@ -4460,12 +4510,16 @@ Cohesion: 0.06
 Nodes (31): For --cluster-only, For git commit hook, For /graphify add, For /graphify explain, For /graphify path, For /graphify query, For native CLAUDE.md integration, For --update (incremental re-extraction) (+23 more)
 
 ### Community 222 - "e"
-Cohesion: 0.06
-Nodes (45): override(), addEventListener(), Bi(), cs(), Ct(), data(), di(), dn() (+37 more)
+Cohesion: 0.08
+Nodes (31): addEventListener(), Bi(), cs(), Ct(), data(), di(), dn(), el() (+23 more)
 
 ### Community 225 - "button"
 Cohesion: 0.08
 Nodes (32): $type, $value, bg, fg, font-size, hover-bg, padding-x, padding-y (+24 more)
+
+### Community 226 - ".opencode/skills/design/scripts/cip/core.py"
+Cohesion: 0.12
+Nodes (7): BM25, detect_domain(), get_cip_brief(), _load_csv(), search(), search_all(), _search_csv()
 
 ### Community 227 - "Typography Specifications"
 Cohesion: 0.06
@@ -4475,17 +4529,17 @@ Nodes (30): Accessibility, Base System, Best Practices, Clean & Modern, Common F
 Cohesion: 0.06
 Nodes (5): TestAntiPatternGating, TestEndToEndCoherence, TestLuminance, TestModeResolution, TestPaletteSelection
 
-### Community 229 - "Component"
-Cohesion: 0.10
-Nodes (19): BiometricTemplatesRelationManager, BlogDetail, BlogListing, CmsPageController, Component, DatabaseNotifications, FollowUpsRelationManager, GlobalSearch (+11 more)
+### Community 229 - "DashboardCacheService"
+Cohesion: 0.13
+Nodes (5): AttendanceStatsUpdated, AttendanceObserver, ExpenseObserver, DashboardCacheService, {closure#1}()
 
 ### Community 230 - "$e"
 Cohesion: 0.08
 Nodes (8): Cn(), $e, gi(), ia(), ri(), vh(), Wi(), yh()
 
 ### Community 231 - "Form Field Components"
-Cohesion: 0.06
-Nodes (30): DatePicker / DateTimePicker, Dependency Injection in Callbacks, Filament v5 — Forms & Schema Components, FileUpload, Form Field Components, Layout Components (from Schemas package), Other Fields, Reactivity & Dependencies (+22 more)
+Cohesion: 0.12
+Nodes (15): DatePicker / DateTimePicker, Dependency Injection in Callbacks, Filament v5 — Forms & Schema Components, FileUpload, Form Field Components, Layout Components (from Schemas package), Other Fields, Reactivity & Dependencies (+7 more)
 
 ### Community 232 - "scan.js"
 Cohesion: 0.08
@@ -4495,25 +4549,21 @@ Nodes (25): ciList, collectMetrics(), walk(), containerList, cwd, entries, ENTRY
 Cohesion: 0.06
 Nodes (30): Accessibility, Base System, Best Practices, Clean & Modern, Common Font Pairings, Contrast Requirements, CSS Implementation, Editorial (+22 more)
 
-### Community 236 - "Filament\Clusters\Cluster"
-Cohesion: 0.22
-Nodes (5): Attendances, Permissions, GymManagement, Location, PermissionManager
+### Community 236 - "Number"
+Cohesion: 0.10
+Nodes (6): Number, {closure#2}(), {closure#1}(), {closure#5}(), {closure#1}(), NumberHelperTest
 
 ### Community 237 - "Common System Designs"
 Cohesion: 0.07
 Nodes (29): Chat System, Common System Designs, Design Decisions, Design Decisions, Design Decisions, Design Decisions, Design Decisions, Design Pattern Summary (+21 more)
 
 ### Community 240 - "x"
-Cohesion: 0.13
-Nodes (67): $t(), De(), at(), B(), he(), br(), Bt(), Cr() (+59 more)
+Cohesion: 0.14
+Nodes (87): $t(), at(), B(), he(), Bt(), $c(), X(), ca() (+79 more)
 
 ### Community 241 - "WhatsAppProviderInterface"
 Cohesion: 0.02
-Nodes (77): WhatsAppProviderInterface, 2. Factory Pattern with SWR Caching, 3. Two Interfaces, 4. Concrete Providers, ADR-005: WhatsApp Provider Abstraction, Alternatives Considered, Consequences, Context (+69 more)
-
-### Community 242 - "BaseChartWidget"
-Cohesion: 0.07
-Nodes (30): AccountWidget, AttendanceHeatmapChart, AttendanceTrendChart, BaseChartWidget, BaseWidget, BudgetOverviewWidget, ChartWidget, CohortRetentionChart (+22 more)
+Nodes (79): WhatsAppMigrateToIndividualWaba, WhatsAppProviderInterface, EmbeddedSignupService, WabaMigrationService, Current Flow (WhatsAppSetup.php lines 1355-1386), Current State, Draft: WhatsApp EmbeddedSignup Flow Refactoring, EmbeddedSignupService Issues (+71 more)
 
 ### Community 243 - "Laravel Best Practices (Cross-Cutting)"
 Cohesion: 0.07
@@ -4523,9 +4573,9 @@ Nodes (29): 10. Type Safety, 1. Database Transactions, 2. Cache Locks for Race C
 Cohesion: 0.07
 Nodes (29): 10. Type Safety, 1. Database Transactions, 2. Cache Locks for Race Conditions, 3. Queue Job Patterns, 4. Eloquent Patterns, 5. API Error Handling, 6. Form Request + Policy Pattern, 7. Event-Driven Architecture (+21 more)
 
-### Community 248 - "WhatsAppTemplateService"
-Cohesion: 0.04
-Nodes (32): CreateWhatsAppTemplate, WhatsAppTemplateService, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy (+24 more)
+### Community 245 - "BiometricErasureHardeningTest"
+Cohesion: 0.08
+Nodes (3): Key Methods & Scopes, BiometricDeadLetterReconciliationTest, BiometricErasureHardeningTest
 
 ### Community 249 - "Logo Usage Rules"
 Cohesion: 0.07
@@ -4544,8 +4594,8 @@ Cohesion: 0.07
 Nodes (28): Accordion, Alert, ARIA Labels, Checkbox and Radio, Color Contrast, Command Palette Navigation, Component-Specific Patterns, Dialog/Modal Navigation (+20 more)
 
 ### Community 253 - "json"
-Cohesion: 0.02
-Nodes (75): build_cip_prompt(), check_logo_required(), generate_cip_set(), generate_with_nano_banana(), load_env(), load_logo_image(), main(), generate_html() (+67 more)
+Cohesion: 0.04
+Nodes (41): build_cip_prompt(), check_logo_required(), generate_cip_set(), generate_with_nano_banana(), load_env(), load_logo_image(), main(), generate_html() (+33 more)
 
 ### Community 255 - "Logo Usage Rules"
 Cohesion: 0.07
@@ -4563,9 +4613,9 @@ Nodes (12): get_context(), is_allowed_exception(), is_allowed_rgba(), is_inside_
 Cohesion: 0.07
 Nodes (28): Accordion, Alert, ARIA Labels, Checkbox and Radio, Color Contrast, Command Palette Navigation, Component-Specific Patterns, Dialog/Modal Navigation (+20 more)
 
-### Community 261 - ".config"
-Cohesion: 0.10
-Nodes (5): PermissionDiscoveryService, {closure#3}(), {closure#1}(), WhatsAppTemplateManager, TODOs
+### Community 261 - "TODOs"
+Cohesion: 0.08
+Nodes (7): SyncPermissionsCommand, ExpenseBudgetResource, CmsPageResource, PlanResource, RolesAndPermissionsSeeder, TODOs, TODOs
 
 ### Community 262 - ".opencode/skills/design-system/scripts/fetch-background.py"
 Cohesion: 0.16
@@ -4584,12 +4634,12 @@ Cohesion: 0.06
 Nodes (33): runs-on, services, steps, DB_DATABASE, DB_HOST, DB_PASSWORD, DB_PORT, DB_USERNAME (+25 more)
 
 ### Community 266 - "Oi"
-Cohesion: 0.07
-Nodes (7): Ae(), afterInit(), _h(), jn(), Oi, xh(), Z()
-
-### Community 267 - "PaymentCompleted Failure — Subscription Never Created (Reliability Fix)"
 Cohesion: 0.06
-Nodes (31): Chosen Strategy (user-confirmed), Code Entities Involved, Draft: PaymentCompleted failure → subscription never created, Open Decisions Resolved, Problem Statement, Root-Cause Analysis, Scope Boundaries, Test Infrastructure (+23 more)
+Nodes (17): Ae(), afterInit(), An, bh(), G(), generateLabels(), _h(), jn() (+9 more)
+
+### Community 267 - "SubscriptionService"
+Cohesion: 0.04
+Nodes (45): {closure#1}(), ReconcileSubscriptionsCommand, PaymentCompleted, SubscriptionRenewalJob, SubscriptionProvisioner, CheckoutSession, {closure#1}(), SubscriptionProvisioningService (+37 more)
 
 ### Community 268 - "ADR-0012: Biometric Terminal Remote Reboot GUI Action, Asynchronous Queueing, and Multi-Tenant Completion Notification"
 Cohesion: 0.14
@@ -4608,8 +4658,8 @@ Cohesion: 0.10
 Nodes (28): $type, $value, lg, sm, $type, $value, $type, $value (+20 more)
 
 ### Community 273 - ".redactText"
-Cohesion: 0.05
-Nodes (6): {closure#1}(), EloquentSerialize, EloquentSerializeFacade, BiometricLogRedactorRound7Test, BiometricLogRedactorRound8Test, BiometricLogRedactorTest
+Cohesion: 0.04
+Nodes (4): BiometricLogRedactorRound7Test, BiometricLogRedactorRound8Test, BiometricLogRedactorRound9Test, BiometricLogRedactorTest
 
 ### Community 274 - "Laravel Security Best Practices"
 Cohesion: 0.09
@@ -4627,21 +4677,17 @@ Nodes (27): $type, $value, $type, $value, $type, $value, $type, $value (+19 more
 Cohesion: 0.08
 Nodes (22): Common Test Assertions, Common Test Assertions, Create Page, Edit Page, Filament v5 — Testing, List Page, Setup, Testing Actions (+14 more)
 
-### Community 279 - "ExpenseCategory"
-Cohesion: 0.06
-Nodes (6): {closure#14}(), ExpenseCategory, ExpenseCategoryObserver, ExpenseCategoryPolicy, ExpenseCategoryFactory, ExpenseCategorySeeder
+### Community 279 - "Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit"
+Cohesion: 0.13
+Nodes (3): ExpenseStatsUpdated, ExpenseCategoryObserver, WhatsAppTemplateObserver
 
-### Community 281 - "ImportTenantWhatsAppTemplates"
-Cohesion: 0.16
-Nodes (11): ImportTenantWhatsAppTemplates, 1. ConnectExistingWabaAction (Primary), 2. EmbeddedSignupController::manualConnect() (Secondary), Draft: Auto-Import WhatsApp Templates on Manual WABA Registration, Edge Cases, Existing Infrastructure, Queue Check, Requirements (confirmed from user) (+3 more)
+### Community 281 - "it"
+Cohesion: 0.11
+Nodes (29): getExtension(), _getTestState(), ad(), dd(), dt(), gl(), Ht(), it() (+21 more)
 
 ### Community 282 - "gray"
 Cohesion: 0.08
 Nodes (27): $type, $value, $type, $value, $type, $value, $type, $value (+19 more)
-
-### Community 284 - "OfflineQueueManager"
-Cohesion: 0.14
-Nodes (3): OfflineQueueManager, {closure#2}(), GET /filament/failed-import-download/{importId}()
 
 ### Community 285 - "SEO Optimization Work Plan - FluxFitness"
 Cohesion: 0.07
@@ -4664,8 +4710,8 @@ Cohesion: 0.12
 Nodes (16): Action Configuration Methods, Action Groups, Behavior, Bulk Action Specifics, Critical: One Namespace for All Actions, Filament v5 — Actions, Lifecycle Hooks, Modals with Forms (+8 more)
 
 ### Community 292 - ".implode"
-Cohesion: 0.05
-Nodes (6): {closure#1}(), {closure#2}(), {closure#4}(), {closure#6}(), {closure#8}(), BiometricLogRedactorRound9Test
+Cohesion: 0.15
+Nodes (7): {closure#3}(), {closure#3}(), {closure#1}(), {closure#2}(), {closure#4}(), {closure#6}(), {closure#8}()
 
 ### Community 293 - "Asset Approval Checklist"
 Cohesion: 0.08
@@ -4680,8 +4726,8 @@ Cohesion: 0.12
 Nodes (26): $type, $value, $type, $value, $type, $value, 500, 600 (+18 more)
 
 ### Community 296 - "Xc"
-Cohesion: 0.09
-Nodes (29): alpha(), Gc(), greyscale(), hslString(), _i(), ih(), Jc(), jo() (+21 more)
+Cohesion: 0.08
+Nodes (34): alpha(), darken(), desaturate(), Gc(), greyscale(), hslString(), _i(), ih() (+26 more)
 
 ### Community 297 - "Work Plan: Blog SEO Fields + Detail Page Redesign"
 Cohesion: 0.08
@@ -4707,37 +4753,33 @@ Nodes (25): Active-Active, Active-Passive, Backup Best Practices, Best Practices
 Cohesion: 0.08
 Nodes (24): Accessibility Patterns, Alternative: Tailwind-Only Setup, Best Practices, Common Patterns, Component Layer: shadcn/ui, Component Library Guide, Component + Styling Setup, Core Stack (+16 more)
 
-### Community 303 - "de"
-Cohesion: 0.06
-Nodes (7): Be, de, He, oe, pe, te, le()
+### Community 303 - "D"
+Cohesion: 0.10
+Nodes (29): _a(), ar(), ba(), cl(), createResolver(), D(), Eo(), Fi() (+21 more)
 
-### Community 304 - "SQLite for the Test Suite — Feasibility Research"
-Cohesion: 0.07
-Nodes (18): 0) Method and sources, 1) Verdict, 2) Experiment results, 4) Concrete cons (specific to THIS codebase), 5) MySQL-specific constructs found in migrations, 6) Minimal change set if adopted, 7) Evidence links, SQLite for the Test Suite — Feasibility Research (+10 more)
+### Community 304 - ".lockForUpdate"
+Cohesion: 0.14
+Nodes (12): 4. Atomic Command Leasing & CAS State Machine (`AdmsDeviceCommand`), 1. Authorization and Single-Service Ownership, 0) Method and sources, 1) Verdict, 2) Experiment results, 4) Concrete cons (specific to THIS codebase), 5) MySQL-specific constructs found in migrations, 6) Minimal change set if adopted (+4 more)
 
 ### Community 306 - "TODOs"
 Cohesion: 0.40
 Nodes (5): code:block12 (Scenario: All unit tests pass), code:block15 (Scenario: All feature tests pass), code:php (<?php), code:block17 (Scenario: All unit tests pass), TODOs
 
 ### Community 307 - "WARP.md"
-Cohesion: 0.07
-Nodes (28): ApplyTenantScopes, Architecture, Background Jobs, Code Quality, Common Gotchas, Core Domain Models, Database, Database Queries in Tenant Context (+20 more)
+Cohesion: 0.08
+Nodes (24): ApplyTenantScopes, Architecture, Background Jobs, Code Quality, Common Gotchas, Core Domain Models, Database, Debugging (+16 more)
 
 ### Community 308 - "TwilioWhatsAppService"
-Cohesion: 0.11
-Nodes (7): WhatsAppServiceInterface, TwilioWhatsAppService, Context, Interview Summary, Metis Review, Original Request, TwilioWhatsAppServiceTest
+Cohesion: 0.07
+Nodes (11): WhatsAppServiceInterface, OtpService, TwilioWhatsAppService, {closure#4}(), {closure#1}(), WhatsAppTemplateManager, Context, Interview Summary (+3 more)
 
 ### Community 309 - "ZKTeco / eSSL MB20 ADMS User Name Synchronization: Deep Research, Findings & Solution"
 Cohesion: 0.09
-Nodes (23): 1. Combination 1 Collision (`Name` + `NAME` + `Pri` + `Privilege`), 1. Executive Summary, 2. Combination 2 & 3 (`NAME=` All-Caps), 2. Problem Statement & Telemetry Evidence, 3. Combination 5 Broken Empty Values (`Passwd=\tCard=`), 4. Combination 4 & 6 (`Pri` vs `Privilege` & Missing `Card` Field), 4. Root Cause Analysis: Why Did All 6 Combinations Fail?, 5. Proven Solution With Empirical Verification (+15 more)
-
-### Community 310 - ".createFromRegistrationData"
-Cohesion: 0.09
-Nodes (8): GenerateSitemap, ManageUserRoleCommand, TestPdfGeneration, UserObserver, Breaking Changes, Changed, Fixed, [v1.8.10] - 2026-11-04 (Current GitHub Release)
+Nodes (22): 1. Combination 1 Collision (`Name` + `NAME` + `Pri` + `Privilege`), 1. Executive Summary, 2. Combination 2 & 3 (`NAME=` All-Caps), 2. Problem Statement & Telemetry Evidence, 3. Combination 5 Broken Empty Values (`Passwd=\tCard=`), 4. Combination 4 & 6 (`Pri` vs `Privilege` & Missing `Card` Field), 4. Root Cause Analysis: Why Did All 6 Combinations Fail?, 5. Proven Solution With Empirical Verification (+14 more)
 
 ### Community 311 - "BiometricTemplate"
-Cohesion: 0.01
-Nodes (131): BiometricConsentRequiredException, BiometricDataDeletionService, BiometricDeProvisioner, {closure#1}(), BiometricTemplatePropagator, BiometricTemplateSuperseder, CleanupExpiredDeviceMembers, {closure#3}() (+123 more)
+Cohesion: 0.02
+Nodes (96): BiometricProviderRegistry, BiometricConsentRequiredException, MemberArchivedException, BiometricDeProvisioner, BiometricTemplatePropagator, {closure#1}(), {closure#2}(), {closure#3}() (+88 more)
 
 ### Community 313 - "Flow Analysis: {file_path}"
 Cohesion: 0.08
@@ -4776,28 +4818,28 @@ Cohesion: 0.09
 Nodes (21): 1. **Reflection for Private Methods**, 1. **User Input Validation**, 2. **Command Mocking**, 2. **Role Management**, 3. **Database Assertions**, 3. **User Management**, 4. **Demo Data Creation**, 4. **Model Relationship Testing** (+13 more)
 
 ### Community 322 - "WhatsAppPackage"
-Cohesion: 0.06
-Nodes (32): {closure#1}(), WhatsAppPackage, WhatsAppPackageObserver, Columns, Indexes, Key Helper Methods, Migration History, Scopes (+24 more)
+Cohesion: 0.10
+Nodes (13): {closure#1}(), WhatsAppPackage, WhatsAppPackageObserver, WhatsAppMessagePackagesSeeder, Columns, Indexes, Key Helper Methods, Migration History (+5 more)
 
 ### Community 323 - "Step 6 - Generate Obsidian vault (opt-in) + HTML"
 Cohesion: 0.67
 Nodes (3): code:bash ($(cat graphify-out/.graphify_python) -c "), code:bash ($(cat graphify-out/.graphify_python) -c "), Step 6 - Generate Obsidian vault (opt-in) + HTML
 
 ### Community 324 - "z"
-Cohesion: 0.09
-Nodes (35): a0(), cb(), ep(), ez(), F0(), H0(), I(), I0() (+27 more)
+Cohesion: 0.11
+Nodes (24): a0(), cb(), dz(), ez(), F(), H0(), iM(), J2() (+16 more)
 
 ### Community 325 - "BlogCategoryEnum"
 Cohesion: 0.08
-Nodes (23): Blog Management System Implementation Plan, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+15 more)
+Nodes (24): Blog Management System Implementation Plan, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+16 more)
 
 ### Community 326 - "QR Code Attendance System"
 Cohesion: 0.08
 Nodes (24): Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy, Final Checklist (+16 more)
 
 ### Community 327 - "QR Code Attendance - OTP Verification Implementation Plan"
-Cohesion: 0.10
-Nodes (19): 1. Twilio Verify API Integration, 2. Settings Toggle, 3. OtpService Enhancement, 4. QRAttendance Component Update, 5. Background Job (Optional for v2), Acceptance Criteria, Current State, Dependencies (+11 more)
+Cohesion: 0.08
+Nodes (24): 1. Twilio Verify API Integration, 2. Settings Toggle, 3. OtpService Enhancement, 4. QRAttendance Component Update, 5. Background Job (Optional for v2), Acceptance Criteria, Current State, Dependencies (+16 more)
 
 ### Community 330 - "SEO Improvements Work Plan"
 Cohesion: 0.08
@@ -4812,16 +4854,16 @@ Cohesion: 0.08
 Nodes (23): Art Direction Styles (Reuse from Banner), Color & Contrast, Design Best Practices, HTML Design Rules, HTML Template Structure, Option A: Chrome Headless CLI (Recommended — zero dependencies), Option B: chrome-devtools skill, Option C: Playwright script (+15 more)
 
 ### Community 333 - "WhatsApp Integration"
-Cohesion: 0.04
-Nodes (44): ADR-006: WhatsApp Broadcast Architecture, Alternatives Considered, Consequences, Context, Flow Diagram, Negative / Trade-offs, Positive, Related Decisions (+36 more)
+Cohesion: 0.06
+Nodes (30): ADR-005: WhatsApp Provider Abstraction, Alternatives Considered, Consequences, Context, Negative / Trade-offs, Positive, Related Decisions, Status (+22 more)
 
 ### Community 334 - "Work Plan: Reusable OTP Input Component for Filament"
 Cohesion: 0.08
 Nodes (22): Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave (+14 more)
 
 ### Community 335 - "WhatsAppBroadcastStatusEnum"
-Cohesion: 0.12
-Nodes (10): WhatsAppBroadcastStatusEnum, CANCELLED, COMPLETED, COMPLETED_WITH_ERRORS, DRAFT, FAILED, SCHEDULED, SENDING (+2 more)
+Cohesion: 0.07
+Nodes (12): WhatsAppBroadcastStatusEnum, CANCELLED, COMPLETED, COMPLETED_WITH_ERRORS, DRAFT, FAILED, SCHEDULED, SENDING (+4 more)
 
 ### Community 336 - "Biometric Provider Abstraction"
 Cohesion: 0.08
@@ -4864,28 +4906,32 @@ Cohesion: 0.08
 Nodes (23): Art Direction Styles (Reuse from Banner), Color & Contrast, Design Best Practices, HTML Design Rules, HTML Template Structure, Option A: Chrome Headless CLI (Recommended — zero dependencies), Option B: chrome-devtools skill, Option C: Playwright script (+15 more)
 
 ### Community 347 - "createNodes"
-Cohesion: 0.08
-Nodes (28): cacheViewForObject(), createAttachmentNodes(), createCaptionElement(), createChildView(), createContainerElement(), createDocumentFragmentForSync(), createElement(), createNodes() (+20 more)
+Cohesion: 0.06
+Nodes (36): attachmentDidChangeAttributes(), attachmentDidChangeUploadProgress(), cacheViewForObject(), createAttachmentNodes(), createCaptionElement(), createChildView(), createContainerElement(), createContentNodes() (+28 more)
 
 ### Community 348 - "Biometric Device Door Lock/Unlock Implementation Plan"
 Cohesion: 0.08
 Nodes (23): Biometric Device Door Lock/Unlock Implementation Plan, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+15 more)
 
-### Community 349 - "pathlib"
+### Community 349 - "json"
 Cohesion: 0.03
-Nodes (21): test_sync_parses_bundled_starter_template(), main(), _run(), test_flags_hardcoded_hex_sharing_line_with_token(), test_token_only_line_reports_no_violation(), main(), _strip_to_object(), TestGeneratedConfigIsValidJs (+13 more)
+Nodes (37): test_sync_parses_bundled_starter_template(), format_brief(), format_results(), main(), main(), format_context(), format_result(), main() (+29 more)
 
 ### Community 350 - "WhatsApp Per-Tenant Provider Selection Plan"
 Cohesion: 0.08
 Nodes (23): Commit Strategy, Concrete Deliverables, Context, Core Objective, Current Architecture, Definition of Done, Execution Strategy, Final Checklist (+15 more)
 
 ### Community 351 - "FanOutBiometricConsentRequestsJob"
-Cohesion: 0.08
-Nodes (7): FanOutBiometricConsentRequestsJob, BiometricConsentActionsTest, BiometricConsentAuthorizationTest, {closure#1}(), {closure#6}(), {closure#7}(), TwilioTemplateWebhookTest
+Cohesion: 0.07
+Nodes (8): FanOutBiometricConsentRequestsJob, BiometricConsentActionsTest, BiometricConsentAuthorizationTest, {closure#1}(), {closure#6}(), {closure#7}(), TwilioTemplateWebhookTest, LowWhatsAppCreditNotificationTest
 
 ### Community 352 - "Biometric Consent System — FluxFitness"
 Cohesion: 0.15
 Nodes (12): Biometric Consent System — FluxFitness, Commit Strategy, Context, Execution Strategy, Final Verification Wave (MANDATORY), QA Policy, Success Criteria, Test Decision (+4 more)
+
+### Community 353 - "MetaWhatsAppProvider"
+Cohesion: 0.03
+Nodes (30): {closure#1}(), VerifyEmailController, EmbeddedSignupController, ManualConnectRequest, EmbeddedSignupInterface, WabaSetupInterface, MetaWhatsAppProvider, MetaEmbeddedSignupService (+22 more)
 
 ### Community 354 - "Design System"
 Cohesion: 0.09
@@ -4904,8 +4950,8 @@ Cohesion: 0.09
 Nodes (22): Authentication and Tokens, Authorization: Policies and Gates, Core Security Settings, CORS and API Exposure, CSRF Protection, Dependency Security, Encrypted Attributes, File Upload Safety (+14 more)
 
 ### Community 359 - "BasePermissionsPage"
-Cohesion: 0.12
-Nodes (4): ManagerPermissionsPage, ReceptionistPermissionsPage, BasePermissionsPage, {closure#5}()
+Cohesion: 0.07
+Nodes (5): ManagerPermissionsPage, ReceptionistPermissionsPage, RolePermissionsStatsWidget, BasePermissionsPage, {closure#5}()
 
 ### Community 361 - "TwilioWhatsAppProvider Composition Refactoring"
 Cohesion: 0.07
@@ -4924,12 +4970,12 @@ Cohesion: 0.09
 Nodes (22): @apply Directive, Best Practices, Color Customization, Complete Tailwind Config, Configuration Examples, Content Configuration, Custom Color Palette, Custom Font Sizes (+14 more)
 
 ### Community 366 - "ExcelImportAction"
-Cohesion: 0.08
-Nodes (8): ExportAction, ExportBulkAction, ImportAction, {closure#1}(), ExcelImportAction, {closure#1}(), {closure#2}(), ResolvesExportImportPermission
+Cohesion: 0.05
+Nodes (12): ExportAction, ExportBulkAction, ImportAction, {closure#1}(), ExcelImportAction, ListMembershipPlans, ManageTrainers, MembershipPlansImport (+4 more)
 
 ### Community 367 - "Z"
 Cohesion: 0.17
-Nodes (25): f(), A1(), b0(), b2(), BM(), d0(), f2(), H() (+17 more)
+Nodes (25): $2(), f(), A1(), b0(), b2(), BM(), d0(), f2() (+17 more)
 
 ### Community 368 - "Biometric Consent System — FluxFitness"
 Cohesion: 0.09
@@ -4940,8 +4986,8 @@ Cohesion: 0.09
 Nodes (22): Acceptance Criteria, Blog Share Functionality Implementation Plan, Clipboard API, Concrete Deliverables, Context, Core Objective, Current State, Definition of Done (+14 more)
 
 ### Community 372 - ".agents/skills/design-system/scripts/generate-slide.py"
-Cohesion: 0.13
-Nodes (11): _e(), generate_chart_slide(), generate_cta_slide(), generate_deck(), generate_metrics_slide(), generate_problem_slide(), generate_solution_slide(), generate_testimonial_slide() (+3 more)
+Cohesion: 0.07
+Nodes (20): _e(), generate_chart_slide(), generate_cta_slide(), generate_deck(), generate_metrics_slide(), generate_problem_slide(), generate_solution_slide(), generate_testimonial_slide() (+12 more)
 
 ### Community 373 - "Back-of-the-Envelope Estimation"
 Cohesion: 0.09
@@ -4955,25 +5001,25 @@ Nodes (28): 3-Strike Rule, Build Verification, Checklist Templates, "Commit fail
 Cohesion: 0.08
 Nodes (24): Architecture Patterns, Backend, Business, Code Style, Communication, CRM Features, Domain Context, External Dependencies (+16 more)
 
-### Community 377 - "ScheduledReport"
-Cohesion: 0.23
-Nodes (4): {closure#3}(), ScheduledReportJob, ScheduledReport, {closure#2}()
+### Community 377 - "ExpenseDetailsSheet"
+Cohesion: 0.12
+Nodes (4): CategorySummarySheet, ExpenseDetailsSheet, ExpenseReportExport, MembersExport
 
 ### Community 378 - "AdminPanelProvider.php"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (3): AdminPanelProvider, SuperAdminPanelProvider, Filament Panel Architecture
 
-### Community 379 - "BaseTableWidget"
-Cohesion: 0.03
-Nodes (16): {closure#1}(), CohortRetentionChart, GoalProgressWidget, GymHealthScoreWidget, {closure#1}(), RealtimeAttendanceWidget, BudgetOverviewWidget, DashboardMemberAttendanceTable (+8 more)
+### Community 379 - "BaseWidget"
+Cohesion: 0.07
+Nodes (9): {closure#1}(), CohortRetentionChart, GoalProgressWidget, GymHealthScoreWidget, RealtimeAttendanceWidget, BudgetOverviewWidget, BaseWidget, {closure#1}() (+1 more)
 
-### Community 382 - "EditRecord"
-Cohesion: 0.06
-Nodes (33): EditBiometricDevice, EditBlog, EditBusinessType, EditCity, EditCmsPage, EditCountry, EditErrorReport, EditExpense (+25 more)
+### Community 382 - "AdmsDeviceCommandResource"
+Cohesion: 0.08
+Nodes (10): AdmsDeviceCommandResource, `adms_device_commands` — Field Reference, Command String Formats, Enums, Field Reference, Indexes, Migration History, Purpose (+2 more)
 
-### Community 383 - "TODOs"
+### Community 383 - "RolesAndPermissionsService"
 Cohesion: 0.02
-Nodes (65): SyncPermissionsCommand, HasFilamentPermissions, CreateTrainerAttendance, ListTrainerAttendances, TrainerAttendanceResource, TrainerResource, BaseAttendanceResource, FeedbackPage (+57 more)
+Nodes (41): HasFilamentPermissions, BiometricOperatorAttentionWidget, {closure#2}(), DashboardMemberAttendanceTable, RecentExpensesWidget, CollectionStatsWidget, TodaysBirthdays, BaseStatsOverviewWidget (+33 more)
 
 ### Community 384 - "_setCountry"
 Cohesion: 0.12
@@ -4984,12 +5030,12 @@ Cohesion: 0.09
 Nodes (21): Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave, Interview Summary (+13 more)
 
 ### Community 386 - "WhatsAppChannel"
-Cohesion: 0.18
-Nodes (4): MessagingInterface, WhatsAppChannel, {closure#3}(), WhatsAppChannelTest
+Cohesion: 0.22
+Nodes (3): WhatsAppChannel, GymContextResolver, WhatsAppChannelTest
 
 ### Community 387 - "hasAttribute"
-Cohesion: 0.11
-Nodes (26): breaksOnReturn(), canBeGrouped(), dialogIsVisible(), didClickActionButton(), didClickAttributeButton(), didKeyDownDialogInput(), eachAttributeButton(), ensureAttachmentExclusivelyHasAttribute() (+18 more)
+Cohesion: 0.08
+Nodes (29): addAttribute(), breaksOnReturn(), copy(), copyWithAdditionalAttributes(), copyWithAttributes(), copyWithoutAttribute(), copyWithoutAttributes(), cut() (+21 more)
 
 ### Community 389 - ".agents/skills/laravel-best-practices/rules/eloquent-vector-search.md"
 Cohesion: 0.40
@@ -5015,6 +5061,10 @@ Nodes (20): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRIT
 Cohesion: 0.10
 Nodes (23): Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave (+15 more)
 
+### Community 398 - ".get"
+Cohesion: 0.07
+Nodes (7): {closure#5}(), {closure#7}(), {closure#8}(), {closure#1}(), {closure#2}(), ExchangeRateService, BiometricTemplateRefCacheScopeTest
+
 ### Community 399 - "Quick Reference"
 Cohesion: 0.10
 Nodes (20): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRITICAL), 3. Controllers & Routing (HIGH), 4. Validation & Requests (HIGH), 5. Security (HIGH), 6. Performance (MEDIUM), 7. API Design (MEDIUM), Controller with Form Request (+12 more)
@@ -5024,8 +5074,8 @@ Cohesion: 0.10
 Nodes (20): 1. Architecture & Structure (CRITICAL), 2. Eloquent & Database (CRITICAL), 3. Controllers & Routing (HIGH), 4. Validation & Requests (HIGH), 5. Security (HIGH), 6. Performance (MEDIUM), 7. API Design (MEDIUM), Controller with Form Request (+12 more)
 
 ### Community 402 - "Changelog"
-Cohesion: 0.08
-Nodes (25): Added, Added, Added, Added, Added, Added, Added, Added (+17 more)
+Cohesion: 0.09
+Nodes (22): Added, Added, Added, Added, Added, Added, Added, Added (+14 more)
 
 ### Community 403 - "with"
 Cohesion: 0.09
@@ -5036,7 +5086,7 @@ Cohesion: 0.09
 Nodes (23): with, app-id, gcp_location, gcp_project_id, gcp_service_account, gcp_workload_identity_provider, gemini_api_key, gemini_cli_version (+15 more)
 
 ### Community 405 - "UserRoleAssignmentSeederTest"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (8): 1. `tests/Unit/UserRoleAssignmentSeederTest.php`, Demo User Creation Tests, Main Run Method Tests, Role Management Tests, Super Admin Creation Tests, User Management Tests, Utility Method Tests, UserRoleAssignmentSeederTest
 
 ### Community 406 - "ADR-0005: Biometric ADMS Communication Key Hardware Standardization and Sanitization Architecture"
@@ -5062,10 +5112,6 @@ Nodes (20): Concrete Deliverables, Context, Core Objective, Definition of Done, 
 ### Community 411 - "ADDED Requirements"
 Cohesion: 0.18
 Nodes (10): Requirement: Create new subscription for user, Requirement: Delete subscription, Requirement: Edit existing subscription, Requirement: View user subscriptions in relation manager, Scenario: Super admin creates a new subscription for a user, Scenario: Super admin deletes a subscription, Scenario: Super admin edits an existing subscription, Scenario: Super admin views user subscriptions (+2 more)
-
-### Community 412 - "Notification"
-Cohesion: 0.06
-Nodes (3): Notification, PasswordResetTest, SendMembershipExpiryAlertsCommandTest
 
 ### Community 413 - "et"
 Cohesion: 0.17
@@ -5099,9 +5145,9 @@ Nodes (5): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons,
 Cohesion: 0.10
 Nodes (21): with, app-id, gcp_location, gcp_project_id, gcp_service_account, gcp_workload_identity_provider, gemini_api_key, gemini_cli_version (+13 more)
 
-### Community 422 - "InstagramLeadProcessor"
-Cohesion: 0.10
-Nodes (6): InstagramLeadController, ExportDownloadMiddleware, VerifySocialMediaWebhook, InstagramLeadProcessor, {closure#7}(), GET /{filename}.xml()
+### Community 422 - "WhatsAppCreditTransactionEnum"
+Cohesion: 0.08
+Nodes (20): WhatsAppCreditTransactionEnum, ADJUSTMENT, BONUS, EXPIRED, PURCHASE, REFUND, USAGE, {closure#8}() (+12 more)
 
 ### Community 424 - "Routing by Task Type"
 Cohesion: 0.10
@@ -5116,8 +5162,8 @@ Cohesion: 0.10
 Nodes (19): Base Color Presets, Best Practices, Color Customization, Color Format, Component Customization, CSS Variable System, Customize Styles, Customize Variants (+11 more)
 
 ### Community 427 - "B"
-Cohesion: 0.11
-Nodes (27): As(), B(), bh(), bi(), _computeLabelSizes(), createResolver(), Df(), Ea() (+19 more)
+Cohesion: 0.07
+Nodes (37): B(), bi(), Cc(), Ce(), _computeLabelSizes(), Dd(), Df(), el() (+29 more)
 
 ### Community 428 - "app/WARP.md"
 Cohesion: 0.17
@@ -5172,20 +5218,20 @@ Cohesion: 0.11
 Nodes (18): 1. Wordmark (Logotype), 2. Lettermark (Monogram), 3. Pictorial Mark (Brand Mark), 4. Abstract Mark, 5. Mascot, 6. Emblem, 7. Combination Mark, Aesthetic Styles (+10 more)
 
 ### Community 442 - "TemplateSubmissionResult"
-Cohesion: 0.03
-Nodes (48): SubmitTemplateAction, CreateTemplateData, TemplateCollectionResult, TemplateDbSyncResult, TemplateFetchResult, TemplateMasterSyncResult, TemplatePlaceholder, TemplateSubmissionResult (+40 more)
+Cohesion: 0.02
+Nodes (80): SubmitTemplateAction, CreateTemplateData, TemplateCollectionResult, TemplateDbSyncResult, TemplateFetchResult, TemplateMasterSyncResult, TemplatePlaceholder, TemplateSubmissionResult (+72 more)
 
 ### Community 443 - "C"
-Cohesion: 0.11
-Nodes (29): addElements(), buildOrUpdateElements(), C(), configure(), _dataCheck(), l(), getDataset(), getMaxOffset() (+21 more)
+Cohesion: 0.09
+Nodes (32): C(), getActiveElements(), getCenterPoint(), getElementsAtEventForMode(), getMaxOffset(), getMaxOverflow(), g(), getProps() (+24 more)
 
 ### Community 444 - "preload"
 Cohesion: 0.09
 Nodes (27): copyUsingObjectMap(), copyUsingObjectsFromDocument(), copyWithBaseBlockAttributes(), didChangeAttributes(), findRangesForBlockAttribute(), findRangesForTextAttribute(), getBlocks(), getCacheKey() (+19 more)
 
-### Community 445 - "J"
+### Community 445 - "p1"
 Cohesion: 0.15
-Nodes (16): $2(), c0(), c1(), F1(), fz(), J(), k1(), l2() (+8 more)
+Nodes (19): bz(), EM(), F0(), fz(), I(), J(), L0(), l2() (+11 more)
 
 ### Community 446 - "Gym Management System — Feature Overview & Catalog"
 Cohesion: 0.09
@@ -5203,17 +5249,21 @@ Nodes (17): Apparel (Polo/T-Shirt), Base Prompt Structure, Business Card, CIP Mo
 Cohesion: 0.11
 Nodes (17): Accent, Applying Semantic Tokens, Background & Foreground, Border & Ring, Color Semantics, Dark Mode Overrides, Destructive, Interactive States (+9 more)
 
+### Community 450 - "BiometricDeviceWebhookSecretRound8Test"
+Cohesion: 0.06
+Nodes (9): DeviceTokenReveal, WebhookSecretReveal, {closure#1}(), {closure#2}(), {closure#3}(), WebhookSecretRotationService, {closure#1}(), BiometricDeviceRevealActionTest (+1 more)
+
 ### Community 452 - "with"
 Cohesion: 0.10
 Nodes (21): with, app-id, gcp_location, gcp_project_id, gcp_service_account, gcp_workload_identity_provider, gemini_api_key, gemini_cli_version (+13 more)
 
 ### Community 453 - "GEMINI.md"
-Cohesion: 0.11
-Nodes (17): Comments, Constructors, Database, Enums, Flux UI Free, Laravel 12, Laravel 12 Structure, Laravel Pint Code Formatter (+9 more)
+Cohesion: 0.04
+Nodes (44): APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization, Available Search Syntax, Comments, Configuration, Constructors (+36 more)
 
-### Community 454 - "support.js"
-Cohesion: 0.05
-Nodes (64): Ae(), ai(), at(), B(), co(), de(), ds(), dt() (+56 more)
+### Community 454 - "En"
+Cohesion: 0.09
+Nodes (32): at(), ds(), $e(), En(), Mt(), es(), Et(), gs() (+24 more)
 
 ### Community 455 - "Brand Consistency Checklist"
 Cohesion: 0.11
@@ -5227,17 +5277,25 @@ Nodes (17): Apparel (Polo/T-Shirt), Base Prompt Structure, Business Card, CIP Mo
 Cohesion: 0.11
 Nodes (17): Accent, Applying Semantic Tokens, Background & Foreground, Border & Ring, Color Semantics, Dark Mode Overrides, Destructive, Interactive States (+9 more)
 
+### Community 458 - "fn"
+Cohesion: 0.17
+Nodes (24): da(), ei(), fa(), Fi(), fn(), S(), Ii(), je() (+16 more)
+
 ### Community 459 - ".agents/skills/ui-ux-pro-max/scripts/tests/test_core.py"
 Cohesion: 0.04
 Nodes (7): TestBm25CoreBehavior, TestDiagnosticsContracts, TestDomainDetection, TestPersistence, TestReasoningMatch, TestSearchDomains, TestTokenizer
 
 ### Community 463 - "web.php"
-Cohesion: 0.10
-Nodes (16): HomeController, {closure#2}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#5}(), {closure#7}(), {closure#8}() (+8 more)
+Cohesion: 0.06
+Nodes (24): {closure#2}(), Logout, {closure#2}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}() (+16 more)
+
+### Community 464 - "Twilio Phone Number Cost Surcharge"
+Cohesion: 0.09
+Nodes (22): Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist (+14 more)
 
 ### Community 465 - "ReportGoal"
-Cohesion: 0.11
-Nodes (5): {closure#2}(), {closure#1}(), {closure#2}(), ReportGoal, ReportGoalObserver
+Cohesion: 0.08
+Nodes (9): {closure#2}(), {closure#4}(), {closure#5}(), {closure#6}(), ReportGoalResource, {closure#1}(), {closure#2}(), ReportGoal (+1 more)
 
 ### Community 466 - "Design"
 Cohesion: 0.06
@@ -5280,12 +5338,20 @@ Cohesion: 0.12
 Nodes (8): Enable Strict Mode Settings, #[DataProvider] for Multiple Scenarios, Readable Test Names as Specifications, Singletons for Stateless Services, HTTP Controller Smoke Tests, Database Transactions for Test Cleanup, PSR-4 File and Namespace Conventions, Explicit Visibility and Type Hints
 
 ### Community 476 - "Blog"
-Cohesion: 0.11
+Cohesion: 0.15
 Nodes (5): {closure#1}(), {closure#2}(), Blog, BlogObserver, BlogSeeder
 
 ### Community 477 - "BirthdayNotification"
-Cohesion: 0.09
-Nodes (5): BirthdayNotification, NotificationChannelResolver, BirthdayNotificationTest, MemberWhatsAppNotificationFilterTest, NotificationChannelResolverTest
+Cohesion: 0.16
+Nodes (3): BirthdayNotification, BirthdayNotificationTest, MemberWhatsAppNotificationFilterTest
+
+### Community 478 - "RebootBiometricDeviceAction"
+Cohesion: 0.10
+Nodes (13): RebootBiometricDeviceAction, Added, Changed, Fixed, [Unreleased], 1. Dedicated Action Class (`RebootBiometricDeviceAction`), 1. Biometric Devices (`BiometricDeviceResource`), 2. Device Commands (`AdmsDeviceCommandResource`) (+5 more)
+
+### Community 479 - "ImportDefaultPermissionsJob"
+Cohesion: 0.13
+Nodes (5): {closure#5}(), {closure#1}(), PermissionSettingResource, ImportDefaultPermissionsJob, ImportDefaultPermissionsJobTest
 
 ### Community 480 - ".cursor/skills/phpunit-best-practices/SKILL.md"
 Cohesion: 0.12
@@ -5299,29 +5365,29 @@ Nodes (16): Action Configuration Methods, Action Groups, Behavior, Bulk Action S
 Cohesion: 0.12
 Nodes (8): Enable Strict Mode Settings, #[DataProvider] for Multiple Scenarios, Readable Test Names as Specifications, Singletons for Stateless Services, HTTP Controller Smoke Tests, Database Transactions for Test Cleanup, PSR-4 File and Namespace Conventions, Explicit Visibility and Type Hints
 
-### Community 483 - "BiometricDeviceResource.php"
+### Community 483 - "AUTH"
 Cohesion: 0.03
-Nodes (44): ErrorCategory, ACTION, AUTH, DATA, FILE, FORM_SUBMISSION, NAVIGATION, NOTIFICATION (+36 more)
+Nodes (29): AUTH, {closure#1}(), {closure#2}(), {closure#7}(), RegisterGym, BaseEmployeeResource, {closure#2}(), {closure#2}() (+21 more)
 
 ### Community 484 - "Biometric Check-in Flow"
 Cohesion: 0.11
-Nodes (18): API / Endpoints, Architecture, Biometric Check-in Flow, Business Rules & Edge Cases, Compliance & Data Privacy, Data Flow, Database Writes, Design Patterns Used (+10 more)
+Nodes (19): API / Endpoints, Architecture, Biometric Check-in Flow, Business Rules & Edge Cases, Compliance & Data Privacy, Data Flow, Database Writes, Design Patterns Used (+11 more)
 
 ### Community 485 - "TodaysBirthdaysWidgetTest"
-Cohesion: 0.15
-Nodes (4): {closure#1}(), {closure#4}(), BirthdayNotificationCommandTest, TodaysBirthdaysWidgetTest
+Cohesion: 0.11
+Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#1}(), {closure#4}(), BirthdayNotificationCommandTest, TodaysBirthdaysWidgetTest
 
 ### Community 486 - "Session File Manifest"
 Cohesion: 0.12
 Nodes (16): CLI Dependencies, File Content Requirements, File Specifications, final.md, Map Runs, Optional Files, Phase-to-File Mapping, Required Files (+8 more)
 
 ### Community 487 - "OCR Review Workflow"
-Cohesion: 0.06
-Nodes (32): OCR Review Workflow, Phase 0: Session State Verification (ALWAYS DO FIRST), Phase 1 Checkpoint, Phase 1: Context Discovery (Including Requirements), Phase 2 Checkpoint, Phase 2: Gather Change Context, Phase 3: Tech Lead Analysis, Phase 4 Checkpoint — MANDATORY VALIDATION (+24 more)
+Cohesion: 0.12
+Nodes (16): OCR Review Workflow, Phase 3: Tech Lead Analysis, Phase 4 Checkpoint — MANDATORY VALIDATION, Phase 4: Run Reviewers, Phase 5: Aggregate Findings, Phase 6 Checkpoint, Phase 6: Discourse, Phase 8: Present (+8 more)
 
-### Community 489 - "Filament\Forms\Form"
-Cohesion: 0.02
-Nodes (12): ExpenseBudgetResource, ExpenseResource, WhatsAppTemplateResource, PermissionsResource, BlogResource, CityResource, CmsPageResource, CountryResource (+4 more)
+### Community 489 - "StateResource"
+Cohesion: 0.10
+Nodes (3): CityResource, CountryResource, StateResource
 
 ### Community 490 - "WhatsApp Setup Page Refactor Plan"
 Cohesion: 0.08
@@ -5332,16 +5398,16 @@ Cohesion: 0.09
 Nodes (22): Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist (+14 more)
 
 ### Community 492 - "E0"
-Cohesion: 0.19
-Nodes (16): A(), Ab(), bb(), E0(), eb(), F(), fb(), lb() (+8 more)
+Cohesion: 0.16
+Nodes (19): A(), Ab(), bb(), E0(), eb(), fb(), lb(), m0() (+11 more)
 
 ### Community 493 - "SendMessageChunkJobTest.php"
-Cohesion: 0.13
-Nodes (13): RateLimitExceededException, RateLimitExceededException, {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#2}() (+5 more)
+Cohesion: 0.15
+Nodes (12): {closure#1}(), {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#2}(), {closure#6}() (+4 more)
 
 ### Community 494 - "appendBlockForElement"
-Cohesion: 0.11
-Nodes (28): ks(), appendAttachmentWithAttributes(), appendBlockForAttributesWithElement(), appendBlockForElement(), appendBlockForTextNode(), appendEmptyBlock(), appendPiece(), appendStringToTextAtIndex() (+20 more)
+Cohesion: 0.12
+Nodes (27): appendAttachmentWithAttributes(), appendBlockForAttributesWithElement(), appendBlockForElement(), appendBlockForTextNode(), appendEmptyBlock(), appendPiece(), appendStringToTextAtIndex(), appendStringWithAttributes() (+19 more)
 
 ### Community 495 - "Design Principles"
 Cohesion: 0.12
@@ -5364,32 +5430,28 @@ Cohesion: 0.12
 Nodes (15): Accessing Owner Record, Basic Structure, BelongsToMany (Attach/Detach), CheckboxList with Relationships, Choosing the Right Tool, Conditionally Showing, Customizing Eloquent Query, Filament v5 — Managing Relationships (+7 more)
 
 ### Community 502 - "notifyEditorElement"
-Cohesion: 0.10
-Nodes (24): actionIsExternal(), canInvokeAction(), compositionControllerDidBlur(), compositionControllerDidRender(), compositionControllerDidSyncDocumentView(), compositionDidAddAttachment(), compositionDidChangeAttachmentPreviewURL(), compositionDidChangeCurrentAttributes() (+16 more)
+Cohesion: 0.08
+Nodes (28): actionIsExternal(), canInvokeAction(), compositionControllerDidBlur(), compositionControllerDidRender(), compositionControllerDidSyncDocumentView(), compositionDidAddAttachment(), compositionDidChangeAttachmentPreviewURL(), compositionDidChangeCurrentAttributes() (+20 more)
 
 ### Community 504 - "G"
-Cohesion: 0.12
-Nodes (13): An, bh(), G(), generateLabels(), jr(), K(), me(), mh() (+5 more)
+Cohesion: 0.19
+Nodes (6): Bi(), K(), oa(), On, si(), zc()
 
 ### Community 505 - "notifyEditorElement"
-Cohesion: 0.07
-Nodes (32): applyBlockAttribute(), canSyncDocumentView(), compositionDidChangeDocument(), compositionDidLoadSnapshot(), didFocus(), didUninstallAttachmentEditor(), findRangesOfPieces(), formatter() (+24 more)
+Cohesion: 0.08
+Nodes (28): applyBlockAttribute(), canSyncDocumentView(), compositionDidChangeDocument(), compositionDidLoadSnapshot(), didUninstallAttachmentEditor(), findRangesOfPieces(), freezeSelection(), getLocationContext() (+20 more)
 
 ### Community 506 - "WhatsAppBillingModeEnum"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (5): WhatsAppBillingModeEnum, PAY_VIA_APP, SELF_MANAGED, UpdateBillingModeActionTest, WhatsAppCreditServiceTest
 
-### Community 507 - "Meta WhatsApp Template Status Webhook"
-Cohesion: 0.08
-Nodes (23): Agent Dispatch Summary, Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy (+15 more)
+### Community 507 - "BackfillAdmsCommKeyHashesCommandTest.php"
+Cohesion: 0.10
+Nodes (9): {closure#4}(), {closure#10}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}(), {closure#7}(), {closure#8}() (+1 more)
 
 ### Community 510 - "Relation Managers"
 Cohesion: 0.12
 Nodes (15): Accessing Owner Record, Basic Structure, BelongsToMany (Attach/Detach), CheckboxList with Relationships, Choosing the Right Tool, Conditionally Showing, Customizing Eloquent Query, Filament v5 — Managing Relationships (+7 more)
-
-### Community 511 - "GymMemberExporter.php"
-Cohesion: 0.10
-Nodes (5): MembershipPlanExporter, {closure#2}(), {closure#4}(), {closure#6}(), TrainerExporter
 
 ### Community 512 - "BiometricTemplateFactory.php"
 Cohesion: 0.10
@@ -5412,12 +5474,12 @@ Cohesion: 0.12
 Nodes (15): 22 Art Direction Styles, Banner Sizes & Art Direction Styles Reference, Complete Banner Sizes, CTA Rules, Design Principles, Pinterest Research Queries, Print, Print Specs (+7 more)
 
 ### Community 518 - "Multi-Tenant Biometric Authentication System for FluxFitness"
-Cohesion: 0.11
-Nodes (18): Commit Strategy, Context, Dependency Matrix, Execution Strategy, Final Checklist, Final Checklist, Final Verification Wave, Metis Review (+10 more)
+Cohesion: 0.06
+Nodes (31): Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy, Final Checklist (+23 more)
 
 ### Community 519 - "PermissionCategory"
-Cohesion: 0.07
-Nodes (25): PermissionCategory, ATTENDANCE, CITY, COMMUNICATION, COUNTRY, EXPENSE, EXPENSE_BUDGET, EXPENSE_CATEGORY (+17 more)
+Cohesion: 0.06
+Nodes (31): PermissionCategory, ATTENDANCE, CITY, COMMUNICATION, COUNTRY, EXPENSE, EXPENSE_BUDGET, EXPENSE_CATEGORY (+23 more)
 
 ### Community 520 - "app/package.json"
 Cohesion: 0.25
@@ -5452,12 +5514,12 @@ Cohesion: 0.13
 Nodes (14): Basic Usage, Common Patterns, Common Pitfalls, CSS-First Configuration, Dark Mode, Documentation, Flexbox Layout, Grid Layout (+6 more)
 
 ### Community 529 - "Laravel Boost Guidelines"
-Cohesion: 0.03
-Nodes (56): APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization, Available Components, Available Search Syntax, Comments, Common Patterns (+48 more)
+Cohesion: 0.04
+Nodes (45): Application Structure & Architecture, Artisan, Available Components, Available Search Syntax, Comments, Common Patterns, Constructors, Conventions (+37 more)
 
 ### Community 531 - "ErrorReportingRound7Test"
-Cohesion: 0.08
-Nodes (5): RequestOriginResolver, BiometricRateLimiterTest, ErrorReportingRound7Test, ExceptionMarkdownFormatterTest, RequestOriginResolverTest
+Cohesion: 0.07
+Nodes (5): BiometricRateLimiterTest, {closure#3}(), {closure#5}(), ErrorReportingRound7Test, ExceptionMarkdownFormatterTest
 
 ### Community 532 - "Categories"
 Cohesion: 0.13
@@ -5476,8 +5538,8 @@ Cohesion: 0.04
 Nodes (7): TestBm25CoreBehavior, TestDiagnosticsContracts, TestDomainDetection, TestPersistence, TestReasoningMatch, TestSearchDomains, TestTokenizer
 
 ### Community 536 - "constructor"
-Cohesion: 0.06
-Nodes (41): bt(), color(), constructor(), _d(), Dh(), dl(), getMeta(), Hc() (+33 more)
+Cohesion: 0.09
+Nodes (24): al(), cd(), color(), constructor(), data(), Dh(), getMeta(), Hc() (+16 more)
 
 ### Community 538 - "composer.json"
 Cohesion: 0.13
@@ -5592,12 +5654,16 @@ Cohesion: 0.13
 Nodes (14): Basic Usage, Common Patterns, Common Pitfalls, CSS-First Configuration, Dark Mode, Documentation, Flexbox Layout, Grid Layout (+6 more)
 
 ### Community 572 - "color-picker.js"
-Cohesion: 0.14
-Nodes (3): style(), update(), [x]()
+Cohesion: 0.13
+Nodes (4): [g](), style(), update(), [x]()
 
-### Community 573 - "TemplatePicker"
+### Community 573 - "AdmsReclaimSummaryTest"
+Cohesion: 0.13
+Nodes (3): ReclaimSummary, ReclaimStaleDeviceCommands, AdmsReclaimSummaryTest
+
+### Community 574 - "WhatsAppBroadcastRecipientStatusEnum"
 Cohesion: 0.11
-Nodes (3): TemplatePicker, TemplatePickerTest, TemplatePickerTest
+Nodes (13): WhatsAppBroadcastRecipientStatusEnum, DELIVERED, FAILED, PENDING, READ, SENDING, SENT, Columns (+5 more)
 
 ### Community 575 - "Form Field Components"
 Cohesion: 0.12
@@ -5671,13 +5737,13 @@ Nodes (13): ColorColumn, Column Types, Editable Columns, Filament v5 — Tables,
 Cohesion: 0.14
 Nodes (13): Authorization, Blade Template, Component Patterns, Events, Form Component, Form Template, Listen to Browser Events, Livewire Components (+5 more)
 
-### Community 595 - ".agents/skills/design-system/scripts/fetch-background.py"
-Cohesion: 0.16
-Nodes (9): generate_css_for_background(), get_background_image(), get_curated_images(), get_overlay_css(), get_pexels_search_url(), load_backgrounds_config(), load_brand_colors(), main() (+1 more)
+### Community 595 - "csv"
+Cohesion: 0.03
+Nodes (28): BM25, detect_domain(), get_cip_brief(), _load_csv(), search(), search_all(), _search_csv(), BM25 (+20 more)
 
 ### Community 596 - "Biometric ADMS Push Protocol"
-Cohesion: 0.13
-Nodes (15): 1. `POST|GET /api/iclock/cdata`, 2. `GET /api/iclock/getrequest`, 3. `POST /api/iclock/devicecmd`, 4. `POST /api/v1/biometric/hikvision/event`, Auto-Checkout Detection Logic, Biometric ADMS Push Protocol, Configuration (`config/biometrics.php`), Dual-Channel Architecture (Webhook + ADMS Coexistence) (+7 more)
+Cohesion: 0.12
+Nodes (16): 1. `POST|GET /api/iclock/cdata`, 2. `GET /api/iclock/getrequest`, 3. `POST /api/iclock/devicecmd`, 4. `POST /api/v1/biometric/hikvision/event`, Auto-Checkout Detection Logic, Automated Daily Command (`CleanupExpiredDeviceMembers`), Biometric ADMS Push Protocol, Configuration (`config/biometrics.php`) (+8 more)
 
 ### Community 597 - "Token Optimization Guide"
 Cohesion: 0.10
@@ -5699,9 +5765,9 @@ Nodes (13): ColorColumn, Column Types, Editable Columns, Filament v5 — Tables,
 Cohesion: 0.14
 Nodes (13): Authorization, Blade Template, Component Patterns, Events, Form Component, Form Template, Listen to Browser Events, Livewire Components (+5 more)
 
-### Community 602 - "ExpenseFactory.php"
-Cohesion: 0.12
-Nodes (7): {closure#13}(), {closure#14}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}(), {closure#6}()
+### Community 602 - "WabaMigration"
+Cohesion: 0.15
+Nodes (3): TenantWabaMigrationCompleted, TenantWabaMigrationStarted, WabaMigration
 
 ### Community 603 - "Filament v5 — Resources"
 Cohesion: 0.14
@@ -5759,6 +5825,10 @@ Nodes (13): Animation Tokens, Base Layer, Button Example, Component Classes, CSS
 Cohesion: 0.14
 Nodes (13): Card Styles, Component Variants, CSS Structures, Feature Grid (3 columns), Layout Decision Flow, Layout Patterns, Layout Selection by Use Case, Metric Styles (+5 more)
 
+### Community 617 - ".clearCache"
+Cohesion: 0.21
+Nodes (3): {closure#23}(), TrainerObserver, WhatsAppAccountObserver
+
 ### Community 618 - "Add Meta Keywords Field to CMS Pages"
 Cohesion: 0.14
 Nodes (13): Add Meta Keywords Field to CMS Pages, Concrete Deliverables, Context, Core Objective, Execution Strategy, Must Have, Original Request, Success Criteria (+5 more)
@@ -5776,8 +5846,8 @@ Cohesion: 0.15
 Nodes (12): Available Styles, Color Psychology, Commands, Design Brief (Start Here), Detailed References, Generate Logo, Industry Defaults, Logo Design Reference (+4 more)
 
 ### Community 622 - "_each"
-Cohesion: 0.10
-Nodes (23): addControllers(), addElements(), addPlugins(), addScales(), buildOrUpdateElements(), clear(), Cn(), da() (+15 more)
+Cohesion: 0.09
+Nodes (30): addControllers(), addElements(), addPlugins(), addScales(), buildOrUpdateElements(), clear(), Cn(), da() (+22 more)
 
 ### Community 623 - "Token Architecture"
 Cohesion: 0.15
@@ -5791,6 +5861,10 @@ Nodes (13): $type, $value, border, padding, shadow, border, component, card (+5 
 Cohesion: 0.15
 Nodes (12): API Resource Controller, Bad Example, Benefits, Generate Resource Controller, Good Example, Nested Resources, Partial Resource Routes, Resource Controller (+4 more)
 
+### Community 626 - "Filament Permission Auto-Discovery"
+Cohesion: 0.11
+Nodes (17): Agent Dispatch Summary, Concrete Deliverables, Definition of Done, Dependency Matrix, Execution Strategy, Filament Permission Auto-Discovery, Final Checklist, Final Verification Wave (+9 more)
+
 ### Community 627 - "Routing & API Resources"
 Cohesion: 0.15
 Nodes (12): API Resources, API Routes, API Versioning, Controllers, CORS Configuration, Form Requests, Middleware, Resource Collections (+4 more)
@@ -5800,12 +5874,20 @@ Cohesion: 0.15
 Nodes (13): 1. Principles & Patterns (CRITICAL), 2. Coding Standards (CRITICAL), 3. Test Attributes (HIGH), 4. Data Management (HIGH), 5. Test Documentation (MEDIUM), 6. Mocking (MEDIUM), 7. Integration Testing (MEDIUM), 8. Configuration (LOW-MEDIUM) (+5 more)
 
 ### Community 634 - "en"
-Cohesion: 0.11
-Nodes (23): alpha(), be(), en(), fe(), greyscale(), Hi(), Io(), Jo() (+15 more)
+Cohesion: 0.09
+Nodes (28): he(), km(), alpha(), be(), en(), fe(), Fs(), greyscale() (+20 more)
+
+### Community 635 - "SubscriptionPaymentRedesignTest"
+Cohesion: 0.07
+Nodes (7): {closure#1}(), ProfileController, PriceResolver, QA Policy, Test Decision, Verification Strategy (MANDATORY), SubscriptionPaymentRedesignTest
 
 ### Community 636 - "Good Example"
 Cohesion: 0.15
 Nodes (12): API Resource Controller, Bad Example, Benefits, Generate Resource Controller, Good Example, Nested Resources, Partial Resource Routes, Resource Controller (+4 more)
+
+### Community 637 - "Filament\Forms\Components\Wizard\Step"
+Cohesion: 0.21
+Nodes (3): {closure#1}(), HasSetupSchemas, TL;DR
 
 ### Community 638 - "Routing & API Resources"
 Cohesion: 0.15
@@ -5816,16 +5898,20 @@ Cohesion: 0.15
 Nodes (13): 1. Principles & Patterns (CRITICAL), 2. Coding Standards (CRITICAL), 3. Test Attributes (HIGH), 4. Data Management (HIGH), 5. Test Documentation (MEDIUM), 6. Mocking (MEDIUM), 7. Integration Testing (MEDIUM), 8. Configuration (LOW-MEDIUM) (+5 more)
 
 ### Community 641 - "ADR-0001: Biometric Hardware, Access Control, and Verification System Architecture"
-Cohesion: 0.17
-Nodes (11): ADR-0001: Biometric Hardware, Access Control, and Verification System Architecture, Alternatives Considered, Consequences, Context, Direct Vendor Desktop SDK / Middleware Client, Hardcoded Single Biometric Cloud Provider (AWS Rekognition Only), Implementation Notes, Negative (+3 more)
+Cohesion: 0.15
+Nodes (13): 2. Pluggable Biometric Engine Abstraction, 5. Asynchronous Command Queue & Multi-Tier Grace Period Deprovisioning, ADR-0001: Biometric Hardware, Access Control, and Verification System Architecture, Alternatives Considered, Consequences, Context, Decision, Direct Vendor Desktop SDK / Middleware Client (+5 more)
+
+### Community 642 - "Partial Payments & Installment Tracking for Gym Members"
+Cohesion: 0.11
+Nodes (17): Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave, Metis Review, Must NOT Have (Guardrails) (+9 more)
 
 ### Community 644 - "Good Example"
 Cohesion: 0.15
 Nodes (12): API Resource Controller, Bad Example, Benefits, Generate Resource Controller, Good Example, Nested Resources, Partial Resource Routes, Resource Controller (+4 more)
 
-### Community 645 - "SetupWizardSchema.php"
+### Community 645 - ".hasWelcomeCredits"
 Cohesion: 0.13
-Nodes (7): SetupWizardSchema, TemplatesStep, TwilioPhoneNumberStep, WabaAccountStep, WelcomeCreditsStep, Interview Summary, SchemasTest
+Nodes (9): {closure#2}(), {closure#7}(), Columns, Indexes, Key Helper Methods, Migration History, Relationships, Welcome Credits (+1 more)
 
 ### Community 646 - "Routing & API Resources"
 Cohesion: 0.15
@@ -5915,6 +6001,10 @@ Nodes (12): Contamination: CLEAN, Evidence Files [1/1], F1: Plan Compliance Audi
 Cohesion: 0.17
 Nodes (12): Acquire Codebase Knowledge, Anti-Patterns, Bundled Assets, Enhanced Scan Output Sections, Focus Area Mode, Gotchas, Output Contract (Required), Phase 1: Scan and Read Intent (+4 more)
 
+### Community 670 - "WhatsAppTransactionResource"
+Cohesion: 0.12
+Nodes (6): WhatsAppTransactionResource, WhatsAppUsageLogResource, Admin Panel (Filament), Broadcast, PurchaseCredits, WhatsAppTemplateResource
+
 ### Community 672 - "Primitive Tokens"
 Cohesion: 0.17
 Nodes (11): Border Radius, Color Scales, Gray Scale, Motion / Duration, Primary Colors (Blue), Primitive Tokens, Shadows, Spacing Scale (+3 more)
@@ -5932,16 +6022,16 @@ Cohesion: 0.17
 Nodes (11): Available Components (Free Edition), Basic Usage, Common Patterns, Common Pitfalls, Documentation, Flux UI Development, Form Fields, Icons (+3 more)
 
 ### Community 676 - "e"
-Cohesion: 0.07
-Nodes (38): _a(), acquireContext(), addEventListener(), Ce(), cu(), e(), Fh(), fromObject() (+30 more)
+Cohesion: 0.04
+Nodes (71): acquireContext(), addEventListener(), As(), bh(), bindEvents(), bindResponsiveEvents(), bindUserEvents(), bu() (+63 more)
 
 ### Community 678 - "Testing"
 Cohesion: 0.17
 Nodes (11): API Testing, Authentication Testing, Best Practices, Database Testing, Factories, Feature Tests, Mocking, Pest PHP (+3 more)
 
 ### Community 679 - "getLength"
-Cohesion: 0.06
-Nodes (36): appendText(), canBeConsolidatedWith(), canBeGroupedWith(), consolidateWith(), convertLineBreaksToBlockBreaksInRange(), copyWithoutText(), copyWithText(), endsWithString() (+28 more)
+Cohesion: 0.09
+Nodes (28): canBeConsolidatedWith(), canBeGrouped(), canBeGroupedWith(), ensureAttachmentExclusivelyHasAttribute(), findLineBreakInDirectionFromPosition(), getAttribute(), getAttributeLevel(), getAttributes() (+20 more)
 
 ### Community 680 - "4.4: Apply Laravel Architecture Patterns"
 Cohesion: 0.29
@@ -5955,9 +6045,9 @@ Nodes (11): API Testing, Authentication Testing, Best Practices, Database Testin
 Cohesion: 0.11
 Nodes (17): jobs, quality, name, permissions, contents, branches, branches, runs-on (+9 more)
 
-### Community 683 - "PaymentForm"
-Cohesion: 0.15
-Nodes (6): {closure#1}(), PaymentMethod, CASH, CREDIT_DEBIT_CARD, UPI, PaymentForm
+### Community 683 - "ADR-006: WhatsApp Broadcast Architecture"
+Cohesion: 0.12
+Nodes (17): 1. Upfront Credit Deduction, 2. Dispatch Pattern, 3. Chunked Processing, 4. Batch Progress Tracking, 5. Recipient-Level Status Tracking, 6. Failure Classification & Transient Retry, 7. Automatic Credit Refund Pipeline, ADR-006: WhatsApp Broadcast Architecture (+9 more)
 
 ### Community 684 - "Flux UI Development"
 Cohesion: 0.17
@@ -6064,8 +6154,8 @@ Cohesion: 0.18
 Nodes (10): Goal, Guardrails, Inputs, laravel-filament, Output Contract, Step 0: Read the v5 namespace contract, Step 1: Load only the relevant admin references, Step 2: Implement with the core Filament guardrails (+2 more)
 
 ### Community 712 - "unittest"
-Cohesion: 0.03
-Nodes (14): TestFixtureValidation, TestMetricMath, TestThresholdGate, read_rows(), TestStyleTaxonomy, read_rows(), TestTextLayoutDataContracts, TestTextLayoutRetrieval (+6 more)
+Cohesion: 0.04
+Nodes (8): TestFixtureValidation, TestMetricMath, TestThresholdGate, read_rows(), TestStyleTaxonomy, TestFixtureValidation, TestMetricMath, TestThresholdGate
 
 ### Community 713 - "MetaWhatsAppProvider Refactoring - Composition Over Implementation"
 Cohesion: 0.10
@@ -6080,16 +6170,16 @@ Cohesion: 0.18
 Nodes (10): Goal, Guardrails, Inputs, laravel-filament, Output Contract, Step 0: Read the v5 namespace contract, Step 1: Load only the relevant admin references, Step 2: Implement with the core Filament guardrails (+2 more)
 
 ### Community 716 - "ADR-0002: Biometric Enrollment and Device Reconciliation Architecture"
-Cohesion: 0.17
-Nodes (11): ADR-0002: Biometric Enrollment and Device Reconciliation Architecture, Alternatives Considered, Blind Cron Re-Syncing All Active Members Daily, Consequences, Context, Database Change-Data-Capture (CDC) / Triggers for Lateral Sync, Direct Synchronous Polling / Blocking WebSockets During Enrollment, Implementation Notes (+3 more)
+Cohesion: 0.15
+Nodes (12): ADR-0002: Biometric Enrollment and Device Reconciliation Architecture, Alternatives Considered, Blind Cron Re-Syncing All Active Members Daily, Consequences, Context, Database Change-Data-Capture (CDC) / Triggers for Lateral Sync, Direct Synchronous Polling / Blocking WebSockets During Enrollment, Implementation Notes (+4 more)
 
 ### Community 717 - "WhatsApp Template Import Command & Queue Job"
-Cohesion: 0.08
-Nodes (23): Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy, Final Checklist (+15 more)
+Cohesion: 0.10
+Nodes (20): Commit Strategy, Concrete Deliverables, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy, Final Checklist, Final Verification Wave (+12 more)
 
 ### Community 718 - "Filament\Pages\Dashboard"
-Cohesion: 0.25
-Nodes (3): Dashboard, Dashboard, Dashboard
+Cohesion: 0.17
+Nodes (4): Dashboard, Dashboard, Dashboard, DashboardLoginResponse
 
 ### Community 721 - "scripts"
 Cohesion: 0.18
@@ -6106,6 +6196,10 @@ Nodes (10): Define in Resource, Entry Types, Filament v5 — Infolists (Read-Onl
 ### Community 724 - "laravel-filament"
 Cohesion: 0.18
 Nodes (10): Goal, Guardrails, Inputs, laravel-filament, Output Contract, Step 0: Read the v5 namespace contract, Step 1: Load only the relevant admin references, Step 2: Implement with the core Filament guardrails (+2 more)
+
+### Community 725 - "BiometricDevice"
+Cohesion: 0.03
+Nodes (62): CommKeyAliasStripping, ProvisionBiometricWebhookSecretsCommand, {closure#1}(), {closure#3}(), {closure#4}(), {closure#6}(), {closure#11}(), {closure#13}() (+54 more)
 
 ### Community 727 - "Laravel Code Review Skill (Comprehensive)"
 Cohesion: 0.18
@@ -6124,8 +6218,8 @@ Cohesion: 0.20
 Nodes (9): Agency Reminder, Dependency Management, Kamil Mysliwiec — Reviewer, Modularity, Progressive Architecture, What You Look For, Your Focus Areas, Your Output Style (+1 more)
 
 ### Community 731 - "x"
-Cohesion: 0.13
-Nodes (19): lt(), sa(), attributeChangedCallback(), checkValidity(), Ci(), disabled(), disconnectedCallback(), labels() (+11 more)
+Cohesion: 0.14
+Nodes (18): lt(), sa(), attributeChangedCallback(), checkValidity(), Ci(), disabled(), disconnectedCallback(), labels() (+10 more)
 
 ### Community 732 - "Security Engineer Reviewer"
 Cohesion: 0.18
@@ -6155,13 +6249,13 @@ Nodes (10): Available Components (Free Edition), Basic Usage, Common Patterns, C
 Cohesion: 0.18
 Nodes (10): ADDED Requirements, Requirement: Create new subscription for user, Requirement: Delete subscription, Requirement: Edit existing subscription, Requirement: View user subscriptions in relation manager, Scenario: Super admin creates a new subscription for a user, Scenario: Super admin deletes a subscription, Scenario: Super admin edits an existing subscription (+2 more)
 
-### Community 740 - "Gemini Adapter"
-Cohesion: 0.06
-Nodes (29): Anti-Patterns, Artifacts Mode, Claude Adapter, Context Optimization, Effort Levels, Extended Thinking Mode, File Conventions, Anti-Patterns (+21 more)
+### Community 740 - "Claude Adapter"
+Cohesion: 0.17
+Nodes (8): Anti-Patterns, Artifacts Mode, Claude Adapter, Context Optimization, Effort Levels, Extended Thinking Mode, File Conventions, MCP Tools Guidlines
 
 ### Community 743 - "Illuminate\Database\Eloquent\Factories\Factory"
-Cohesion: 0.02
-Nodes (37): BiometricReceiptStatusEnum, CLAIMED, DENIED, FAILED, IGNORED, PROCESSED, FollowUpStatus, COMPLETED (+29 more)
+Cohesion: 0.03
+Nodes (31): UserStatus, ACTIVE, INACTIVE, UNDER_REVIEW, City, CityObserver, BiometricConsentFactory, {closure#1}() (+23 more)
 
 ### Community 744 - "Core Sections (Required)"
 Cohesion: 0.20
@@ -6208,8 +6302,8 @@ Cohesion: 0.20
 Nodes (10): fast, normal, slow, $type, $value, $type, $value, duration (+2 more)
 
 ### Community 755 - "SendMessageChunkJob"
-Cohesion: 0.08
-Nodes (3): SendMessageChunkJob, WhatsAppBroadcastChunkJobTest, WhatsAppFailureClassifierTest
+Cohesion: 0.07
+Nodes (4): WhatsAppFailureClassifier, SendMessageChunkJob, WhatsAppBroadcastChunkJobTest, WhatsAppFailureClassifierTest
 
 ### Community 758 - "Eloquent ORM"
 Cohesion: 0.20
@@ -6236,8 +6330,8 @@ Cohesion: 0.20
 Nodes (9): Basic Usage, Class-Based Components, Common Pitfalls, Documentation, Functional Components, Testing, Verification, Volt Development (+1 more)
 
 ### Community 766 - "LoginActivityService"
-Cohesion: 0.06
-Nodes (25): VerifyEmailController, Logout, {closure#2}(), Commit Strategy, Concrete Deliverables, Context, Core Objective, Definition of Done (+17 more)
+Cohesion: 0.10
+Nodes (19): Commit Strategy, Concrete Deliverables, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave, Must Have (+11 more)
 
 ### Community 768 - "Gym Management System — Feature Overview & Catalog"
 Cohesion: 0.13
@@ -6251,9 +6345,9 @@ Nodes (9): Advanced Queries, Custom Casts, Eloquent ORM, Model Events, Model Pat
 Cohesion: 0.20
 Nodes (9): 1. Principles & Patterns (principle), 2. Coding Standards (standard), 3. Test Attributes (attr), 4. Data Management (data), 5. Test Documentation (doc), 6. Mocking (mock), 7. Integration Testing (integration), 8. Configuration (config) (+1 more)
 
-### Community 772 - ".user"
-Cohesion: 0.08
-Nodes (12): {closure#13}(), {closure#32}(), {closure#50}(), {closure#52}(), {closure#3}(), {closure#13}(), {closure#15}(), {closure#10}() (+4 more)
+### Community 772 - "Filament\Forms\Get"
+Cohesion: 0.03
+Nodes (30): {closure#23}(), {closure#27}(), {closure#3}(), {closure#4}(), {closure#2}(), {closure#3}(), {closure#12}(), {closure#13}() (+22 more)
 
 ### Community 774 - ".cursor/mcp.json"
 Cohesion: 0.24
@@ -6292,12 +6386,12 @@ Cohesion: 0.14
 Nodes (14): 3.1. `athwari/laravel-zkteco-adms` (Reference Implementation), 3.2. `s0x90/zkteco-adms` (Golang Engine), 3.3. `skylinebiz/adms` (Node.js/TypeScript Multitenant Production Server), 3.4. `syofyanzuhad/filament-zkteco-adms` (Laravel & Filament v4 Package), 3.5. `saifulcoder/adms-server-ZKTeco` (PHP/Laravel Reference Standard), 3.6. Official ZKTeco Push SDK & BioTime 8.0/8.5 Specification, 3. Deep Research Across Open-Source Packages & Protocol Repositories, A. `CommandManager.php` (`Athwari\LaravelZktecoAdms\Services\CommandManager`) (+6 more)
 
 ### Community 785 - "Expense"
-Cohesion: 0.05
-Nodes (9): {closure#1}(), Expense, ExpensePolicy, {closure#1}(), deleteDuplicateGymCategories(), getDefaultCategories(), migrateBudgetsToSystemCategories(), migrateExpensesToSystemCategories() (+1 more)
+Cohesion: 0.06
+Nodes (3): {closure#1}(), Expense, ExpensePolicy
 
-### Community 786 - ".clearTemplateRefCache"
-Cohesion: 0.20
-Nodes (3): {closure#5}(), {closure#7}(), {closure#8}()
+### Community 786 - "Auto-Discovery of Default Role Permissions"
+Cohesion: 0.12
+Nodes (16): Agent Dispatch Summary, Auto-Discovery of Default Role Permissions, Concrete Deliverables, Core Objective, Dependency Matrix, Execution Strategy, Final Checklist, Final Verification Wave (MANDATORY — after ALL implementation tasks) (+8 more)
 
 ### Community 787 - "10. Laravel-Specific Deep Patterns"
 Cohesion: 0.20
@@ -6323,13 +6417,13 @@ Nodes (9): 1. Principles & Patterns (principle), 2. Coding Standards (standard),
 Cohesion: 0.20
 Nodes (9): Basic Usage, Class-Based Components, Common Pitfalls, Documentation, Functional Components, Testing, Verification, Volt Development (+1 more)
 
-### Community 793 - "ne"
-Cohesion: 0.07
-Nodes (77): ad(), Ae(), Bc(), cd(), ee(), ue(), u(), ci() (+69 more)
-
-### Community 794 - "Atomic state API (preferred)"
+### Community 793 - "n"
 Cohesion: 0.06
-Nodes (30): Checkpoint Rules, Completeness Guarantee, Configuration, CRITICAL: Required Artifacts (Must Create In Order), Output, Session State Check (Phase 0), State Management Commands, Step 1: Check for existing session (+22 more)
+Nodes (110): be(), _a(), Ae(), ar(), as(), Ba(), Bc(), Be() (+102 more)
+
+### Community 794 - "commands/map.md"
+Cohesion: 0.20
+Nodes (9): Completeness Guarantee, Configuration, Output, Session State Check (Phase 0), Step 1: Check for existing session, Step 2: Check for existing map runs, Step 3: Check current state, Step 4: Determine action (+1 more)
 
 ### Community 795 - "Accessibility Engineer Reviewer"
 Cohesion: 0.20
@@ -6463,9 +6557,9 @@ Nodes (9): Basic Usage, Class-Based Components, Common Pitfalls, Documentation, 
 Cohesion: 0.05
 Nodes (6): _rows(), TestNativeDesktopStackFreshness, _rows(), TestWebStackFreshness, _rows(), TestWebStackFreshness
 
-### Community 829 - "QRCodeManager.php"
-Cohesion: 0.09
-Nodes (23): {closure#12}(), {closure#14}(), {closure#16}(), {closure#10}(), Concrete Deliverables, Context, Core Objective, Current Implementation (+15 more)
+### Community 829 - "Plan: Check-Out QR Code Implementation"
+Cohesion: 0.15
+Nodes (12): Context, Current Implementation, Execution Strategy, Final Checklist, Final Verification Wave, Original Request, Plan: Check-Out QR Code Implementation, Success Criteria (+4 more)
 
 ### Community 831 - "pulse/dashboard.blade.php"
 Cohesion: 0.20
@@ -6473,11 +6567,11 @@ Nodes (9): pulse.cache, pulse.exceptions, pulse.queues, pulse.servers, pulse.slo
 
 ### Community 832 - "BlogCategoryEnum"
 Cohesion: 0.12
-Nodes (10): BlogCategoryEnum, BUSINESS_GROWTH, CASE_STUDIES, FITNESS_TRENDS, GYM_MANAGEMENT_SOFTWARE, TIPS, {closure#1}(), {closure#2}() (+2 more)
+Nodes (9): BlogCategoryEnum, BUSINESS_GROWTH, CASE_STUDIES, FITNESS_TRENDS, GYM_MANAGEMENT_SOFTWARE, TIPS, {closure#1}(), {closure#2}() (+1 more)
 
 ### Community 833 - "ChurnRiskService"
-Cohesion: 0.15
-Nodes (8): {closure#6}(), {closure#12}(), ChurnRiskService, {closure#1}(), ForecastService, InsightsService, {closure#1}(), LeadScoringService
+Cohesion: 0.14
+Nodes (10): {closure#6}(), {closure#12}(), ChurnRiskService, {closure#1}(), ForecastService, InsightsService, {closure#1}(), LeadScoringService (+2 more)
 
 ### Community 834 - "Core Sections (Required)"
 Cohesion: 0.22
@@ -6519,9 +6613,9 @@ Nodes (8): Custom Navigation Items (in Panel), Filament v5 — Panels, Navigatio
 Cohesion: 0.22
 Nodes (8): Acknowledgments, Contributing, Creating a New Rule, File Naming Convention, Impact Levels, PHPUnit Best Practices, Rule File Structure, Structure
 
-### Community 849 - "ld"
-Cohesion: 0.08
-Nodes (28): ad(), al(), Br(), cd(), data(), Dd(), em(), eras() (+20 more)
+### Community 849 - "sn"
+Cohesion: 0.19
+Nodes (13): ad(), Br(), em(), eras(), extract(), gl(), meridiems(), months() (+5 more)
 
 ### Community 850 - "UserRoleAssignmentSeederFeatureTest"
 Cohesion: 0.20
@@ -6547,24 +6641,24 @@ Nodes (8): Custom Navigation Items (in Panel), Filament v5 — Panels, Navigatio
 Cohesion: 0.22
 Nodes (8): Acknowledgments, Contributing, Creating a New Rule, File Naming Convention, Impact Levels, PHPUnit Best Practices, Rule File Structure, Structure
 
-### Community 856 - ".maxAttempts"
-Cohesion: 0.11
-Nodes (3): AdmsCommandLedgerPredicatesTest, AdmsDeviceCommandRetentionAndLeaseTest, BiometricDeprovisioningAndLeaseTest
+### Community 857 - "AzureFaceProvider"
+Cohesion: 0.17
+Nodes (10): AzureFaceProvider, ADR-001: Biometric Provider Abstraction, Alternatives Considered, Consequences, Context, Decision, Negative / Trade-offs, Positive (+2 more)
 
-### Community 858 - "Plan: GymMember Phone Not Nullable, Unique — Email Nullable"
-Cohesion: 0.08
-Nodes (23): GymMemberFactory, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist, Final Verification Wave (+15 more)
+### Community 858 - "ValidEmailDomain"
+Cohesion: 0.07
+Nodes (25): ValidEmailDomain, ValidPhone, Concrete Deliverables, Context, Core Objective, Definition of Done, Execution Strategy, Final Checklist (+17 more)
 
-### Community 859 - "WhatsApp Services, Controllers & Commands"
-Cohesion: 0.14
-Nodes (13): Artisan Commands, EmbeddedSignupController, Integration Map, Jobs & Queues, Overview, ProcessScheduledBroadcastsCommand, SendBroadcastJob, Web & API Controllers (+5 more)
+### Community 859 - "WhatsAppPhoneNumberStatusEnum"
+Cohesion: 0.15
+Nodes (9): WhatsAppPhoneNumberStatusEnum, ACTIVE, DEACTIVATED, DELETED, PENDING, PURCHASED, RESTRICTED, SUSPENDED (+1 more)
 
 ### Community 860 - "ResourceAccessTest"
-Cohesion: 0.09
-Nodes (22): StaffPanelProvider, Agent Dispatch Summary, Concrete Deliverables, Core Objective, Definition of Done, Dependency Matrix, Execution Strategy, Final Checklist (+14 more)
+Cohesion: 0.08
+Nodes (26): TeamsPermission, StaffPanelProvider, Agent Dispatch Summary, Concrete Deliverables, Context, Core Objective, Definition of Done, Dependency Matrix (+18 more)
 
 ### Community 861 - ".table"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (20): {closure#3}(), {closure#14}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#1}(), {closure#1}(), {closure#2}() (+12 more)
 
 ### Community 862 - "ADR-0011: Biometric ADMS Remote Reboot, Embedded GUI Cache Synchronization, and In-Flight Safeguards"
@@ -6572,12 +6666,12 @@ Cohesion: 0.12
 Nodes (16): 1. Remote Reboot Command Dispatch via ADMS Queue, 2. In-Flight Command Guards & High-Resolution Idempotency, 3. Mutual Exclusivity and Input Validation for CLI Diagnostic Tools, 4. Telemetry Level Optimization & Structured Observability, ADR-0011: Biometric ADMS Remote Reboot, Embedded GUI Cache Synchronization, and In-Flight Safeguards, Alternatives Considered, Consequences, Context (+8 more)
 
 ### Community 863 - "draw"
-Cohesion: 0.05
-Nodes (70): adjustHitBoxes(), Bl(), calculateLabelRotation(), _calculatePadding(), clear(), _computeAngle(), _computeGridLineItems(), _computeLabelArea() (+62 more)
+Cohesion: 0.04
+Nodes (91): adjustHitBoxes(), afterAutoSkip(), Bl(), buildLookupTable(), buildTicks(), calculateLabelRotation(), _calculatePadding(), clear() (+83 more)
 
 ### Community 865 - "ErrorReport"
-Cohesion: 0.08
-Nodes (7): {closure#13}(), {closure#14}(), {closure#15}(), {closure#22}(), {closure#24}(), ErrorReport, ErrorReportObserver
+Cohesion: 0.06
+Nodes (20): {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}(), {closure#17}(), {closure#18}(), {closure#19}() (+12 more)
 
 ### Community 866 - "Sections"
 Cohesion: 0.22
@@ -6596,40 +6690,40 @@ Cohesion: 0.22
 Nodes (8): Acknowledgments, Contributing, Creating a New Rule, File Naming Convention, Impact Levels, PHPUnit Best Practices, Rule File Structure, Structure
 
 ### Community 870 - "AGENTS.md"
-Cohesion: 0.04
-Nodes (52): Agent Guidelines for Gym Management App, ✅ ALWAYS use one of these for test-database operations, APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization, Available Search Syntax, Build/Lint/Test Commands (+44 more)
+Cohesion: 0.05
+Nodes (41): Agent Guidelines for Gym Management App, ✅ ALWAYS use one of these for test-database operations, Application Structure & Architecture, Artisan, Available Search Syntax, Build/Lint/Test Commands, Code Style Guidelines, Comments (+33 more)
 
 ### Community 872 - "t"
 Cohesion: 0.16
 Nodes (13): di(), e(), g(), Ht(), i(), Ie(), Me(), Re() (+5 more)
 
 ### Community 874 - ".relationship"
-Cohesion: 0.05
-Nodes (35): Agent skills, Artisan, Domain docs, Example Tests, Filament, Filament's Core Features, graphify, Issue tracker (+27 more)
+Cohesion: 0.06
+Nodes (30): Artisan, Example Tests, Filament, Filament's Core Features, Artisan, Filament, Filament's Core Features, Relationships (+22 more)
 
 ### Community 875 - "Design for Subscription View Action"
 Cohesion: 0.22
 Nodes (8): Architecture, Design for Subscription View Action, Form Fields for Super-Admin View, Implementation Approach, Metadata & Audit Section, Related Information Section, Subscription Details Section, Trade-offs
 
 ### Community 876 - "BiometricTemplateDeliveredScopeTest"
-Cohesion: 0.09
-Nodes (11): 1) Top Risks (Prioritized), 2) Technical Debt, 3) Security Concerns, 4) Performance and Scaling Concerns, 5) Fragile/High-Churn Areas, 6) `[ASK USER]` Questions, 7) Evidence, Codebase Concerns (+3 more)
+Cohesion: 0.06
+Nodes (13): 1) Top Risks (Prioritized), 2) Technical Debt, 3) Security Concerns, 4) Performance and Scaling Concerns, 5) Fragile/High-Churn Areas, 6) `[ASK USER]` Questions, 7) Evidence, Codebase Concerns (+5 more)
 
-### Community 877 - "WhatsAppBroadcastRecipient"
-Cohesion: 0.03
-Nodes (37): WhatsAppUsageLogStatusEnum, DELIVERED, FAILED, QUEUED, SENDING, SENT, UNDELIVERED, WhatsAppBroadcastRecipient (+29 more)
+### Community 877 - "WhatsAppUsageLogStatusEnum"
+Cohesion: 0.12
+Nodes (14): WhatsAppUsageLogStatusEnum, DELIVERED, FAILED, QUEUED, SENDING, SENT, UNDELIVERED, Columns (+6 more)
 
 ### Community 878 - "Core Sections (Required)"
 Cohesion: 0.25
 Nodes (8): 1) Top Risks (Prioritized), 2) Technical Debt, 3) Security Concerns, 4) Performance and Scaling Concerns, 5) Fragile/High-Churn Areas, 6) `[ASK USER]` Questions, 7) Evidence, Core Sections (Required)
 
 ### Community 879 - "Good Example"
-Cohesion: 0.15
-Nodes (11): Bad Example, Different Fillable for Different Actions, Good Example, Never Use in Production, Protect Against Mass Assignment, Recommended Patterns, Set Sensitive Fields Manually, Testing for Vulnerabilities (+3 more)
+Cohesion: 0.09
+Nodes (16): Recommended Patterns, Bad Example, Different Fillable for Different Actions, Good Example, Never Use in Production, Protect Against Mass Assignment, Recommended Patterns, Set Sensitive Fields Manually (+8 more)
 
 ### Community 880 - "expandSelectionInDirection"
-Cohesion: 0.12
-Nodes (17): createDOMRangeFromLocationRange(), expandSelectionAroundCommonAttribute(), expandSelectionForEditing(), expandSelectionInDirection(), findContainerAndOffsetFromLocation(), findNodeAndOffsetFromLocation(), getClientRectAtLocationRange(), getClientRectsForDOMRange() (+9 more)
+Cohesion: 0.15
+Nodes (14): expandSelectionAroundCommonAttribute(), expandSelectionForEditing(), expandSelectionInDirection(), findNodeAndOffsetFromLocation(), getPosition(), getSignificantNodesForIndex(), hasCurrentAttribute(), hasFrozenSelection() (+6 more)
 
 ### Community 881 - ".agents/skills/laravel-best-practices/rules/arch-service-classes.md"
 Cohesion: 0.25
@@ -6640,8 +6734,8 @@ Cohesion: 0.25
 Nodes (7): Custom Filter, Filament v5 — Table Filters, Filter Layout, Namespace, SelectFilter, TernaryFilter, TrashedFilter
 
 ### Community 884 - "WhatsApp Setup Step 3 — Phone Number Source Selection"
-Cohesion: 0.09
-Nodes (21): HasFormInitialization, WhatsAppSetup, Commit Strategy, Concrete Deliverables, Context, Core Objective, Execution Strategy, Final Checklist (+13 more)
+Cohesion: 0.11
+Nodes (17): Commit Strategy, Concrete Deliverables, Context, Core Objective, Execution Strategy, Final Checklist, Final Verification Wave, Must Have (+9 more)
 
 ### Community 885 - "Flux UI Development"
 Cohesion: 0.12
@@ -6703,9 +6797,17 @@ Nodes (7): Custom Filter, Filament v5 — Table Filters, Filter Layout, Namespac
 Cohesion: 0.25
 Nodes (8): 5.1: Execution Protocol, 5.2: Failure Recovery Protocol, 5.3: Commit Checkpoints, Execute Step, PHASE 5: Execute Refactoring (DETERMINISTIC EXECUTION), Post-Step Verification (MANDATORY), Pre-Step, Step Completion
 
+### Community 901 - "Summary: WhatsApp Template DTO Refactoring — Security Review"
+Cohesion: 0.13
+Nodes (12): return(), Git Diff Summary, Goal, Key Corrections (Retracted Findings), Remaining (Deliberately Skipped — Low Impact / Out of Scope), Summary: WhatsApp Template DTO Refactoring — Security Review, Verification (all passed), F1-F3 Final Verification (Run Now) (+4 more)
+
 ### Community 902 - "_plans.blade.php"
 Cohesion: 0.50
 Nodes (3): renewPlan, selectPlan({{ $plan->id }}, , upgradePlan({{ $plan->id }})
+
+### Community 903 - "Form Field Components"
+Cohesion: 0.12
+Nodes (15): DatePicker / DateTimePicker, Dependency Injection in Callbacks, Filament v5 — Forms & Schema Components, FileUpload, Form Field Components, Layout Components (from Schemas package), Other Fields, Reactivity & Dependencies (+7 more)
 
 ### Community 904 - ".cursor/skills/laravel-best-practices/rules/arch-service-classes.md"
 Cohesion: 0.25
@@ -6721,11 +6823,11 @@ Nodes (8): 5.1: Execution Protocol, 5.2: Failure Recovery Protocol, 5.3: Commit 
 
 ### Community 907 - "RequestContactResource.php"
 Cohesion: 0.03
-Nodes (14): {closure#14}(), ViewExpense, LeadResource, ViewLead, ViewManager, ViewReceptionist, ViewPermissionSetting, ViewPermission (+6 more)
+Nodes (13): {closure#14}(), ViewExpense, {closure#1}(), {closure#2}(), ViewLead, ViewManager, ViewReceptionist, ViewPermissionSetting (+5 more)
 
-### Community 908 - "buildTicks"
-Cohesion: 0.09
-Nodes (29): ac(), afterAutoSkip(), Ao(), buildLookupTable(), buildTicks(), determineDataLimits(), _generate(), getDataTimestamps() (+21 more)
+### Community 908 - "Ge"
+Cohesion: 0.17
+Nodes (16): De(), Ae(), de(), dt(), Ge(), Gt(), h(), mt() (+8 more)
 
 ### Community 910 - ".github/skills/laravel-best-practices/rules/arch-service-classes.md"
 Cohesion: 0.25
@@ -6749,7 +6851,7 @@ Nodes (11): Bad Example, Different Fillable for Different Actions, Good Example,
 
 ### Community 915 - "copilot-instructions.md"
 Cohesion: 0.04
-Nodes (45): Analysis Focus, Code Reviewer Mode, Communication Style, Important Guidelines, Application Structure & Architecture, Artisan, Artisan, Available Search Syntax (+37 more)
+Nodes (47): Analysis Focus, Code Reviewer Mode, Communication Style, Important Guidelines, APIs & Eloquent Resources, Application Structure & Architecture, Artisan, Authentication & Authorization (+39 more)
 
 ### Community 916 - "Biometric Consent System"
 Cohesion: 0.17
@@ -6758,6 +6860,14 @@ Nodes (12): API / Endpoints, Architecture, Biometric Consent System, Business Ru
 ### Community 917 - "Steps"
 Cohesion: 0.25
 Nodes (7): 1. Resolve Inputs, 2. Parse and Catalog Feedback Items, 3. Gather Implementation Context, 4. Corroborate and Validate Each Feedback Item, 5. Address Feedback, 6. Report and Verify, Steps
+
+### Community 918 - ".download"
+Cohesion: 0.13
+Nodes (4): {closure#4}(), {closure#9}(), {closure#10}(), ImportController
+
+### Community 919 - ".opencode/skills/design-system/scripts/slide_search_core.py"
+Cohesion: 0.08
+Nodes (14): BM25, calculate_pattern_break(), detect_domain(), get_background_config(), get_color_for_emotion(), get_layout_for_goal(), get_typography_for_slide(), _load_csv() (+6 more)
 
 ### Community 920 - "ADR-0006: Biometric ADMS Legacy Hardware Endpoint, ASPX Routing, and Transport Compatibility"
 Cohesion: 0.14
@@ -6837,7 +6947,7 @@ Nodes (6): Chart Widget, Filament v5 — Widgets, Register Widgets on Dashboard,
 
 ### Community 939 - "Plan"
 Cohesion: 0.04
-Nodes (26): CheckoutSession, Plan, PlanPrice, PlanObserver, Changed, CheckoutSessionFactory, PlanPriceFactory, 1. Goal & Scope (+18 more)
+Nodes (11): {closure#1}(), ErrorReportModal, HomeController, {closure#2}(), {closure#3}(), {closure#4}(), Plan, PlanObserver (+3 more)
 
 ### Community 942 - "config"
 Cohesion: 0.29
@@ -6867,6 +6977,10 @@ Nodes (6): Database Notifications, Duration & Positioning, Filament v5 — Notif
 Cohesion: 0.29
 Nodes (6): Chart Widget, Filament v5 — Widgets, Register Widgets on Dashboard, Register Widgets on Resource Pages, Stats Overview Widget, Widget Column Span
 
+### Community 949 - "BaseAttendanceStats"
+Cohesion: 0.11
+Nodes (4): MemberAttendanceStats, TrainerAttendanceStats, DashboardMemberAttendance, BaseAttendanceStats
+
 ### Community 951 - "Good Example"
 Cohesion: 0.29
 Nodes (7): After Validation Hook, Clean Controller, Conditional Validation, Create Form Request, Form Request Class, Good Example, Update Request with Different Rules
@@ -6895,9 +7009,13 @@ Nodes (3): closeModal, error-report-modal, submitReport
 Cohesion: 0.29
 Nodes (6): Chart Widget, Filament v5 — Widgets, Register Widgets on Dashboard, Register Widgets on Resource Pages, Stats Overview Widget, Widget Column Span
 
-### Community 960 - "BaseStatsOverviewWidget"
+### Community 958 - "BaseTenantNotification"
+Cohesion: 0.04
+Nodes (9): SendFollowUpRemindersCommand, {closure#1}(), AttendanceReminderNotification, BaseTenantNotification, ClassReminderNotification, HasGymContext, FollowUpReminderNotification, PaymentReminderNotification (+1 more)
+
+### Community 960 - "AdmsDeviceCommandFactory.php"
 Cohesion: 0.17
-Nodes (12): ActiveAndExpireSubscriptionStats, BaseAttendanceStats, BaseStatsOverviewWidget, CollectionStatsWidget, CRMStatsWidget, DashboardMemberAttendance, ExpenseStatsWidget, LoginActivityStatsWidget (+4 more)
+Nodes (5): AdmsDeviceCommandFactory, {closure#1}(), {closure#4}(), {closure#5}(), {closure#6}()
 
 ### Community 961 - "Slides Reference"
 Cohesion: 0.29
@@ -6923,6 +7041,10 @@ Nodes (6): Add Subscription View Action, Dependencies, Impact, Motivation, Relat
 Cohesion: 0.29
 Nodes (6): Current Architecture Discovery, Draft: WhatsApp Per-Tenant Provider Selection, Open Questions, Requirements (Confirmed), Scope Boundaries, Technical Decisions
 
+### Community 967 - "BaseAttendanceResource"
+Cohesion: 0.07
+Nodes (8): GymMemberAttendanceResource, CreateGymMemberAttendance, EditGymMemberAttendance, ListGymMemberAttendances, BaseAttendanceResource, Context, Gap Analysis (Self-Consultation), Original Request
+
 ### Community 969 - "Complete Tech Stack & Exact Versions"
 Cohesion: 0.20
 Nodes (10): Authentication & Permissions, Backend Framework & Core, Complete Tech Stack & Exact Versions, Data Processing & Export, Development & Quality Tools, Filament Ecosystem, Frontend Build & Styling, Payment Gateways (+2 more)
@@ -6935,21 +7057,21 @@ Nodes (5): Create Architectural Decision Record, Input Validation, Inputs, Requi
 Cohesion: 0.33
 Nodes (5): API Resources for Response Transformation, Bad Example, Good Example, JSON:API Resources (Laravel 13+), Why
 
-### Community 972 - "GymHealthScoreService.php"
-Cohesion: 0.27
-Nodes (4): {closure#1}(), {closure#2}(), {closure#3}(), GymHealthScoreService
+### Community 972 - "Tailwind CSS"
+Cohesion: 0.14
+Nodes (14): Agent skills, Artisan, Domain docs, Example Tests, Filament, Filament's Core Features, graphify, Issue tracker (+6 more)
 
-### Community 973 - "Do Things the Laravel Way"
-Cohesion: 0.18
-Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
+### Community 973 - "RecurringFrequency"
+Cohesion: 0.15
+Nodes (9): {closure#1}(), RecurringFrequency, BIWEEKLY, DAILY, HALF_YEARLY, MONTHLY, QUARTERLY, WEEKLY (+1 more)
 
 ### Community 974 - "Crypt"
-Cohesion: 0.08
-Nodes (11): ProviderConfigCast, SafeEncryptedArray, {closure#1}(), {closure#3}(), {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}() (+3 more)
+Cohesion: 0.12
+Nodes (7): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#1}(), {closure#2}(), Crypt
 
 ### Community 975 - "ADR-0016: Per-Gym ADMS Credential Deletion Buffer Setting"
-Cohesion: 0.17
-Nodes (12): ADR-0016: Per-Gym ADMS Credential Deletion Buffer Setting, Alternatives Considered, Consequences, Context, Hardcode the buffer in the command, Implementation Notes, Keep the global config value, Negative (+4 more)
+Cohesion: 0.15
+Nodes (13): ADR-0016: Per-Gym ADMS Credential Deletion Buffer Setting, Alternatives Considered, Consequences, Context, Decision, Hardcode the buffer in the command, Implementation Notes, Keep the global config value (+5 more)
 
 ### Community 976 - "The #1 Source of Bugs: Action Namespaces"
 Cohesion: 0.33
@@ -6976,28 +7098,24 @@ Cohesion: 0.33
 Nodes (6): General Tips, Step 1 Tips, Step 2 Tips, Step 3 Tips, Step 4 Tips, Tips for Each Step
 
 ### Community 982 - "FilamentColor"
-Cohesion: 0.08
-Nodes (11): {closure#1}(), {closure#2}(), FilamentColor, DANGER, GRAY, INFO, PRIMARY, SUCCESS (+3 more)
+Cohesion: 0.14
+Nodes (10): {closure#1}(), {closure#2}(), FilamentColor, DANGER, GRAY, INFO, PRIMARY, SUCCESS (+2 more)
 
 ### Community 984 - ".ai/skills/laravel-best-practices/rules/controller-api-resources.md"
 Cohesion: 0.33
 Nodes (5): API Resources for Response Transformation, Bad Example, Good Example, JSON:API Resources (Laravel 13+), Why
 
-### Community 985 - "Do Things the Laravel Way"
-Cohesion: 0.18
-Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
-
-### Community 986 - "2026_10_31_000000_set_null_on_delete_for_biometric_templates_enrolled_by_device_id.php"
-Cohesion: 0.31
-Nodes (8): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), detachedHardwareCredentialsExist(), down(), hasForeignKeyOn(), up()
+### Community 986 - "2026_10_31_000200_keep_adms_command_ledger_after_device_deletion.php"
+Cohesion: 0.05
+Nodes (37): {closure#1}(), {closure#2}(), {closure#3}(), up(), {closure#1}(), {closure#2}(), up(), {closure#1}() (+29 more)
 
 ### Community 989 - "The #1 Source of Bugs: Action Namespaces"
 Cohesion: 0.33
 Nodes (5): Filament v5 — Namespace & Import Map, Namespace Decision Tree, The #1 Source of Bugs: Action Namespaces, v5 Correct Imports, What DOES NOT EXIST in v5
 
-### Community 990 - ".lockForUpdate"
-Cohesion: 0.11
-Nodes (13): BiometricOperatorAttentionWidget, ADR-0004: Member Archival Lifecycle, Cryptographic Biometric Credential Erasure, and Access Revocation Architecture, Alternatives Considered, Asynchronous-Only Biometric Erasure Sweep, Consequences, Context, Global Query Scope (`withoutArchived`), Negative (+5 more)
+### Community 990 - "GuardsArchivedOwner"
+Cohesion: 0.08
+Nodes (25): GuardsArchivedOwner, 2. Physical Access Revocation & Consent Snapshots, 4. Operator Discovery & Background Reconciliation, 5. Fail-Closed Webhook HMAC Authentication, ADR-0004: Member Archival Lifecycle, Cryptographic Biometric Credential Erasure, and Access Revocation Architecture, Alternatives Considered, Asynchronous-Only Biometric Erasure Sweep, Consequences (+17 more)
 
 ### Community 991 - "ADR-0010: Biometric ADMS OPERLOG Handling, BioTime Standard USERINFO Struct Wire Serialization, and UTF-8 Charset"
 Cohesion: 0.18
@@ -7030,10 +7148,6 @@ Nodes (6): 9.1 Business Logic Tests, 9.2 Race Condition Tests, 9.3 Idempotency T
 ### Community 1001 - "The #1 Source of Bugs: Action Namespaces"
 Cohesion: 0.33
 Nodes (5): Filament v5 — Namespace & Import Map, Namespace Decision Tree, The #1 Source of Bugs: Action Namespaces, v5 Correct Imports, What DOES NOT EXIST in v5
-
-### Community 1002 - "mutationIsSignificant"
-Cohesion: 0.22
-Nodes (11): didMutate(), findSignificantMutations(), getMutationsByType(), getMutationSummary(), getTextChangesFromCharacterData(), getTextChangesFromChildList(), getTextMutationSummary(), mutationIsSignificant() (+3 more)
 
 ### Community 1003 - ".github/skills/laravel-best-practices/rules/controller-api-resources.md"
 Cohesion: 0.33
@@ -7105,11 +7219,7 @@ Nodes (5): References (Knowledge Base), Routing, Slides, Subcommands, When to Us
 
 ### Community 1022 - "WelcomeNotification"
 Cohesion: 0.06
-Nodes (24): {closure#1}(), {closure#3}(), InteractsWithBiometricConsent, WelcomeNotification, WhatsAppSendCharge, 1. Dual-Gate WhatsApp Availability Enforcement, 2. Dual Filament Administrative Entrypoints, 3. Asynchronous Two-Tier Chunked Fan-Out Pipeline (+16 more)
-
-### Community 1023 - "WhatsAppSetup"
-Cohesion: 0.08
-Nodes (8): WhatsAppSetup, StartSetupAction, ActiveSchema, ErrorSchema, OnboardingSchema, SetupSchema, StateLogicTest, WhatsAppSetupPageStub
+Nodes (26): {closure#5}(), {closure#1}(), {closure#3}(), InteractsWithBiometricConsent, WelcomeNotification, WhatsAppSendCharge, Removed, 1. Dual-Gate WhatsApp Availability Enforcement (+18 more)
 
 ### Community 1024 - "Draft: Blog Management System Implementation"
 Cohesion: 0.33
@@ -7123,29 +7233,29 @@ Nodes (5): Draft: Fix phone_number_sid Storage Issue, Problem Identified, Requir
 Cohesion: 0.20
 Nodes (10): Authentication & Permissions, Backend Framework & Core, Complete Tech Stack & Exact Versions, Data Processing & Export, Development & Quality Tools, Filament Ecosystem, Frontend Build & Styling, Payment Gateways (+2 more)
 
-### Community 1027 - "_notify"
-Cohesion: 0.15
-Nodes (16): uu(), yu(), al(), cancel(), Co(), _createDescriptors(), _descriptors(), hasValue() (+8 more)
+### Community 1027 - "getDatasetMeta"
+Cohesion: 0.07
+Nodes (37): al(), buildOrUpdateControllers(), cancel(), Co(), _createDescriptors(), _descriptors(), _destroyDatasetMeta(), dl() (+29 more)
 
-### Community 1028 - "Do Things the Laravel Way"
-Cohesion: 0.18
-Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
+### Community 1028 - "ExpensePaymentMethod"
+Cohesion: 0.15
+Nodes (9): {closure#1}(), ExpensePaymentMethod, BANK_TRANSFER, CASH, CHEQUE, CREDIT_DEBIT_CARD, ONLINE, PETTY_CASH (+1 more)
 
 ### Community 1029 - "phase_recommendations"
 Cohesion: 0.15
 Nodes (13): preferred_profile, reason, preferred_profile, reason, phase_recommendations, debugging, implementation, planning (+5 more)
 
 ### Community 1031 - "RequestContact"
-Cohesion: 0.07
-Nodes (16): RequestCallbackAction, {closure#6}(), {closure#7}(), {closure#9}(), {closure#1}(), {closure#2}(), RequestContact, RequestContactObserver (+8 more)
+Cohesion: 0.15
+Nodes (7): {closure#6}(), {closure#7}(), {closure#9}(), {closure#1}(), {closure#2}(), RequestContact, RequestContactObserver
 
 ### Community 1032 - "Brand Guidelines Template"
 Cohesion: 0.40
 Nodes (4): Brand Guidelines Template, Document Structure, Extractable Fields, Usage
 
-### Community 1033 - "Draft: WhatsApp EmbeddedSignup Flow Refactoring"
-Cohesion: 0.18
-Nodes (10): Current Flow (WhatsAppSetup.php lines 1355-1386), Current State, Draft: WhatsApp EmbeddedSignup Flow Refactoring, EmbeddedSignupService Issues, Files Involved, Goal, Open Questions, Requirements (to gather) (+2 more)
+### Community 1034 - "WhatsApp Observers & Notifications"
+Cohesion: 0.15
+Nodes (12): Data Flow, Integration Points, Notifications, Observers, Overview, WhatsApp Observers & Notifications, WhatsAppChannel, WhatsAppPackageObserver (+4 more)
 
 ### Community 1035 - ".agents/skills/laravel-best-practices/rules/arch-action-classes.md"
 Cohesion: 0.40
@@ -7260,8 +7370,8 @@ Cohesion: 0.33
 Nodes (5): Before exploring, read these, Domain Docs, File structure, Flag ADR conflicts, Use the glossary's vocabulary
 
 ### Community 1064 - "2025_09_05_055423_add_tags_and_next_action_to_leads_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+Cohesion: 0.07
+Nodes (20): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), {closure#2}(), down(), up() (+12 more)
 
 ### Community 1065 - "Unique ID Generator"
 Cohesion: 0.40
@@ -7273,7 +7383,7 @@ Nodes (5): Autoscaling, Common Autoscaling Mistakes, Scaling Configuration, Scal
 
 ### Community 1067 - "s"
 Cohesion: 0.06
-Nodes (47): getSignificantNodesForIndex(), chartOptionScopes(), describe(), _a(), ba(), bindEvents(), bindResponsiveEvents(), bindUserEvents() (+39 more)
+Nodes (43): chartOptionScopes(), an(), bindEvents(), bindResponsiveEvents(), bindUserEvents(), br(), c(), color() (+35 more)
 
 ### Community 1068 - "`gyms` — Field Reference"
 Cohesion: 0.25
@@ -7411,17 +7521,17 @@ Nodes (4): Bad Example, Custom Validation Rules, Good Example, Why
 Cohesion: 0.40
 Nodes (4): Bad Example, Form Request Validation, Good Example, Why
 
-### Community 1106 - "ReportGoalResource"
-Cohesion: 0.24
-Nodes (3): {closure#4}(), {closure#6}(), ReportGoalResource
+### Community 1105 - "S"
+Cohesion: 0.29
+Nodes (13): _1(), c2(), E2(), F1(), I0(), J0(), l(), P0() (+5 more)
+
+### Community 1106 - "Subscription & Payment System Redesign — Work Plan"
+Cohesion: 0.15
+Nodes (12): 1. Goal & Scope, 2. Target Architecture, 3.1 `checkout_sessions` (new) — fixes G9, 3.2 `plan_prices` (new) — fixes G12, 3.3 `payments.provisioned_at` (new nullable timestamp) — fixes G3, 3.4 `config/subscriptions.php` (new), 3. Data Model Changes, 5. Verification & Rollout (+4 more)
 
 ### Community 1107 - "capabilities"
 Cohesion: 0.17
 Nodes (12): capabilities, long_context, speed_tier, thinking_mode, tools, benefits, description, description (+4 more)
-
-### Community 1108 - "AdmsProtocolTest"
-Cohesion: 0.04
-Nodes (4): BiometricConsentStoreRequest, AdmsProtocolTest, EmailVerificationTest, BiometricConsentTest
 
 ### Community 1109 - "psr-4"
 Cohesion: 0.40
@@ -7493,7 +7603,7 @@ Nodes (4): Bad Example, Chunking for Large Datasets, Good Example, Why
 
 ### Community 1127 - "GymMember"
 Cohesion: 0.01
-Nodes (162): ArchiveInactiveMembersAction, GuardResult, MemberArchivedException, {closure#1}(), {closure#1}(), ArchiveInactiveGymMembersCommand, {closure#1}(), {closure#2}() (+154 more)
+Nodes (166): ArchiveInactiveMembersAction, {closure#1}(), GuardResult, {closure#1}(), MembershipGuard, ArchiveInactiveGymMembersCommand, {closure#1}(), {closure#2}() (+158 more)
 
 ### Community 1128 - ".cursor/skills/laravel-best-practices/rules/eloquent-eager-loading.md"
 Cohesion: 0.40
@@ -7555,17 +7665,25 @@ Nodes (5): 7.1 SQL Injection Prevention, 7.2 XSS Prevention, 7.3 Authorization, 
 Cohesion: 0.20
 Nodes (10): Authentication & Permissions, Backend Framework & Core, Complete Tech Stack & Exact Versions, Data Processing & Export, Development & Quality Tools, Filament Ecosystem, Frontend Build & Styling, Payment Gateways (+2 more)
 
+### Community 1144 - "GPT & Open Source Models Adapter"
+Cohesion: 0.17
+Nodes (12): Anti-Patterns, Context Optimization, Function Calling, General Guidance, GPT Models, GPT & Open Source Models Adapter, Local Deployment, Model Selection (+4 more)
+
 ### Community 1146 - "app"
 Cohesion: 0.18
 Nodes (11): build, container_name, depends_on, environment, image, networks, ports, volumes (+3 more)
 
-### Community 1148 - "Staff Panel Permission Gating - Final Test Results"
-Cohesion: 0.18
-Nodes (7): Date: 2026-06-03, Key Fixes Applied During Testing:, Staff Panel Permission Gating - Final Test Results, T10: CrossTenantTest (5 tests), T9: ResourceAccessTest (16 tests), Tests Passing:, Tests Passing:
+### Community 1147 - "BiometricReceiptStatusEnum"
+Cohesion: 0.17
+Nodes (6): BiometricReceiptStatusEnum, CLAIMED, DENIED, FAILED, IGNORED, PROCESSED
 
-### Community 1149 - "2025_12_15_134259_add_invoice_columns_to_payments_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1148 - "Staff Panel Permission Gating - Final Test Results"
+Cohesion: 0.29
+Nodes (6): Date: 2026-06-03, Staff Panel Permission Gating - Final Test Results, T10: CrossTenantTest (5 tests), T9: ResourceAccessTest (16 tests), Tests Passing:, Tests Passing:
+
+### Community 1149 - "ErrorCategory"
+Cohesion: 0.17
+Nodes (10): ErrorCategory, ACTION, DATA, FILE, FORM_SUBMISSION, NAVIGATION, NOTIFICATION, OTHER (+2 more)
 
 ### Community 1150 - "redis"
 Cohesion: 0.18
@@ -7577,7 +7695,7 @@ Nodes (8): ADR-003: Consent Before Enrollment, Alternatives Considered, Conseque
 
 ### Community 1152 - ".table"
 Cohesion: 0.01
-Nodes (146): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), {closure#2}(), {closure#3}(), down() (+138 more)
+Nodes (141): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), {closure#2}(), down(), up() (+133 more)
 
 ### Community 1153 - "Inquiry Checkpoints"
 Cohesion: 0.25
@@ -7588,12 +7706,16 @@ Cohesion: 0.18
 Nodes (10): defaults, run, if, needs, secrets, uses, jobs, invoke (+2 more)
 
 ### Community 1157 - "ADR-0013: Biometric ADMS USERINFO Clean Wire Format and Name Persistence"
-Cohesion: 0.25
-Nodes (8): 1. Canonical `USERINFO` Wire Format, 2. Backward Compatibility for Legacy `user` Schema, ADR-0013: Biometric ADMS USERINFO Clean Wire Format and Name Persistence, Consequences, Context, Decision, Root Cause Analysis, Status
+Cohesion: 0.29
+Nodes (7): 1. Canonical `USERINFO` Wire Format, 2. Backward Compatibility for Legacy `user` Schema, ADR-0013: Biometric ADMS USERINFO Clean Wire Format and Name Persistence, Context, Decision, Root Cause Analysis, Status
+
+### Community 1158 - "SubscriptionStatus"
+Cohesion: 0.18
+Nodes (7): SubscriptionStatus, ACTIVE, CANCELLED, EXPIRED, PENDING, SUSPENDED, TRIAL
 
 ### Community 1159 - "CrossTenantTest"
-Cohesion: 0.16
-Nodes (4): GymUser, Review Focus, Task 2: Stop the per-request cache flush in middleware, CrossTenantTest
+Cohesion: 0.31
+Nodes (3): Task 2: Stop the per-request cache flush in middleware, CrossTenantTest, TeamsPermissionCacheTest
 
 ### Community 1160 - "True"
 Cohesion: 0.18
@@ -7613,19 +7735,23 @@ Nodes (9): ADR-004: QR Code Attendance Architecture, Alternatives Considered, Co
 
 ### Community 1166 - "WhatsAppAccount"
 Cohesion: 0.01
-Nodes (63): UpdateBillingModeAction, CheckLowWhatsAppCreditsCommand, CleanResolvedErrorReportsCommand, NotificationType, ATTENDANCE_REMINDER, BIOMETRIC_CONSENT, BIRTHDAY, CLASS_REMINDER (+55 more)
+Nodes (81): UpdateBillingModeAction, {closure#1}(), {closure#2}(), LeadStatus, CONTACTED, CONVERTED, LOST, NEW (+73 more)
+
+### Community 1171 - "`attendances` — Field Reference"
+Cohesion: 0.17
+Nodes (10): `attendances` — Field Reference, Biometric Fields (added by migration 2026_03_23_120003), Door Fields (added by migration 2026_03_28_000002), Field Reference, Indexes, Key Methods / Scopes, Migration History, Notes (+2 more)
 
 ### Community 1174 - "ReportCacheService"
-Cohesion: 0.05
-Nodes (11): ExpenseStatsUpdated, {closure#23}(), Trainer, AttendanceObserver, ExpenseObserver, GymMemberObserver, LeadObserver, TrainerObserver (+3 more)
+Cohesion: 0.12
+Nodes (3): GymMemberObserver, LeadObserver, ReportCacheService
 
 ### Community 1175 - "Biometric Name Blank on eSSL MB20 — Root-Cause Research & Fix"
-Cohesion: 0.15
-Nodes (13): 1. Symptom, 2.1 Primary cause — ADMS daemon writes SQLite; TFT GUI reads a separate in-memory cache, 2.2 Live hardware proof that the name IS on the device, 2.3 Secondary cause — keypad fingerprint enrollment writes `Name=""` and freezes the display profile, 2. Root cause (the decisive finding), 3. Why manual save works but software re-enroll blanks the name, 4. Why `query-user` returns a name while the terminal displays blank, 5. Wire format: what the code actually sends (verified, and why it is a red herring for the LCD) (+5 more)
+Cohesion: 0.09
+Nodes (17): AdmsRebootDeviceCommand, {closure#21}(), 1. Symptom, 2.1 Primary cause — ADMS daemon writes SQLite; TFT GUI reads a separate in-memory cache, 2.2 Live hardware proof that the name IS on the device, 2.3 Secondary cause — keypad fingerprint enrollment writes `Name=""` and freezes the display profile, 2. Root cause (the decisive finding), 3. Why manual save works but software re-enroll blanks the name (+9 more)
 
 ### Community 1176 - ".validated"
-Cohesion: 0.09
-Nodes (16): Recommended Patterns, Recommended Patterns, Bad Example, Different Fillable for Different Actions, Good Example, Never Use in Production, Protect Against Mass Assignment, Recommended Patterns (+8 more)
+Cohesion: 0.15
+Nodes (11): Bad Example, Different Fillable for Different Actions, Good Example, Never Use in Production, Protect Against Mass Assignment, Recommended Patterns, Set Sensitive Fields Manually, Testing for Vulnerabilities (+3 more)
 
 ### Community 1177 - "2026_10_13_000000_create_gym_member_archive_permissions.php"
 Cohesion: 0.21
@@ -7639,49 +7765,45 @@ Nodes (10): label, if, needs, permissions, runs-on, contents, id-token, issues (
 Cohesion: 0.20
 Nodes (10): branches, paths, branches, paths, cron, True, pull_request, push (+2 more)
 
-### Community 1180 - "GymRevenueChart.php"
-Cohesion: 0.32
-Nodes (3): {closure#1}(), {closure#1}(), {closure#2}()
+### Community 1180 - "date-time-picker.js"
+Cohesion: 0.24
+Nodes (8): e(), i(), l(), Ni(), o(), t(), u(), Oi()
 
 ### Community 1181 - "label"
 Cohesion: 0.24
 Nodes (10): label, if, needs, permissions, runs-on, contents, id-token, issues (+2 more)
 
+### Community 1183 - "Do Things the Laravel Way"
+Cohesion: 0.18
+Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
+
 ### Community 1184 - ".agents/skills/ui-ux-pro-max/scripts/reasoning_contract.py"
 Cohesion: 0.32
 Nodes (4): apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action()
 
-### Community 1185 - "li"
-Cohesion: 0.39
-Nodes (3): fa, li(), zt
+### Community 1186 - "TODOs"
+Cohesion: 0.10
+Nodes (6): MembershipPlanPolicy, UserPolicy, TODOs, ResourceAccessTest, StaffPanelTestCase, BasePolicyIntegrationTest
 
 ### Community 1188 - "2025_05_05_125737_rename_state_id_column_in_cities.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1190 - "MemberPayment"
-Cohesion: 0.03
-Nodes (54): {closure#1}(), Currency, INR, USD, {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}() (+46 more)
+### Community 1190 - ".transaction"
+Cohesion: 0.04
+Nodes (25): RedisBiometricCacheService, CleanupExpiredDeviceMembers, {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), CreateGymMember, {closure#13}() (+17 more)
 
 ### Community 1191 - ".opencode/skills/ui-ux-pro-max/scripts/reasoning_contract.py"
 Cohesion: 0.32
 Nodes (4): apply_decision_rules(), _object_without_duplicates(), parse_decision_rules(), _validate_action()
 
 ### Community 1192 - "ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login"
-Cohesion: 0.09
-Nodes (18): DashboardLoginResponse, ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login, Alternatives Considered, Consequences, Context, Custom login page per panel, Decision, Implementation Notes (+10 more)
+Cohesion: 0.11
+Nodes (17): ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login, Alternatives Considered, Consequences, Context, Custom login page per panel, Decision, Implementation Notes, Make the Dashboard the first navigation item for every role (+9 more)
 
 ### Community 1193 - "phpmyadmin"
 Cohesion: 0.22
 Nodes (9): PMA_HOST, PMA_PORT, container_name, depends_on, environment, image, networks, ports (+1 more)
-
-### Community 1194 - "`gym_members` — Field Reference"
-Cohesion: 0.29
-Nodes (7): Field Reference, `gym_members` — Field Reference, Indexes, Migration History, Notes, Purpose, Usage by Feature
-
-### Community 1197 - "Draft: Permissions Auto-Discover Refactor"
-Cohesion: 0.29
-Nodes (6): Decisions Made (from interview), Decisions Made (round 2), Draft: Permissions Auto-Discover Refactor, Open Questions, Requirements (confirmed), Technical Decisions (proposed)
 
 ### Community 1198 - "Core Sections (Required)"
 Cohesion: 0.22
@@ -7692,20 +7814,20 @@ Cohesion: 0.50
 Nodes (9): permissions, permissions, permissions, contents, id-token, issues, pull-requests, permissions (+1 more)
 
 ### Community 1200 - "BaseImporter"
-Cohesion: 0.08
-Nodes (6): BaseImporter, {closure#4}(), {closure#5}(), ManagersImport, MembershipPlansImport, TrainerImport
+Cohesion: 0.05
+Nodes (11): {closure#1}(), BaseImporter, {closure#4}(), {closure#5}(), {closure#1}(), UserObserver, GymOwnerRegistrationService, Breaking Changes (+3 more)
 
-### Community 1201 - "AdmsDeviceCommand"
-Cohesion: 0.01
-Nodes (65): AcknowledgementOutcome, DeliveryLease, AdmsQueryUserCommand, AdmsRebootDeviceCommand, AdmsCommandStatusEnum, ACKNOWLEDGED, CANCELLED, FAILED (+57 more)
+### Community 1201 - ".toAdmsCommandString"
+Cohesion: 0.06
+Nodes (13): AdmsUserTableEnum, User, UserInfo, {closure#15}(), {closure#16}(), {closure#20}(), {closure#4}(), {closure#5}() (+5 more)
 
-### Community 1202 - "TODOs"
-Cohesion: 0.29
-Nodes (7): TODOs, Wave 1: Database & Models, Wave 2: Core Services, Wave 3: API + Filament, Wave 4: Dashboard + Providers, Wave 5: Tests, Wave 6: Integration Tests
+### Community 1202 - "Do Things the Laravel Way"
+Cohesion: 0.18
+Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
 
 ### Community 1203 - "ue"
-Cohesion: 0.07
-Nodes (11): cr(), ie(), Io(), kn(), ko(), g(), Pe(), rr (+3 more)
+Cohesion: 0.08
+Nodes (9): cr(), ie(), kn(), g(), Pe(), rr, f(), ts() (+1 more)
 
 ### Community 1205 - "env"
 Cohesion: 0.22
@@ -7727,21 +7849,17 @@ Nodes (8): concurrency, cancel-in-progress, group, defaults, run, jobs, name, sh
 Cohesion: 0.15
 Nodes (11): LeadSource, CALL, FACEBOOK, INSTAGRAM, JUSTDIAL, OTHER, REFERRAL, SOCIAL_MEDIA (+3 more)
 
-### Community 1210 - "Laravel Boost Guidelines"
-Cohesion: 0.22
-Nodes (9): Application Structure & Architecture, Conventions, Documentation Files, Foundational Context, Frontend Bundling, Laravel Boost Guidelines, Replies, Skills Activation (+1 more)
+### Community 1210 - "Do Things the Laravel Way"
+Cohesion: 0.18
+Nodes (11): APIs & Eloquent Resources, Authentication & Authorization, Configuration, Controllers & Validation, Database, Do Things the Laravel Way, Model Creation, Queues (+3 more)
 
 ### Community 1212 - "fast_coder"
 Cohesion: 0.22
 Nodes (8): best_for, examples, long_context, speed_tier, thinking_mode, tools, profiles, fast_coder
 
-### Community 1213 - "Biometric name blanks after software re-enroll — root cause (device 6 / EUF7262500413)"
-Cohesion: 0.11
-Nodes (18): 1. "Missing / empty Name in payload" is ruled out, 2. The `user_delete` + re-add hypothesis is ruled out, 3. Why the reboot did not fix it, 4. Why the manual keypad save worked, and why re-enroll blanks it — the token-shape mismatch, 5. Why `biometrics:query-user` returns a name, 6. Role of the `OPLOG 4` events, A2. Mandatory A/B hardware verification before rollout, A. Code fix (must) (+10 more)
-
-### Community 1214 - "2026_04_13_000000_add_qr_code_checkout_token_to_gyms_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1213 - "Biometric display name blank after software enrolment — fresh, code-and-log-only findings"
+Cohesion: 0.05
+Nodes (40): Implementation Notes, Actionable outcome, Biometric display name blank after software enrolment — fresh, code-and-log-only findings, Bottom line (not a root-cause claim), Conclusion from the loop, Empirical A/B loop results (2026-11-17 19:04–19:32 IST), H1 — The device's punch-time display name is a different field from the `USER.Name` roster token the app writes (rank 1), H2 — The 3-field update is a full-record replacement on this firmware; omitted native fields reset the display-name cache (rank 2) (+32 more)
 
 ### Community 1215 - "Translation Rules"
 Cohesion: 0.22
@@ -7879,9 +7997,13 @@ Nodes (3): code:block1 (Wave 1 (Foundation — sequential, 2 tasks):), Execution
 Cohesion: 0.40
 Nodes (4): Brand Guidelines Template, Document Structure, Extractable Fields, Usage
 
+### Community 1256 - "e"
+Cohesion: 0.07
+Nodes (15): Bn(), ea(), fa, Fn(), hr(), e(), li(), ps() (+7 more)
+
 ### Community 1258 - "ADR-004: Biometric ADMS Push Protocol and Hardware Lifecycle Management"
-Cohesion: 0.17
-Nodes (12): 1. Dual-Channel Protocol Coexistence, 2. Auto-Checkout Detection, 4. Three-Layer Expired Member Grace Period, ADR-004: Biometric ADMS Push Protocol and Hardware Lifecycle Management, Alternatives Considered, Consequences, Context, Decision (+4 more)
+Cohesion: 0.15
+Nodes (13): 1. Dual-Channel Protocol Coexistence, 2. Auto-Checkout Detection, 3. Server-to-Device Command Queue with Status Enum, 4. Three-Layer Expired Member Grace Period, ADR-004: Biometric ADMS Push Protocol and Hardware Lifecycle Management, Alternatives Considered, Consequences, Context (+5 more)
 
 ### Community 1259 - "ADDED Requirements"
 Cohesion: 0.40
@@ -7903,10 +8025,6 @@ Nodes (7): concurrency, cancel-in-progress, group, defaults, run, name, shell
 Cohesion: 0.33
 Nodes (5): 1) Top-Level Map, 2) Entry Points, 5) Evidence, Codebase Structure, Core Sections (Required)
 
-### Community 1266 - "Work Objectives"
-Cohesion: 0.33
-Nodes (6): Concrete Deliverables, Core Objective, Definition of Done, Must Have, Must NOT Have (Guardrails), Work Objectives
-
 ### Community 1267 - "permissions"
 Cohesion: 0.25
 Nodes (8): permissions, runs-on, jobs, invoke, contents, id-token, issues, pull-requests
@@ -7919,9 +8037,9 @@ Nodes (8): review, contents, id-token, issues, pull-requests, permissions, runs-
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1273 - "Payment"
-Cohesion: 0.08
-Nodes (4): Payment, PaymentObserver, {closure#1}(), PaymentCurrencyFormattingTest
+### Community 1273 - "RevenueStatsUpdated"
+Cohesion: 0.12
+Nodes (3): RevenueStatsUpdated, MemberPaymentObserver, PaymentObserver
 
 ### Community 1275 - "📑 Table of Contents"
 Cohesion: 0.40
@@ -7940,8 +8058,8 @@ Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 1281 - "TeamsPermission"
-Cohesion: 0.10
-Nodes (21): TeamsPermission, TeamPermissionRegistrar, ADR-0014: Per-Gym Permission Cache Lifecycle and Write-Path Invalidation, Alternatives Considered, Consequences, Context, Decision, Implementation Notes (+13 more)
+Cohesion: 0.12
+Nodes (16): TeamPermissionRegistrar, {closure#5}(), ADR-0014: Per-Gym Permission Cache Lifecycle and Write-Path Invalidation, Alternatives Considered, Consequences, Context, Decision, Implementation Notes (+8 more)
 
 ### Community 1283 - "Quick Reference"
 Cohesion: 0.14
@@ -7963,21 +8081,13 @@ Nodes (13): 1. Principles & Patterns (CRITICAL), 2. Coding Standards (CRITICAL),
 Cohesion: 0.14
 Nodes (13): 1. Principles & Patterns (CRITICAL), 2. Coding Standards (CRITICAL), 3. Test Attributes (HIGH), 4. Data Management (HIGH), 5. Test Documentation (MEDIUM), 6. Mocking (MEDIUM), 7. Integration Testing (MEDIUM), 8. Configuration (LOW-MEDIUM) (+5 more)
 
-### Community 1288 - "Laravel Boost"
-Cohesion: 0.29
-Nodes (7): Artisan, Available Search Syntax, Laravel Boost, Reading Browser Logs With the `browser-logs` Tool, Searching Documentation (Critically Important), Tinker / Debugging, URLs
-
-### Community 1289 - "n"
-Cohesion: 0.18
-Nodes (15): Task 3: Reset workflow, Debugbar default, and documentation, bz(), EM(), n(), nM(), R1(), s2(), T() (+7 more)
+### Community 1289 - "Review Focus"
+Cohesion: 0.20
+Nodes (9): Deferred (not in this plan; needs explicit approval), Docker Local Performance (Option A) Implementation Plan, Global Constraints, Review Focus, Task 1: OPcache configuration and image wiring, Task 2: Warm caches in the entrypoint, Task 3: Reset workflow, Debugbar default, and documentation, Task 4: End-to-end verification (+1 more)
 
 ### Community 1290 - "2025_05_10_161433_add_trainer_id_to_gym_members_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
-### Community 1291 - "2026_03_31_175200_add_unique_constraint_to_whatsapp_templates_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+Cohesion: 0.09
+Nodes (11): {closure#1}(), {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), up(), {closure#1}() (+3 more)
 
 ### Community 1292 - "2025_07_18_162802_add_category_in_permissions.php"
 Cohesion: 0.40
@@ -8003,9 +8113,9 @@ Nodes (7): AVAILABLE_LABELS, GITHUB_REPOSITORY, GITHUB_TOKEN, ISSUES_TO_TRIAGE, 
 Cohesion: 0.43
 Nodes (7): steps, id, if, name, run, uses, steps
 
-### Community 1298 - "2025_04_20_154701_add_new_gym_membership_plan_id_in_gym_members.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1298 - "vl"
+Cohesion: 0.33
+Nodes (3): kl(), vl, wl()
 
 ### Community 1299 - "additional_context"
 Cohesion: 0.29
@@ -8019,6 +8129,10 @@ Nodes (9): ADMS Protocol Fields (added by migrations 2026_09_23_133154, 2026_09_
 Cohesion: 0.29
 Nodes (7): AVAILABLE_LABELS, GITHUB_TOKEN, ISSUE_BODY, ISSUE_NUMBER, ISSUE_TITLE, SELECTED_LABELS, env
 
+### Community 1302 - "Gemini Adapter"
+Cohesion: 0.22
+Nodes (9): Anti-Patterns, Code Execution, Context Loading Pattern, Context Window Optimization, Flash vs Pro, Gemini Adapter, Grounding, Integration with .gemini/ (+1 more)
+
 ### Community 1303 - "2026_09_23_133154_add_adms_columns_to_biometric_devices_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
@@ -8027,25 +8141,29 @@ Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1305 - "2025_10_10_080355_add_plan_id_to_gyms_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1307 - "Review Focus"
+Cohesion: 0.22
+Nodes (4): GymUser, Global Constraints, Review Focus, Spatie Permission Cache Implementation Plan
 
-### Community 1308 - "2025_10_10_144622_remove_subscription_fields_from_gyms_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1308 - "BiometricTemplateSyncStatusEnum.php"
+Cohesion: 0.33
+Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), {closure#4}(), {closure#5}()
 
-### Community 1309 - "2025_11_24_122015_add_profile_photo_in_users.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1309 - "ErrorPriority"
+Cohesion: 0.22
+Nodes (5): ErrorPriority, CRITICAL, HIGH, LOW, MEDIUM
+
+### Community 1310 - ".getCheckoutQrCodeUrl"
+Cohesion: 0.33
+Nodes (6): {closure#12}(), {closure#14}(), {closure#16}(), {closure#10}(), Concrete Deliverables, TODOs
 
 ### Community 1311 - "2025_12_30_162911_add_latest_payment_at_to_gym_members_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1312 - "2026_01_08_092808_remove_weight_height_from_gym_members_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1312 - "GymMemberExporter.php"
+Cohesion: 0.22
+Nodes (3): {closure#2}(), {closure#4}(), {closure#6}()
 
 ### Community 1313 - "reasoning"
 Cohesion: 0.29
@@ -8063,15 +8181,7 @@ Nodes (7): standard, best_for, examples, long_context, speed_tier, thinking_mode
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1317 - "2026_03_23_120003_add_biometric_columns_to_attendances_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
 ### Community 1318 - "2026_05_11_175525_drop_waba_mode_from_whatsapp_accounts_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
-### Community 1319 - "2026_07_06_203337_add_discount_fields_to_member_payments_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
@@ -8103,19 +8213,15 @@ Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 1332 - "2025_04_18_143451_update_gym_members_table_rename_plan_id.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1332 - "_row_identities"
+Cohesion: 0.25
+Nodes (4): _exact_row_identity(), _row_identities(), _style_identity(), _suggest_identities()
 
 ### Community 1333 - "2026_09_19_214637_add_token_hash_to_biometric_devices_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 1336 - "2025_05_09_151642_add_index_of_status_in_states.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
-### Community 1337 - "2026_09_25_100000_add_adms_comm_key_hash_to_biometric_devices_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
@@ -8131,10 +8237,6 @@ Nodes (3): args, command, firecrawl-mcp
 Cohesion: 0.67
 Nodes (3): args, command, laravel-boost
 
-### Community 1343 - "2026_10_16_000000_add_erasure_obligation_to_biometric_templates_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
-
 ### Community 1344 - "2026_10_17_000100_add_cloud_erasure_cooldown_to_biometric_templates_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
@@ -8143,25 +8245,29 @@ Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 Cohesion: 0.33
 Nodes (6): container_name, image, networks, ports, volumes, db
 
-### Community 1346 - "kn"
-Cohesion: 0.50
-Nodes (5): ar(), q(), kn(), Sr(), Ye()
+### Community 1346 - ".canSendMessage"
+Cohesion: 0.29
+Nodes (6): {closure#5}(), Credit Balance (`WhatsAppMessageCredit`), Credit Deduction, Credit System, Phone Number Surcharge, Welcome Credits
 
 ### Community 1347 - "environment"
 Cohesion: 0.33
 Nodes (6): environment, MYSQL_DATABASE, MYSQL_PASSWORD, MYSQL_ROOT_PASSWORD, MYSQL_TEST_DATABASE, MYSQL_USER
 
 ### Community 1348 - ".hasTable"
-Cohesion: 0.02
-Nodes (61): {closure#1}(), {closure#2}(), {closure#3}(), up(), {closure#1}(), {closure#2}(), up(), {closure#1}() (+53 more)
+Cohesion: 0.03
+Nodes (40): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), down(), up(), {closure#1}() (+32 more)
 
-### Community 1350 - ".test_legacy_invoice_number_backward_compatibility"
-Cohesion: 0.40
-Nodes (3): saveInvoiceMetaQuietly(), setInvoiceNumber(), setInvoicePath()
+### Community 1350 - "2026_01_31_180001_consolidate_expense_categories_to_system_defaults.php"
+Cohesion: 0.39
+Nodes (6): {closure#1}(), deleteDuplicateGymCategories(), getDefaultCategories(), migrateBudgetsToSystemCategories(), migrateExpensesToSystemCategories(), up()
 
 ### Community 1351 - "triage"
 Cohesion: 0.33
 Nodes (6): triage, available_labels, triaged_issues, outputs, runs-on, timeout-minutes
+
+### Community 1352 - "CRITICAL: Required Artifacts (Must Create In Order)"
+Cohesion: 0.25
+Nodes (7): Checkpoint Rules, CRITICAL: Required Artifacts (Must Create In Order), Session State Check (Phase 0), Step 1: Check for existing session, Step 2: If session exists, verify state, Step 3: Determine action, Why This Matters
 
 ### Community 1355 - "For /graphify query"
 Cohesion: 0.67
@@ -8175,9 +8281,17 @@ Nodes (6): triage, available_labels, selected_labels, outputs, runs-on, timeout-
 Cohesion: 0.53
 Nodes (6): steps, id, if, name, uses, steps
 
-### Community 1366 - "Real-time Features with Laravel Reverb"
-Cohesion: 0.50
-Nodes (4): Broadcasting Events, Laravel Echo Integration, Real-time Features with Laravel Reverb, WebSocket Configuration
+### Community 1359 - "Atomic state API (preferred)"
+Cohesion: 0.25
+Nodes (8): Atomic state API (preferred), `ocr state advance` — Update phase at each boundary, `ocr state begin` — Create or resume a session, `ocr state complete-map` — Sync structured map metrics, `ocr state complete-round` — Sync structured round metrics, `ocr state finish` — Close the session (invariant-checked), `ocr state show` — Read current session state, `ocr state sync` — Rebuild from filesystem
+
+### Community 1360 - "co"
+Cohesion: 0.25
+Nodes (7): TL;DR Quick Checklist, Ao(), co(), eg(), og(), parseFormatForOpts(), rg()
+
+### Community 1361 - "_row_identities"
+Cohesion: 0.25
+Nodes (4): _exact_row_identity(), _row_identities(), _style_identity(), _suggest_identities()
 
 ### Community 1392 - "Good Example"
 Cohesion: 0.15
@@ -8275,41 +8389,45 @@ Nodes (12): Basic Usage, Class-Based Components, code:php (@@volt), code:php (us
 Cohesion: 0.40
 Nodes (4): Bad Example, Good Example, Vector / Semantic Search, Why
 
-### Community 1454 - "Performance & Optimization Guidelines"
-Cohesion: 0.67
-Nodes (3): Caching Strategy, Performance & Optimization Guidelines, Query Optimization Patterns
+### Community 1454 - "InteractionType"
+Cohesion: 0.29
+Nodes (5): InteractionType, CALL, EMAIL, MEETING, TOUR
 
-### Community 1455 - "2025_06_14_170825_add_slug_to_gyms_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1455 - "MaritalStatusEnum"
+Cohesion: 0.29
+Nodes (5): MaritalStatusEnum, DIVORCED, MARRIED, SINGLE, WIDOWED
 
 ### Community 1456 - "Gym Management Software with CRM Rules for Kilo Code AI Agent"
 Cohesion: 0.22
 Nodes (8): 2. File Access Restrictions, 3. Project-Specific Guidelines, 4. AI Behavior, 5. Version Control, 6. Team Collaboration, 7. Rule Verification, 8. Additional Guidelines from `gemini.md`, Gym Management Software with CRM Rules for Kilo Code AI Agent
 
-### Community 1457 - "Error Handling & Logging"
-Cohesion: 0.67
-Nodes (3): Error Handling & Logging, Exception Handling, Structured Logging
+### Community 1457 - "NotificationVerificationStatusEnum"
+Cohesion: 0.29
+Nodes (5): NotificationVerificationStatusEnum, FAILED, IN_PROGRESS, PENDING, VERIFIED
 
-### Community 1458 - "Form Validation Patterns"
-Cohesion: 0.67
-Nodes (3): Form Request Classes (Mandatory), Form Validation Patterns, Livewire Form Object Pattern
+### Community 1458 - "SocialPlatform"
+Cohesion: 0.29
+Nodes (5): SocialPlatform, Facebook, Instagram, WhatsApp, YouTube
+
+### Community 1461 - "WabaMigrationStatusEnum"
+Cohesion: 0.29
+Nodes (5): WabaMigrationStatusEnum, COMPLETED, FAILED, IN_PROGRESS, PENDING
 
 ### Community 1462 - "_notify"
-Cohesion: 0.13
-Nodes (16): TL;DR Quick Checklist, Ao(), cancel(), co(), _createDescriptors(), _descriptors(), ed(), eg() (+8 more)
+Cohesion: 0.31
+Nodes (9): cancel(), _createDescriptors(), _descriptors(), ed(), nd(), _notify(), _notifyStateChanges(), sd() (+1 more)
 
-### Community 1470 - "2025_10_11_095836_add_grace_period_ends_at_to_subscriptions_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1465 - "WabaSetupSessionStatusEnum"
+Cohesion: 0.29
+Nodes (5): WabaSetupSessionStatusEnum, COMPLETED, EXPIRED, FAILED, PENDING
 
-### Community 1474 - "Core Sections (Required)"
-Cohesion: 0.25
-Nodes (7): 1) Test Stack and Commands, 2) Test Layout, 4) Mocking and Isolation Strategy, 5) Coverage and Quality Signals, 6) Evidence, Core Sections (Required), Testing Patterns
+### Community 1474 - ".getCheckInQrCodeUrl"
+Cohesion: 0.38
+Nodes (4): {closure#4}(), {closure#6}(), {closure#8}(), {closure#9}()
 
-### Community 1475 - "Core Sections (Required)"
-Cohesion: 0.22
-Nodes (8): 1) Naming Rules, 2) Formatting and Linting, 3) Import and Module Conventions, 4) Error and Logging Conventions, 5) Testing Conventions, 6) Evidence, Coding Conventions, Core Sections (Required)
+### Community 1475 - "BiometricDeProvisionOutcome"
+Cohesion: 0.09
+Nodes (21): BiometricDeProvisionOutcome, AlreadyQueued, CloudErased, CloudRetry, CloudUnresolvable, DeferredToSibling, DeviceRemoved, DeviceUnavailable (+13 more)
 
 ### Community 1476 - ".cursor/skills/laravel-best-practices/rules/eloquent-vector-search.md"
 Cohesion: 0.40
@@ -8455,9 +8573,9 @@ Nodes (11): Acknowledgments, code:markdown (---), code:block2, code:block3, Cont
 Cohesion: 0.25
 Nodes (8): 6.1: Full Test Suite, 6.2: Static Analysis, 6.3: Lint Check, 6.4: Architecture Validation (Laravel-Boost), 6.5: Final Diagnostics, 6.6: 9-Dimension Final Review + Extraction Validation, 6.7: Generate Summary, PHASE 6: Final Verification (REGRESSION CHECK)
 
-### Community 1733 - "2026_01_03_135244_add_logo_to_gyms_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1733 - "whatsapp_phone_numbers"
+Cohesion: 0.29
+Nodes (6): Columns, Indexes, Migration History, Relationships, SID Types, whatsapp_phone_numbers
 
 ### Community 1735 - "PHASE 6: Final Verification (REGRESSION CHECK)"
 Cohesion: 0.25
@@ -8475,29 +8593,57 @@ Nodes (5): code:bash ($(cat graphify-out/.graphify_python) -c "), code:bash ($(c
 Cohesion: 0.50
 Nodes (4): code:bash ($(cat graphify-out/.graphify_python) -c "), code:bash ($(cat graphify-out/.graphify_python) -c "), code:bash ($(cat graphify-out/.graphify_python) -m graphify save-result), For /graphify path
 
-### Community 1745 - "Review Focus"
-Cohesion: 0.25
-Nodes (7): Global Constraints, Review Focus, Task 1: Update Wire Format Specification Tests, Task 2: Implement Clean Wire Format in `AdmsDeviceCommand.php`, Task 3: Format Code with Pint, Task 4: Update Documentation & ADR, ZKTeco / eSSL MB20 ADMS USERINFO Name Synchronization Wire Format Fix Implementation Plan
+### Community 1742 - "Phase 0: Session State Verification (ALWAYS DO FIRST)"
+Cohesion: 0.29
+Nodes (7): Phase 0: Session State Verification (ALWAYS DO FIRST), Step 1: Check for existing session, Step 2: If `--fresh` flag provided, Step 3: If session exists, verify state matches files, Step 3b: Round Resolution Algorithm, Step 4: Determine resume point, Step 5: Report to user
+
+### Community 1745 - "splice"
+Cohesion: 0.29
+Nodes (7): consolidateFromIndexToIndex(), editObjectAtIndex(), insertObjectAtIndex(), insertSplittableListAtIndex(), removeObjectAtIndex(), replaceObjectAtIndex(), splice()
 
 ### Community 1746 - "WhatsAppBroadcastIntegrationTest.php"
-Cohesion: 0.08
-Nodes (28): {closure#1}(), {closure#10}(), {closure#11}(), {closure#12}(), {closure#13}(), {closure#14}(), {closure#15}(), {closure#16}() (+20 more)
+Cohesion: 0.04
+Nodes (39): {closure#1}(), {closure#2}(), WhatsAppBroadcast, WhatsAppBroadcastRecipient, {closure#1}(), {closure#2}(), {closure#2}(), WhatsAppBroadcastRecipientFactory (+31 more)
 
-### Community 1782 - "2026_01_22_153209_add_verification_sid_and_meta_verification_status_to_the_notification_settings.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1780 - "GenderEnum"
+Cohesion: 0.33
+Nodes (4): GenderEnum, FEMALE, MALE, OTHER
 
-### Community 1785 - "2026_02_18_113630_add_variable_placeholder_to_whatsapp_templates_table.php"
-Cohesion: 0.40
-Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+### Community 1789 - "2026_01_18_125022_replace_is_active_with_status_in_users_table.php"
+Cohesion: 0.33
+Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), down(), up()
+
+### Community 1790 - "close"
+Cohesion: 0.33
+Nodes (6): Checkpoint Rules, CRITICAL: Required Artifacts (Must Create In Order), State Management Commands, State Management Commands, Artifact Checklist, close()
 
 ### Community 1791 - "Tool Integration Guide"
 Cohesion: 0.33
 Nodes (6): AST-Grep (Priority: HIGH), Laravel-Boost MCP (Priority: HIGH), LSP Tools (Priority: HIGH), Static Analysis (Priority: MEDIUM), Testing (Priority: HIGH), Tool Integration Guide
 
-### Community 1797 - "2025_05_18_122608_create_addresses_table.php"
+### Community 1792 - "e"
 Cohesion: 0.33
-Nodes (5): {closure#1}(), {closure#2}(), {closure#3}(), down(), up()
+Nodes (6): ep(), I1(), e(), qp(), V2(), xz()
+
+### Community 1797 - "0001_01_01_000001_create_cache_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 1798 - "2025_06_02_132052_remove_address_in_gym_members.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 1799 - "2025_07_01_170527_add_files_column_in_feedback.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 1801 - "2025_07_16_071634_add_category_in_error_reports.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 1802 - "2025_08_05_141849_add_gym_id_in_member_payments.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 1817 - "app/.agents/skills/laravel-best-practices/metadata.json"
 Cohesion: 0.18
@@ -8595,6 +8741,10 @@ Nodes (10): Bad Example, code:php (// Manual similarity calculation — slow, no
 Cohesion: 0.18
 Nodes (10): Bad Example, code:php (// Manual conditional logic in controller), code:php (// Form Request with conditional rules), code:php (// Using Rule::when() for complex conditions), code:php (// Sometimes for dynamic conditions), code:php (// Conditional rules in controller (when needed)), code:php (// Multiple conditions), Conditional Validation Rules (+2 more)
 
+### Community 1843 - "2025_10_10_131623_add_badge_column_in_plans.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
 ### Community 1844 - "Flux UI Development"
 Cohesion: 0.18
 Nodes (10): Available Components (Free Edition), Basic Usage, Common Patterns, Common Pitfalls, Documentation, Flux UI Development, Form Fields, Modals (+2 more)
@@ -8603,25 +8753,53 @@ Nodes (10): Available Components (Free Edition), Basic Usage, Common Patterns, C
 Cohesion: 0.11
 Nodes (15): UserRoleAssignmentSeeder, callCreateDemoUsers(), callDisplayFinalSummary(), callEnsureRolesExist(), callGetAvailableGyms(), {closure#1}(), {closure#2}(), {closure#3}() (+7 more)
 
-### Community 2036 - "Lead"
-Cohesion: 0.03
-Nodes (15): {closure#2}(), {closure#1}(), {closure#2}(), {closure#15}(), {closure#16}(), TenantSocialConfigResource, ProcessSocialMediaLead, Lead (+7 more)
+### Community 2036 - ".error"
+Cohesion: 0.02
+Nodes (35): {closure#1}(), CheckMembershipExpiry, {closure#3}(), {closure#1}(), {closure#2}(), {closure#4}(), {closure#3}(), {closure#4}() (+27 more)
 
 ### Community 2037 - "OneTimeSecretStore"
-Cohesion: 0.06
-Nodes (8): CommKeyReveal, OneTimeSecretStore, {closure#2}(), {closure#3}(), {closure#1}(), {closure#2}(), CommKeyRevealTest, OneTimeSecretStoreTest
+Cohesion: 0.09
+Nodes (4): CommKeyReveal, OneTimeSecretStore, CommKeyRevealTest, OneTimeSecretStoreTest
+
+### Community 2038 - "2025_12_10_065600_add_razorpay_signature_to_payments_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2040 - "2025_12_30_155350_add_invoice_columns_to_member_payments_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2045 - "2026_01_31_180000_add_system_expense_categories_support.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 2048 - "Tool Integration Guide"
 Cohesion: 0.33
 Nodes (6): AST-Grep (Priority: HIGH), Laravel-Boost MCP (Priority: HIGH), LSP Tools (Priority: HIGH), Static Analysis (Priority: MEDIUM), Testing (Priority: HIGH), Tool Integration Guide
 
-### Community 2050 - "WhatsAppBroadcast"
-Cohesion: 0.05
-Nodes (16): {closure#1}(), WhatsAppBroadcast, {closure#2}(), Columns, Indexes, Key Helper Methods, Migration History, Recipient Status Flow (+8 more)
+### Community 2050 - "whatsapp_broadcasts"
+Cohesion: 0.18
+Nodes (6): Broadcast Status Flow, Columns, Indexes, Key Helper Methods, Migration History, whatsapp_broadcasts
 
 ### Community 2051 - "Tool Integration Guide"
 Cohesion: 0.33
 Nodes (6): AST-Grep (Priority: HIGH), Laravel-Boost MCP (Priority: HIGH), LSP Tools (Priority: HIGH), Static Analysis (Priority: MEDIUM), Testing (Priority: HIGH), Tool Integration Guide
+
+### Community 2054 - "2026_02_20_094450_add_individual_waba_support_to_whatsapp_accounts_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2059 - "2026_03_04_110000_add_logged_out_at_to_user_login_logs_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2060 - "2026_03_28_000002_add_door_columns_to_attendances_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2061 - "2026_04_08_120000_add_qr_code_token_to_gyms_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 2062 - "PHASE 3: Test Assessment (VERIFICATION STRATEGY)"
 Cohesion: 0.40
@@ -8635,6 +8813,10 @@ Nodes (5): 4.1: Create Detailed Refactoring Plan, 4.2: Address 9-Dimension Issue
 Cohesion: 0.40
 Nodes (5): Action Class Template, DTO Template, Laravel-Specific Patterns Reference, Service Class Template, Value Object Template
 
+### Community 2066 - "2026_05_22_220537_add_last_number_cost_charged_at_to_whatsapp_phone_numbers.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
 ### Community 2067 - "PHASE 3: Test Assessment (VERIFICATION STRATEGY)"
 Cohesion: 0.40
 Nodes (5): 3.1: Detect Test Infrastructure, 3.2: Analyze Test Coverage, 3.3: Determine Verification Strategy, 3.4: Document Verification Plan, PHASE 3: Test Assessment (VERIFICATION STRATEGY)
@@ -8643,19 +8825,23 @@ Nodes (5): 3.1: Detect Test Infrastructure, 3.2: Analyze Test Coverage, 3.3: Det
 Cohesion: 0.40
 Nodes (5): 4.1: Create Detailed Refactoring Plan, 4.2: Address 9-Dimension Issues + Extraction Plan, 4.3: Extraction Plan, 4.3: Register Granular Todos, PHASE 4: Plan Generation
 
+### Community 2072 - "2026_07_05_074500_add_last_reminded_at_to_leads_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
 ### Community 2076 - "Laravel-Specific Patterns Reference"
 Cohesion: 0.40
 Nodes (5): Action Class Template, DTO Template, Laravel-Specific Patterns Reference, Service Class Template, Value Object Template
 
-### Community 2077 - "2025_05_27_172841_add_membership_start_end_date_in_member_payments.php"
-Cohesion: 0.06
-Nodes (20): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), {closure#2}(), down(), up() (+12 more)
+### Community 2077 - "2026_07_14_120000_add_razorpay_order_id_to_checkout_sessions.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
 ### Community 2081 - "2025_05_31_175537_update_payment_status_to_nullable_in_gym_members.php"
-Cohesion: 0.11
-Nodes (12): {closure#1}(), {closure#2}(), down(), up(), {closure#1}(), {closure#2}(), down(), up() (+4 more)
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
-### Community 2091 - "2026_03_18_111810_add_meta_keywords_to_cms_pages_table.php"
+### Community 2091 - "2026_08_18_000001_add_whatsapp_marketing_snapshot_to_gym_members_table.php"
 Cohesion: 0.40
 Nodes (4): {closure#1}(), {closure#2}(), down(), up()
 
@@ -8771,6 +8957,10 @@ Nodes (9): Bad Example, code:php (// Repeated query logic scattered across contr
 Cohesion: 0.20
 Nodes (9): 1. Principles & Patterns (principle), 2. Coding Standards (standard), 3. Test Attributes (attr), 4. Data Management (data), 5. Test Documentation (doc), 6. Mocking (mock), 7. Integration Testing (integration), 8. Configuration (config) (+1 more)
 
+### Community 2124 - "2026_09_08_000001_add_language_to_whatsapp_templates_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
 ### Community 2125 - "Volt Development"
 Cohesion: 0.20
 Nodes (9): Basic Usage, Class-Based Components, Common Pitfalls, Documentation, Functional Components, Testing, Verification, Volt Development (+1 more)
@@ -8787,21 +8977,33 @@ Nodes (5): volumes, db-data, node_modules, redis-data, vendor
 Cohesion: 0.40
 Nodes (4): Bad Example, Good Example, Vector / Semantic Search, Why
 
-### Community 2139 - "Development Workflow & Commands"
+### Community 2134 - "2026_09_19_215351_optimize_biometric_indexes_and_idempotency.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2137 - "2026_09_25_110000_add_sync_status_to_biometric_templates_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2139 - "2026_10_07_000000_index_deleted_at_on_biometric_templates_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2149 - "2026_10_18_000000_add_epoch_credential_to_adms_device_commands_table.php"
+Cohesion: 0.40
+Nodes (4): {closure#1}(), {closure#2}(), down(), up()
+
+### Community 2162 - "Development Workflow & Commands"
 Cohesion: 0.40
 Nodes (5): Code Quality & Testing Workflow, Daily Development Commands, Database Management, Development Workflow & Commands, Filament Resource Generation
+
+### Community 2165 - "Work Objectives"
+Cohesion: 0.40
+Nodes (5): Core Objective, Definition of Done, Must Have, Must NOT Have, Work Objectives
 
 ### Community 2185 - "steps"
 Cohesion: 0.40
 Nodes (5): steps, id, if, name, uses
-
-### Community 2190 - "Core PHP 8.2+ Development Patterns"
-Cohesion: 0.50
-Nodes (4): Constructor Property Promotion (Mandatory), Core PHP 8.2+ Development Patterns, Model Patterns with Casts Method, Type Declarations (Required)
-
-### Community 2192 - "Docker Development Environment"
-Cohesion: 0.50
-Nodes (4): Development Workflow Commands, Docker Development Environment, Environment Variables for Docker, Service Architecture
 
 ### Community 2194 - "PHASE 3: Test Assessment (VERIFICATION STRATEGY)"
 Cohesion: 0.40
@@ -8819,9 +9021,13 @@ Nodes (5): 4.1: Create Detailed Refactoring Plan, 4.2: Address 9-Dimension Issue
 Cohesion: 0.40
 Nodes (5): Action Class Template, DTO Template, Laravel-Specific Patterns Reference, Service Class Template, Value Object Template
 
-### Community 2203 - "Tailwind CSS v4 Conventions"
+### Community 2203 - "Real-time Features with Laravel Reverb"
 Cohesion: 0.50
-Nodes (4): Important v4 Changes, Opacity Slash Notation (v4), Spacing with Gap Utilities, Tailwind CSS v4 Conventions
+Nodes (4): Broadcasting Events, Laravel Echo Integration, Real-time Features with Laravel Reverb, WebSocket Configuration
+
+### Community 2204 - "Core PHP 8.2+ Development Patterns"
+Cohesion: 0.50
+Nodes (4): Constructor Property Promotion (Mandatory), Core PHP 8.2+ Development Patterns, Model Patterns with Casts Method, Type Declarations (Required)
 
 ### Community 2206 - "PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)"
 Cohesion: 0.50
@@ -8831,25 +9037,33 @@ Nodes (4): 1.1: Launch @code-explorer (BACKGROUND), 1.2: Direct Tool Exploration
 Cohesion: 0.50
 Nodes (4): ABORT CONDITIONS, ALWAYS DO, CRITICAL RULES, NEVER DO
 
+### Community 2209 - "Docker Development Environment"
+Cohesion: 0.50
+Nodes (4): Development Workflow Commands, Docker Development Environment, Environment Variables for Docker, Service Architecture
+
 ### Community 2210 - "setup_search.sh script"
 Cohesion: 0.70
 Nodes (4): check_fd(), check_ripgrep(), setup_search.sh script, suggest_install()
+
+### Community 2214 - "Tailwind CSS v4 Conventions"
+Cohesion: 0.50
+Nodes (4): Important v4 Changes, Opacity Slash Notation (v4), Spacing with Gap Utilities, Tailwind CSS v4 Conventions
 
 ### Community 2215 - "Before Any Action: Intent Gate (MANDATORY)"
 Cohesion: 0.50
 Nodes (4): Before Any Action: Intent Gate (MANDATORY), Step 0.1: Parse Request Type, Step 0.2: Validate Understanding (ASK USER), Step 0.3: Create Initial Todos
 
+### Community 2216 - "Livewire v3 Component Patterns"
+Cohesion: 0.50
+Nodes (4): Livewire v3 Component Patterns, Model Relationships Pattern, Traditional Livewire Component, Volt Single-File Component (Preferred)
+
+### Community 2219 - "W0"
+Cohesion: 0.50
+Nodes (4): MM(), pp(), W0(), Y()
+
 ### Community 2222 - "PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)"
 Cohesion: 0.50
 Nodes (4): 1.1: Launch @code-explorer (BACKGROUND), 1.2: Direct Tool Exploration (While Agents Run), 1.3: Collect Results, PHASE 1: Codebase Analysis (PARALLEL EXPLORATION)
-
-### Community 2223 - "Advanced Database Patterns"
-Cohesion: 0.67
-Nodes (3): Advanced Database Patterns, Factory Definitions, Migration Best Practices
-
-### Community 2225 - "Advanced Filament Patterns"
-Cohesion: 0.67
-Nodes (3): Advanced Filament Patterns, Custom Actions, Custom Widgets
 
 ### Community 2227 - "CRITICAL RULES"
 Cohesion: 0.50
@@ -8871,29 +9085,61 @@ Nodes (4): ABORT CONDITIONS, ALWAYS DO, CRITICAL RULES, NEVER DO
 Cohesion: 0.50
 Nodes (4): Before Any Action: Intent Gate (MANDATORY), Step 0.1: Parse Request Type, Step 0.2: Validate Understanding (ASK USER), Step 0.3: Create Initial Todos
 
-### Community 2236 - "Security Best Practices"
+### Community 2235 - "Advanced Database Patterns"
+Cohesion: 0.67
+Nodes (3): Advanced Database Patterns, Factory Definitions, Migration Best Practices
+
+### Community 2236 - "Advanced Filament Patterns"
+Cohesion: 0.67
+Nodes (3): Advanced Filament Patterns, Custom Actions, Custom Widgets
+
+### Community 2238 - "Advanced Testing Strategies"
+Cohesion: 0.67
+Nodes (3): Advanced Testing Strategies, Filament Resource Testing, Integration Testing
+
+### Community 2239 - "Security Best Practices"
 Cohesion: 0.67
 Nodes (3): API Authentication with Sanctum, Input Sanitization & Validation, Security Best Practices
 
-### Community 2238 - "Artisan Commands for Gym Management"
+### Community 2240 - "Artisan Commands for Gym Management"
 Cohesion: 0.67
 Nodes (3): Artisan Commands for Gym Management, Command Implementation Example, Custom Artisan Commands
 
-### Community 2239 - "Authorization & Security Patterns"
+### Community 2241 - "Performance & Optimization Guidelines"
 Cohesion: 0.67
-Nodes (3): Authorization & Security Patterns, Gate Definitions, Policy Implementation
+Nodes (3): Caching Strategy, Performance & Optimization Guidelines, Query Optimization Patterns
 
-### Community 2240 - "Job Queue Patterns"
+### Community 2242 - "Common Business Logic Patterns"
 Cohesion: 0.67
-Nodes (3): Background Processing, Job Queue Patterns, Scheduled Commands
+Nodes (3): Common Business Logic Patterns, Member Check-in System, Training Session Management
 
-### Community 2242 - "Export & Import Functionality"
+### Community 2243 - "Export & Import Functionality"
 Cohesion: 0.67
 Nodes (3): Excel Export Implementation, Export & Import Functionality, Import with Validation
 
-### Community 2244 - "Filament v3 Integration Patterns"
+### Community 2244 - "Testing Patterns & Requirements"
+Cohesion: 0.67
+Nodes (3): Feature Testing (Preferred Approach), Testing Patterns & Requirements, Volt Component Testing
+
+### Community 2245 - "Filament v3 Integration Patterns"
 Cohesion: 0.67
 Nodes (3): Filament v3 Integration Patterns, Panel Configuration, Resource Structure
+
+### Community 2248 - "ADR-0017: Normal-Punch Normalization and Shared Attendance Creator"
+Cohesion: 0.12
+Nodes (14): Add a database unique index instead of an application-level lock, ADR-0017: Normal-Punch Normalization and Shared Attendance Creator, Alternatives Considered, Consequences, Context, Decision, Fix the terminal firmware to emit a supported status, Negative (+6 more)
+
+### Community 2250 - "Phase 1: Context Discovery (Including Requirements)"
+Cohesion: 0.67
+Nodes (3): Phase 1 Checkpoint, Phase 1: Context Discovery (Including Requirements), Steps
+
+### Community 2251 - "Phase 2: Gather Change Context"
+Cohesion: 0.67
+Nodes (3): Phase 2 Checkpoint, Phase 2: Gather Change Context, Steps
+
+### Community 2253 - "Phase 7: Synthesis"
+Cohesion: 0.67
+Nodes (3): Phase 7 Checkpoint — MANDATORY VALIDATION, Phase 7: Synthesis, Steps
 
 ### Community 2345 - "laravel-boost"
 Cohesion: 0.67
@@ -9869,27 +10115,27 @@ Nodes (3): code:bash ($(cat graphify-out/.graphify_python) -c "), code:bash ($(c
 
 ### Community 4956 - "Gym"
 Cohesion: 0.01
-Nodes (114): DeviceTokenReveal, AdmsCommandKey, BiometricDevicePurpose, AttendanceOnly, DoorAccess, DoorAccessNoAttendance, BiometricDeviceStatusEnum, Active (+106 more)
+Nodes (131): BiometricDataDeletionService, AcknowledgementOutcome, AdmsCommandKey, AdmsCommandStatusEnum, ACKNOWLEDGED, CANCELLED, FAILED, PENDING (+123 more)
 
 ## Knowledge Gaps
 - **1848 isolated node(s):** `php`, `@upstash/context7-mcp`, `firecrawl-mcp`, `FIRECRAWL_API_KEY`, `/usr/local/bin/php` (+1843 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 18977 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **3003 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 18987 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **2982 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Gym` connect `Gym` to `.now`, `BiometricTemplateFactory.php`, `NotificationChannelResolver`, `Illuminate\Console\Command`, `AttendanceServiceTest`, `RequestContact`, `WhatsAppAccountBillingModeTest`, `BiometricDeviceResource`, `Attendances`, `BackfillAdmsCommKeyHashesCommandTest`, `ErrorReportingRound7Test`, `.error`, `TwilioMessagingService`, `Filament\Support\Contracts\HasLabel`, `.lock`, `.filled`, `BiometricDevice`, `WhatsAppTemplateWebhookTest`, `BiometricEnrollmentSyncTest`, `RevenueReports.php`, `WhatsAppTemplate`, ``gyms` — Field Reference`, `.forget`, `.call`, `Admin/Resources/WhatsAppTemplateResource.php`, `BiometricErasureDischargeTest`, `FollowUpsRelationManager.php`, `GymMemberImport`, `ImportWhatsAppTemplatesJob`, `MetaTemplateService`, `GymObserver`, `AdmsProtocolTest`, `Broadcast.php`, `BasePolicy`, `.test`, `ExpenseFactory.php`, `.actingAs`, `BiometricSample`, `WhatsAppBillingService`, `GymMember`, `RegisterGym`, `AppServiceProvider.php`, `QRAttendance`, `ExpenseReportsCluster.php`, `InvoiceablePayment`, `TwilioAccountManager`, `Illuminate\Support\Collection`, `BillingModeStepTest`, `EditGymProfileTest`, `.set`, `Illuminate\Database\Eloquent\Model`, `Filament\Forms\Form`, `AdmsQueryUserCommandTest`, `.applyScope`, `CrossTenantTest`, `.createAndDispatch`, `BillingModeStepTest`, `WhatsAppAccount`, `.flexible`, `BiometricCheckInTest`, `Illuminate\Console\Command`, `.setUp`, `ExpenseFactory.php`, `MemberPayment`, `ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login`, `SendBroadcastJob`, `Illuminate\Database\Seeder`, `WhatsappDashboardTest`, `.count`, `PendingLeadNotification`, `PurchaseCredits`, `AdmsDeviceCommand`, `AdmsRebootDeviceCommandTest`, `MembershipPlan`, `.deprovision`, `WhatsAppCreditService`, `BackfillBiometricConsentNotificationSettingMigrationTest`, `Illuminate\Contracts\Queue\ShouldQueue`, `ProcessTwilioTemplateWebhook`, `GymMemberImporter`, `WhatsAppBroadcastIntegrationTest.php`, `AdmsDeviceCommandResendTest`, `ProvisionBiometricWebhookSecretsTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `BiometricErasureHardeningTest`, `BiometricEnrollArchiveDenialTest`, `MemberArchivePermissionsTest`, `WhatsAppTemplateService`, `Payment`, `Illuminate\Database\Migrations\Migration`, `.createDefaultTenantRolesAndAssignPermissions`, `ReportApiTest`, `ExpenseCategory`, `BiometricArchiveDenialTest`, `WARP.md`, `TwilioWhatsAppService`, `UserRoleAssignmentSeeder`, `.createFromRegistrationData`, `BiometricTemplate`, `QRCodeManager.php`, `BiometricConsentDualGateTest`, `BiometricDeviceBulkDeleteAuthorizationTest`, `AssignedMembersColumn.php`, `WhatsAppBroadcastStatusEnum`, `.maxAttempts`, `.table`, `FanOutBiometricConsentRequestsJob`, `BasePermissionsPage`, `BiometricTemplateDeliveredScopeTest`, `WhatsAppBroadcastRecipient`, `AdminPanelProvider.php`, `BaseTableWidget`, `ImportTenantWhatsAppTemplatesTest`, `Plan`, `GymMemberFreezeExtensionTest`, `ConnectExistingWabaAction`, `BiometricDeviceWebhookSecretRound8Test`, `.has`, `InvoiceService`, `TwilioNumberSurchargeTest`, `BirthdayNotification`, `AdmsAuthenticationAndTenancyTest`, `TodaysBirthdaysWidgetTest`, `Filament\Forms\Form`, `SendMessageChunkJobTest.php`, `Lead`, `WhatsAppBillingModeEnum`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Why does `Gym` connect `Gym` to `BiometricTemplateFactory.php`, `.now`, `NotificationChannelResolver`, `Illuminate\Console\Command`, `Illuminate\Database\Eloquent\Builder`, `AttendanceServiceTest`, `WhatsAppAccountBillingModeTest`, `BiometricDeviceResource`, `BackfillAdmsCommKeyHashesCommandTest`, `ErrorReportingRound7Test`, `MetaContext`, `.lock`, `Illuminate\Http\Request`, `WhatsAppTemplateWebhookTest`, `BiometricEnrollmentSyncTest`, `RevenueReports.php`, ``gyms` — Field Reference`, `ProcessMetaTemplateWebhook`, `MemberReports`, `.call`, `WhatsAppTemplate`, `AdmsReclaimSummaryTest`, `ConnectExistingWabaAction`, `BiometricErasureDischargeTest`, `AdmsDeviceCommand`, `GymMemberImport`, `ImportWhatsAppTemplatesJob`, `GymObserver`, `AdmsProtocolTest`, `.test`, `.actingAs`, `WhatsAppBillingService`, `GymMember`, `Filament\Resources\Pages\CreateRecord`, `AppServiceProvider.php`, `QRAttendance`, `ExpenseStatus`, `Payment`, `AdmsEventService`, `BillingModeStepTest`, `TwilioWhatsAppProvider`, `EditGymProfileTest`, `DoorControlDualModeTest`, `Illuminate\Database\Eloquent\Model`, `.filled`, `AdmsQueryUserCommandTest`, `.hasWelcomeCredits`, `CrossTenantTest`, `WhatsAppAccount`, `BiometricCheckInTest`, `Illuminate\Console\Command`, `.setUp`, `AdmsSafeAcknowledgementTest`, `TODOs`, `ExpenseFactory.php`, `.transaction`, `ADR-0015: Explicit Per-Panel Dashboard Redirect After Filament Login`, `SendBroadcastJob`, `Illuminate\Database\Seeder`, `WhatsappDashboardTest`, `.count`, `AdmsLeaseDispatchPollTest`, `BaseImporter`, `PurchaseCredits`, `PendingLeadNotification`, `AdmsRebootDeviceCommandTest`, `Illuminate\Support\Collection`, `.deprovision`, `LeadReports`, `BackfillBiometricConsentNotificationSettingMigrationTest`, `BiometricOfflineSyncCreatorTest`, `ProcessTwilioTemplateWebhook`, `WhatsAppBroadcastIntegrationTest.php`, `BiometricDevice`, `BiometricErasureLifecycleRound4Test`, `AdmsDeviceCommandResendTest`, `ProvisionBiometricWebhookSecretsTest`, `Illuminate\Database\Eloquent\Factories\Factory`, `.delete`, `BiometricErasureHardeningTest`, `BiometricEnrollArchiveDenialTest`, `MemberArchivePermissionsTest`, `Illuminate\Database\Migrations\Migration`, `.createDefaultTenantRolesAndAssignPermissions`, `.getCheckoutQrCodeUrl`, `BiometricArchiveDenialTest`, `BiometricDeviceFactory.php`, `WARP.md`, `TwilioWhatsAppService`, `UserRoleAssignmentSeeder`, `ManageUserRoleCommand`, `BiometricTemplate`, `BiometricConsentDualGateTest`, `WhatsAppBroadcastStatusEnum`, `BiometricSingleAttendanceCreatorTest`, `.maxAttempts`, `.table`, `FanOutBiometricConsentRequestsJob`, `MetaWhatsAppProvider`, `BasePermissionsPage`, `BiometricTemplateDeliveredScopeTest`, `WhatsAppUsageLogStatusEnum`, `BiometricErasureRound5RemediationTest`, `AdminPanelProvider.php`, `AdmsDeviceCommandResource`, `RolesAndPermissionsService`, `.createAndDispatch`, `ImportTenantWhatsAppTemplatesTest`, `.get`, `Plan`, `GymMemberFreezeExtensionTest`, `TemplateSubmissionResult`, `BaseTenantNotification`, `Added`, `AdmsDeviceCommandFactory.php`, `.getCheckInQrCodeUrl`, `BiometricDeviceWebhookSecretRound8Test`, `.has`, `TwilioNumberSurchargeTest`, `BirthdayNotification`, `RebootBiometricDeviceAction`, `AUTH`, `TodaysBirthdaysWidgetTest`, `.error`, `WhatsAppBillingModeEnum`, `BackfillAdmsCommKeyHashesCommandTest.php`?**
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `Gym` (e.g. with `Added` and `Changed`) actually correct?**
   _`Gym` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `php`, `@upstash/context7-mcp`, `firecrawl-mcp` to the rest of the system?**
   _1848 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `.now` be split into smaller, more focused modules?**
-  _Cohesion score 0.014533965244865719 - nodes in this community are weakly interconnected._
-- **Why does `Changed` connect `Plan` to `Filament\Support\Contracts\HasLabel`, `MetaWhatsAppProvider`, `Illuminate\Database\Eloquent\Model`, `SetupWizardSchema.php`, `MemberPayment`, `Illuminate\Contracts\Queue\ShouldQueue`, `RequestContact`, `ValidEmailDomain`, `InvoiceService`, `InvoiceablePayment`, `GymMemberImporter`, `Payment`, `en`, `Gym`, `markdown-editor.js`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+  _Cohesion score 0.0127931079155331 - nodes in this community are weakly interconnected._
+- **Why does `Changed` connect `Plan` to `MetaWhatsAppProvider`, `Illuminate\Database\Eloquent\Model`, `ChurnRiskService`, `Illuminate\Notifications\Messages\MailMessage`, `WhatsAppAccount`, `MemberReports`, `Payment`, `en`, `n`, `ValidEmailDomain`, `Gym`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `GymMember` (e.g. with `Soft Deletes (`SoftDeletes` Trait on `GymMember`)` and `Decision`) actually correct?**
   _`GymMember` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Filament\Resources\Pages\EditRecord` be split into smaller, more focused modules?**
-  _Cohesion score 0.021897810218978103 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.030921052631578946 - nodes in this community are weakly interconnected._
