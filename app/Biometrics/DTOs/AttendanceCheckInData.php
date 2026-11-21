@@ -34,5 +34,6 @@ readonly class AttendanceCheckInData
         public ?Carbon $syncedAt = null,
         public ?string $sourceIp = null,
         public bool $shouldCreateAttendance = true,
+        public ?string $note = null,
     ) {}
 }
