@@ -1038,8 +1038,8 @@
     "semantic_hash": ""
   },
   "app/Console/Commands/CleanupSupersededTemplatesCommand.php": {
-    "mtime": 1795161924.699991,
-    "seen": 1795162516.7058604,
+    "mtime": 1795171211.4136555,
+    "seen": 1795171546.6540306,
     "ast_hash": "0199f9107bb7d49061f2e7bc22b4d979",
     "semantic_hash": ""
   },
@@ -1092,8 +1092,8 @@
     "semantic_hash": ""
   },
   "app/Console/Commands/ReclaimStaleDeviceCommands.php": {
-    "mtime": 1795155285.159503,
-    "seen": 1795159333.3683891,
+    "mtime": 1795171211.4149933,
+    "seen": 1795171546.6540523,
     "ast_hash": "9c35f55d255ced23a7b937692c88a017",
     "semantic_hash": ""
   },
@@ -3600,8 +3600,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Api/AdmsController.php": {
-    "mtime": 1795107512.6339586,
-    "seen": 1795108026.0720146,
+    "mtime": 1795171211.419499,
+    "seen": 1795171546.6551256,
     "ast_hash": "8f578dc63d23d8426374127afbf36a9d",
     "semantic_hash": ""
   },
@@ -3618,8 +3618,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Api/BiometricEnrollController.php": {
-    "mtime": 1795161924.7257266,
-    "seen": 1795162516.8146312,
+    "mtime": 1795171211.4211016,
+    "seen": 1795171546.655134,
     "ast_hash": "1742ad9f6c42fcd3db88a81934bfae20",
     "semantic_hash": ""
   },
@@ -4128,8 +4128,8 @@
     "semantic_hash": ""
   },
   "app/Models/AdmsDeviceCommand.php": {
-    "mtime": 1795170080.7754278,
-    "seen": 1795170492.254035,
+    "mtime": 1795171211.4221728,
+    "seen": 1795171546.6554046,
     "ast_hash": "3a5fa5eaa055d2d6f734b154ac4061dd",
     "semantic_hash": ""
   },
@@ -4146,8 +4146,8 @@
     "semantic_hash": ""
   },
   "app/Models/BiometricDevice.php": {
-    "mtime": 1795170080.7921245,
-    "seen": 1795170492.2540414,
+    "mtime": 1795171211.4249673,
+    "seen": 1795171546.6554108,
     "ast_hash": "715bc75a16c16937ab436f94b2442ec5",
     "semantic_hash": ""
   },
@@ -8328,8 +8328,8 @@
     "semantic_hash": ""
   },
   "tests/Feature/AdmsDeviceCommandCancellationTest.php": {
-    "mtime": 1795161924.7483554,
-    "seen": 1795162517.266251,
+    "mtime": 1795171211.6553757,
+    "seen": 1795171546.6576471,
     "ast_hash": "bec2ba1b2647c2e33cd80f39111b30e3",
     "semantic_hash": ""
   },
@@ -14916,8 +14916,8 @@
     "semantic_hash": ""
   },
   "tests/Feature/Filament/AdmsDeviceCommandResendTest.php": {
-    "mtime": 1795163869.921017,
-    "seen": 1795164288.8340929,
+    "mtime": 1795171211.6609087,
+    "seen": 1795171546.6578753,
     "ast_hash": "15c7ccd1a1d6d37097513e3ff5cd2355",
     "semantic_hash": ""
   },
@@ -14928,8 +14928,8 @@
     "semantic_hash": ""
   },
   "app/Biometrics/Services/BiometricTemplatePropagator.php": {
-    "mtime": 1795161924.6862197,
-    "seen": 1795162516.6960697,
+    "mtime": 1795171211.4082167,
+    "seen": 1795171546.6539161,
     "ast_hash": "ab52d99e70b260d767a87dcddde0cac2",
     "semantic_hash": ""
   },
@@ -14940,8 +14940,8 @@
     "semantic_hash": ""
   },
   "app/Filament/Admin/Actions/EnrollBiometricAction.php": {
-    "mtime": 1795161924.712781,
-    "seen": 1795162516.735771,
+    "mtime": 1795171211.4177046,
+    "seen": 1795171546.6543858,
     "ast_hash": "9bd1537f16fc2b37bab0be129d83cdb9",
     "semantic_hash": ""
   },
@@ -14976,8 +14976,8 @@
     "semantic_hash": ""
   },
   "app/Console/Commands/ReconcileBiometricEnrollmentsCommand.php": {
-    "mtime": 1795170080.752954,
-    "seen": 1795170492.252954,
+    "mtime": 1795171211.4161844,
+    "seen": 1795171546.6540549,
     "ast_hash": "5a2b84194cea23c70095fefabb66f381",
     "semantic_hash": ""
   },
@@ -15246,8 +15246,8 @@
     "semantic_hash": ""
   },
   "app/Biometrics/Services/BiometricDeProvisioner.php": {
-    "mtime": 1795170080.7174253,
-    "seen": 1795170492.252807,
+    "mtime": 1795171211.4065635,
+    "seen": 1795171546.6539056,
     "ast_hash": "813ad7a47e3763e07a5d03f544937d71",
     "semantic_hash": ""
   },
@@ -15282,8 +15282,8 @@
     "semantic_hash": ""
   },
   "tests/Feature/AdmsDeviceCommandRetentionAndLeaseTest.php": {
-    "mtime": 1795163869.9200232,
-    "seen": 1795164288.833903,
+    "mtime": 1795171211.6573899,
+    "seen": 1795171546.6576524,
     "ast_hash": "04fd06eb4378120881709ad7d920f7b3",
     "semantic_hash": ""
   },
@@ -16349,82 +16349,10 @@
     "ast_hash": "6bc4bb608d15638f792c744df467f9d0",
     "semantic_hash": ""
   },
-  "GLOSSARY.md": {
-    "mtime": 1795081470.310103,
-    "seen": 1795095681.1858919,
-    "ast_hash": "8b344b752353b34fa91aa3e4b2b0f33e",
-    "semantic_hash": ""
-  },
   "docs/codebase/SQLITE_TESTING_RESEARCH.md": {
     "mtime": 1795090983.9430268,
     "seen": 1795095681.1860027,
     "ast_hash": "22c6be24ca380503017d3d8d25ffa75f",
-    "semantic_hash": ""
-  },
-  "app/Biometrics/ValueObjects/DeliveryLease.php": {
-    "mtime": 1795104915.5627627,
-    "seen": 1795105332.1138573,
-    "ast_hash": "92d33cfc10f5a422e9c9c392476c2f2f",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsCommandLedgerPredicatesTest.php": {
-    "mtime": 1795101092.9608192,
-    "seen": 1795105332.1168988,
-    "ast_hash": "6ae66e22f35d7264134c3c3b9bf61818",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsLeaseDispatchPollTest.php": {
-    "mtime": 1795104915.600204,
-    "seen": 1795105332.1169076,
-    "ast_hash": "dda5ee483fd0c6adc9513d04bab31324",
-    "semantic_hash": ""
-  },
-  "app/Biometrics/ValueObjects/AcknowledgementOutcome.php": {
-    "mtime": 1795107512.6202824,
-    "seen": 1795108026.0703661,
-    "ast_hash": "8999ef32d1b32dec5ee249d9a6cfa4b9",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsSafeAcknowledgementTest.php": {
-    "mtime": 1795107512.6629415,
-    "seen": 1795108026.0743682,
-    "ast_hash": "a7efb43ff544926d841ad3db7a94484b",
-    "semantic_hash": ""
-  },
-  "app/Biometrics/ValueObjects/DeletionTerminalisation.php": {
-    "mtime": 1795158761.5808375,
-    "seen": 1795159333.2974603,
-    "ast_hash": "0c77720fac0e7e365f4e796097d68117",
-    "semantic_hash": ""
-  },
-  "app/Biometrics/ValueObjects/ReclaimSummary.php": {
-    "mtime": 1795170080.7355769,
-    "seen": 1795170492.25287,
-    "ast_hash": "22a20ceafd4f102c8bc464615758097b",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsDeviceDeletionTerminalisationTest.php": {
-    "mtime": 1795170080.8591695,
-    "seen": 1795170492.255775,
-    "ast_hash": "4002501203310bcd10c61b230df8a433",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsReclaimSummaryTest.php": {
-    "mtime": 1795170080.8768601,
-    "seen": 1795170492.2557895,
-    "ast_hash": "7253aa375e7dead964752e120a22cba6",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsCommandLedgerContractTest.php": {
-    "mtime": 1795170080.8078928,
-    "seen": 1795170492.255761,
-    "ast_hash": "ec3ac5aaef9a0e8e4b2254c8d6024de8",
-    "semantic_hash": ""
-  },
-  "tests/Feature/AdmsCommandLedgerTransitionSeamsTest.php": {
-    "mtime": 1795170080.8203125,
-    "seen": 1795170492.2557657,
-    "ast_hash": "8726ef24ac71242b2edfeec87b29b727",
     "semantic_hash": ""
   }
 }
