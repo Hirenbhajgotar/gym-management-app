@@ -138,9 +138,12 @@ Schedule::command('biometrics:check-health')
     ->withoutOverlapping(10)
     ->onOneServer();
 
-// Cleanup expired members from ADMS-enabled biometric devices daily at 3 AM
+// Erase terminal credentials as soon as membership_end passes. The terminal's
+// "Verified" verdict is local to the device, so the server-side denial alone
+// cannot stop it — only a delivered user_delete can. This frequent, grace-free
+// sweep complements the daily retry net above.
 Schedule::command('app:cleanup-expired-device-members')
-    ->dailyAt('03:00')
+    ->hourly()
     ->withoutOverlapping()
     ->onOneServer();
 

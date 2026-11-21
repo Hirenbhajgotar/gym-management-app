@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Per-Gym Biometric Credential Deletion Buffer Setting**:
+  - Gym owners can now set `expired_member_grace_days` under Settings → Membership Settings to control how long an expired member's fingerprint stays on ADMS terminals after access has already been revoked. This delay previously came only from the global `biometrics.adms.expired_member_grace_days` config (default 10 days).
+  - `app:cleanup-expired-device-members` reads the value per gym from `gym_settings`, falling back to the config value for gyms that have never saved it, so existing installations keep their current behavior.
+  - Relabelled the two grace fields to "Membership Access Grace (Days)" (entry access after expiry) and "Biometric Credential Deletion Delay (Days)" (terminal erasure only) so their distinct purposes are clear.
+  - Added a feature test pinning a custom buffer value, and updated the ADMS protocol guide. See [ADR-0016](docs/adr/adr-0016-per-gym-adms-credential-deletion-buffer-setting.md).
 - **Filament Biometric Terminal Remote Reboot Action & Database Notification**:
   - Implemented `RebootBiometricDeviceAction` (`app/Filament/Admin/Actions/RebootBiometricDeviceAction.php`) providing an interactive table and page action in `BiometricDeviceResource` to remotely reboot ADMS terminals.
   - Features confirmation modal with operational guidance and warning styling.

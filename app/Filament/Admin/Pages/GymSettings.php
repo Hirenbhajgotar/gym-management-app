@@ -263,13 +263,24 @@ class GymSettings extends BasePage implements HasActions, HasForms
                             ->default('1'),
 
                         TextInput::make('grace_period_days')
-                            ->label('Grace Period (Days)')
+                            ->label('Membership Access Grace (Days)')
                             ->numeric()
                             ->default(
                                 config('subscription.grace_period_days', 7),
                             )
                             ->helperText(
-                                'Number of days after subscription expiry when gym owner still has access',
+                                'How long a member can still enter the gym after their membership expires. Access ends when this period is over.',
+                            ),
+
+                        TextInput::make('expired_member_grace_days')
+                            ->label('Biometric Credential Deletion Delay (Days)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(
+                                config('biometrics.adms.expired_member_grace_days', 10),
+                            )
+                            ->helperText(
+                                'Extra days after the access grace ends before the member\'s fingerprint is erased from biometric devices (ADMS). By then access is already blocked — this only delays physical credential removal.',
                             ),
 
                         Toggle::make('auto_renew_memberships')

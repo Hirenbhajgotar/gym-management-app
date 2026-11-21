@@ -33,7 +33,6 @@ class CleanupExpiredDeviceMembers extends Command
     {
         $liveTemplateStates = BiometricTemplateSyncStatusEnum::liveCredentialStates();
 
-        $admsGraceDays = config()->integer('biometrics.adms.expired_member_grace_days', 10);
         $totalQueued = 0;
         $totalMembers = 0;
         $totalTemplatesProcessed = 0;
@@ -42,9 +41,8 @@ class CleanupExpiredDeviceMembers extends Command
         $gyms = Gym::query()->with('settings')->get();
 
         foreach ($gyms as $gym) {
-            $setting = $gym->settings->firstWhere('key', 'grace_period_days');
-            $rawSettingVal = $setting ? $setting->value : null;
-            $gymGraceDays = is_numeric($rawSettingVal) ? (int) $rawSettingVal : config()->integer('subscription.grace_period_days', 7);
+            $gymGraceDays = $this->numericSetting($gym, 'grace_period_days', config()->integer('subscription.grace_period_days', 7));
+            $admsGraceDays = $this->numericSetting($gym, 'expired_member_grace_days', config()->integer('biometrics.adms.expired_member_grace_days', 10));
 
             $totalGraceDays = $gymGraceDays + $admsGraceDays;
             $cutoffDate = now()->subDays($totalGraceDays);
@@ -169,5 +167,16 @@ class CleanupExpiredDeviceMembers extends Command
         ]);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Read a numeric grace-period setting for a gym, falling back to the
+     * configured default when the gym has never saved that setting.
+     */
+    private function numericSetting(Gym $gym, string $key, int $fallback): int
+    {
+        $value = $gym->settings->firstWhere('key', $key)?->value;
+
+        return is_numeric($value) ? (int) $value : $fallback;
     }
 }

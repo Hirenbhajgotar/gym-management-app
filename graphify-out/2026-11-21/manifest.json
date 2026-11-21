@@ -9354,9 +9354,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795192273.9160786,
-    "seen": 1795193575.6589794,
-    "ast_hash": "709115c62a8276dcd85280c5bf8bf2aa",
+    "mtime": 1795254186.8920715,
+    "seen": 1795255370.6666844,
+    "ast_hash": "bdeb81bba2818b2b885c55e67e98aeb9",
     "semantic_hash": ""
   },
   "docker-compose.yml": {
@@ -16452,21 +16452,27 @@
     "semantic_hash": ""
   },
   "app/Http/Responses/Auth/DashboardLoginResponse.php": {
-    "mtime": 1795242892.4685252,
-    "seen": 1795243808.1305723,
-    "ast_hash": "91c73cfb1e717b0d27b89a7630804164",
+    "mtime": 1795244452.0281126,
+    "seen": 1795245706.7144732,
+    "ast_hash": "ed9a4b0703016b7048087666eec5fe97",
     "semantic_hash": ""
   },
   "tests/Feature/Filament/LoginRedirectTest.php": {
-    "mtime": 1795243046.1533835,
-    "seen": 1795243808.1514359,
-    "ast_hash": "295322a3be995ec8d7740e86ac9dceeb",
+    "mtime": 1795244789.2134843,
+    "seen": 1795245706.7165706,
+    "ast_hash": "5e6c22253662e8a92751be04586d4487",
     "semantic_hash": ""
   },
   "docs/superpowers/plans/2026-11-21-login-redirect-dashboard.md": {
-    "mtime": 1795241342.381327,
-    "seen": 1795242100.934259,
-    "ast_hash": "55d8d23ae3383a79a9e6c74f601b2f28",
+    "mtime": 1795244874.385255,
+    "seen": 1795245706.7187543,
+    "ast_hash": "14a0cf53d4c5683c161d0eff77d0da2e",
+    "semantic_hash": ""
+  },
+  "docs/adr/adr-0015-explicit-per-panel-dashboard-redirect-after-filament-login.md": {
+    "mtime": 1795254057.7019675,
+    "seen": 1795255370.6667361,
+    "ast_hash": "01ee91afe3611812b0f7e845d2acf83e",
     "semantic_hash": ""
   }
 }
