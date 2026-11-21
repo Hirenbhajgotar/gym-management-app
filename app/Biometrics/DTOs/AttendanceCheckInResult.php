@@ -30,8 +30,8 @@ readonly class AttendanceCheckInResult
         return new self(outcome: 'ignored', attendance: null, denialReason: $reason);
     }
 
-    public static function denied(string $reason): self
+    public static function denied(string $reason, ?Attendances $attendance = null): self
     {
-        return new self(outcome: 'denied', attendance: null, denialReason: $reason);
+        return new self(outcome: 'denied', attendance: $attendance, denialReason: $reason);
     }
 }

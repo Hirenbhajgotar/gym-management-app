@@ -419,21 +419,26 @@ class CheckInService
     ): CheckInResult {
         // Log door denied event (always log door events regardless of attendance creation)
         if ($device->isDoorAccess()) {
-            // Create minimal attendance for door event logging if needed
             $attendanceForLog = null;
+
             if ($gymMember && $device->shouldCreateAttendance()) {
-                $attendanceForLog = $gymMember->attendances()->create([
-                    'gym_id' => $device->gym_id,
-                    'check_in_time' => now(),
-                    'check_out_time' => now(), // Immediately checkout so it's not counted as active
-                    'status' => AttendanceStatus::Absent, // Denied = not present
-                    'check_in_method' => 'biometric',
-                    'device_id' => $device->id,
-                    'check_in_result' => 'denied',
-                    'denial_reason' => $reason,
-                    'door_status' => 'locked',
-                    'door_denial_reason' => $reason,
-                ]);
+                // Denial audit rows are written by the shared creator too, so no
+                // path creates attendance rows inline. The returned row keeps
+                // the door-event payload identical to the previous behaviour.
+                $denial = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
+                    member: $gymMember,
+                    gymId: $device->gym_id,
+                    device: $device,
+                    punchTime: now(),
+                    checkInResult: 'denied',
+                    doorStatus: 'locked',
+                    sourceIp: request()->ip(),
+                    isDenialAudit: true,
+                    denialReason: $reason,
+                    doorDenialReason: $reason,
+                ));
+
+                $attendanceForLog = $denial->attendance;
             }
 
             $this->doorControlService->logEvent(
@@ -444,17 +449,17 @@ class CheckInService
                 result: DoorControlResult::locked($reason)
             );
         } elseif ($gymMember && $device->shouldCreateAttendance()) {
-            // Attendance-only device: create audit record for denied attempt
-            $gymMember->attendances()->create([
-                'gym_id' => $device->gym_id,
-                'check_in_time' => now(),
-                'check_out_time' => now(), // Immediately checkout so it's not counted as active
-                'status' => AttendanceStatus::Absent, // Denied = not present
-                'check_in_method' => 'biometric',
-                'device_id' => $device->id,
-                'check_in_result' => 'denied',
-                'denial_reason' => $reason,
-            ]);
+            // Attendance-only device: audit record for the denied attempt.
+            $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
+                member: $gymMember,
+                gymId: $device->gym_id,
+                device: $device,
+                punchTime: now(),
+                checkInResult: 'denied',
+                sourceIp: request()->ip(),
+                isDenialAudit: true,
+                denialReason: $reason,
+            ));
         }
 
         return CheckInResult::denied($reason);

@@ -35,5 +35,8 @@ readonly class AttendanceCheckInData
         public ?string $sourceIp = null,
         public bool $shouldCreateAttendance = true,
         public ?string $note = null,
+        public bool $isDenialAudit = false,
+        public ?string $denialReason = null,
+        public ?string $doorDenialReason = null,
     ) {}
 }
