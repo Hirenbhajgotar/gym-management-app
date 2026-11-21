@@ -284,7 +284,8 @@ class AdmsEventService
 
         return match ($creation->outcome) {
             'created' => AdmsEventResult::checkedIn($attendance),
-            default => AdmsEventResult::ignored($creation->denialReason ?? 'ignored'),
+            'failed' => AdmsEventResult::ignored($creation->reason ?? 'attendance_write_failed'),
+            default => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
         };
     }
 

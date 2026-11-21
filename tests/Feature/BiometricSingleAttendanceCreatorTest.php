@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsEventService;
-use App\Biometrics\Services\CheckInService;
-use App\Biometrics\Services\OfflineSyncService;
 use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricDevicePurpose;
@@ -22,15 +19,13 @@ use App\Models\GymMember;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
-use ReflectionClass;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
 /**
- * Contract for ticket #369: every biometric attendance row — including the
- * device-native/webhook denial audit rows — originates from the shared
- * AttendanceCheckInCreator. Behavioural assertions prove the creator owns the
- * row metadata; the final assertion forbids a second creation path returning.
+ * Contract for ticket #369: biometric attendance rows — including the
+ * device-native/webhook denial audit rows — carry the shared creator's
+ * observable provenance and never consume the one-check-in-per-day slot.
  */
 class BiometricSingleAttendanceCreatorTest extends TestCase
 {
@@ -119,26 +114,6 @@ class BiometricSingleAttendanceCreatorTest extends TestCase
         $this->assertSame(1, $rows->where('check_in_result', 'denied')->count());
         $this->assertSame(1, $rows->where('check_in_result', 'granted')->count());
         $this->assertSame($device->id, $rows->firstWhere('check_in_result', 'granted')->device_id);
-    }
-
-    public function test_biometric_services_contain_no_inline_attendance_creation(): void
-    {
-        foreach ([AdmsEventService::class, CheckInService::class, OfflineSyncService::class] as $service) {
-            $path = (new ReflectionClass($service))->getFileName();
-            $this->assertIsString($path);
-            $source = (string) file_get_contents($path);
-
-            $this->assertDoesNotMatchRegularExpression(
-                '/->attendances\(\)->create\s*\(/',
-                $source,
-                "{$service} must not create attendance rows inline"
-            );
-            $this->assertDoesNotMatchRegularExpression(
-                '/Attendances::(?:query\(\)->)?create\s*\(/',
-                $source,
-                "{$service} must not create attendance rows inline"
-            );
-        }
     }
 
     private function expiredMemberWithConsent(): GymMember

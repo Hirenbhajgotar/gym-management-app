@@ -216,4 +216,75 @@ class BiometricOfflineSyncCreatorTest extends TestCase
         $this->assertSame('pending_review', $attendance->check_in_result);
         $this->assertSame('Offline event older than 24 hours. Requires manager review.', $attendance->note);
     }
+
+    public function test_deduplicated_over_ttl_punch_keeps_its_review_signal(): void
+    {
+        $member = $this->createMember();
+        $staleTime = now()->subHours(26);
+
+        $response = $this->postEvents([
+            [
+                'offline_id' => 'off-stale-first-001',
+                'gym_member_id' => $member->id,
+                'captured_at' => $staleTime->toIso8601String(),
+                'biometric_type' => 'face',
+            ],
+            [
+                'offline_id' => 'off-stale-second-002',
+                'gym_member_id' => $member->id,
+                'captured_at' => $staleTime->copy()->addMinutes(5)->toIso8601String(),
+                'biometric_type' => 'face',
+            ],
+        ])->assertOk();
+
+        // The second punch is suppressed by the one-per-day lock, but its
+        // stale captured-at time still requires review. The response must not
+        // drop that signal just because no second row was written.
+        $secondResult = $response->json('results.1');
+        $this->assertSame('requires_review', $secondResult['status']);
+        $this->assertTrue($secondResult['requires_review']);
+        $this->assertTrue($secondResult['duplicate_suppressed']);
+        $this->assertNull($secondResult['attendance_id']);
+        $this->assertSame(2, $response->json('requires_review'));
+
+        $this->assertSame(1, Attendances::query()
+            ->where('attendanceable_id', $member->id)
+            ->where('gym_id', $this->gym->id)
+            ->count());
+    }
+
+    public function test_deduplicated_suspicious_punch_keeps_its_suspicion_signal(): void
+    {
+        $member = $this->createMember();
+
+        $response = $this->postEvents([
+            [
+                'offline_id' => 'off-open-001',
+                'gym_member_id' => $member->id,
+                'captured_at' => now()->subHours(3)->toIso8601String(),
+                'biometric_type' => 'face',
+            ],
+            [
+                'offline_id' => 'off-suspicious-002',
+                'gym_member_id' => $member->id,
+                'captured_at' => now()->subHour()->toIso8601String(),
+                'biometric_type' => 'face',
+            ],
+        ])->assertOk();
+
+        // The member is already checked in, so the second punch is flagged and
+        // then suppressed by the one-per-day lock. Suppression must not erase
+        // the suspicion signal from the response.
+        $secondResult = $response->json('results.1');
+
+        $this->assertTrue($secondResult['is_suspicious']);
+        $this->assertFalse($secondResult['requires_review']);
+        $this->assertSame('accepted', $secondResult['status']);
+        $this->assertTrue($secondResult['duplicate_suppressed']);
+
+        $this->assertSame(1, Attendances::query()
+            ->where('attendanceable_id', $member->id)
+            ->where('gym_id', $this->gym->id)
+            ->count());
+    }
 }

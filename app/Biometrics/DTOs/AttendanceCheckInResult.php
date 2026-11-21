@@ -9,29 +9,38 @@ use App\Models\Attendances;
 /**
  * Normalized result of an attendance check-in creation attempt.
  *
- * The outcome is one of `created`, `ignored` or `denied` so callers can feed
- * receipts and broadcasts without knowing how the row was created.
+ * The outcome is one of `created`, `ignored`, `denied` or `failed` so callers
+ * can feed receipts and broadcasts without knowing how the row was created.
+ * A `failed` outcome means the write failed after access was granted: it is
+ * logged for reconciliation and must not be turned into a denial or a retry.
+ * `$reason` is a neutral detail string — it carries denial reasons as well as
+ * dedupe and fail-open explanations.
  */
 readonly class AttendanceCheckInResult
 {
     public function __construct(
         public string $outcome,
         public ?Attendances $attendance,
-        public ?string $denialReason = null,
+        public ?string $reason = null,
     ) {}
 
     public static function created(Attendances $attendance): self
     {
-        return new self(outcome: 'created', attendance: $attendance, denialReason: null);
+        return new self(outcome: 'created', attendance: $attendance);
     }
 
     public static function ignored(string $reason): self
     {
-        return new self(outcome: 'ignored', attendance: null, denialReason: $reason);
+        return new self(outcome: 'ignored', attendance: null, reason: $reason);
     }
 
     public static function denied(string $reason, ?Attendances $attendance = null): self
     {
-        return new self(outcome: 'denied', attendance: $attendance, denialReason: $reason);
+        return new self(outcome: 'denied', attendance: $attendance, reason: $reason);
+    }
+
+    public static function failed(string $reason): self
+    {
+        return new self(outcome: 'failed', attendance: null, reason: $reason);
     }
 }

@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\Concerns\SkipsFilamentBoot;
 use Tests\TestCase;
@@ -1227,6 +1228,53 @@ XML;
             $this->assertSame($route->getActionName(), $alias->getActionName(), "Controller mismatch for {$aliasUri}.");
             $this->assertSame($route->gatherMiddleware(), $alias->gatherMiddleware(), "Middleware mismatch for {$aliasUri}.");
         }
+    }
+
+    public function test_attendance_write_failure_fails_open_without_denying_the_punch(): void
+    {
+        Event::fake([AdmsAccessDenied::class, MemberCheckedIn::class]);
+        Cache::flush();
+        Log::spy();
+
+        // The terminal has already verified the member and released the door.
+        // Simulate the attendance INSERT failing at that point.
+        $failedOnce = false;
+        Attendances::creating(function () use (&$failedOnce): void {
+            if (! $failedOnce) {
+                $failedOnce = true;
+                throw new RuntimeException('simulated attendance write failure');
+            }
+        });
+
+        $response = $this->pushAttlog(
+            (string) $this->member->id,
+            now()->subHours(2)->format('Y-m-d H:i:s'),
+            255
+        );
+
+        // The member is not blocked, the device is not told to retry, and no
+        // denial is broadcast just because the attendance row could not be written.
+        $response->assertOk();
+        $this->assertSame('OK', $response->getContent());
+        $this->assertSame(0, Attendances::query()
+            ->where('attendanceable_id', $this->member->id)
+            ->count());
+        Event::assertNotDispatched(AdmsAccessDenied::class);
+
+        // The failure is logged for reconciliation and the receipt records a
+        // non-denied outcome with no attendance identifier.
+        Log::shouldHaveReceived('error')
+            ->withArgs(fn (string $message): bool => str_contains($message, 'attendance write failed'));
+
+        $receipt = BiometricEventReceipt::query()
+            ->where('device_id', $this->device->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($receipt);
+        $this->assertSame(BiometricReceiptStatusEnum::IGNORED, $receipt->status);
+        $this->assertNull($receipt->attendance_id);
+        $this->assertSame('attendance_write_failed', $receipt->payload_summary['denial_reason']);
     }
 
     /**
