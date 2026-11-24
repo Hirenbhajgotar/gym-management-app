@@ -166,6 +166,12 @@ panels and should target the v5 surface rather than deprecated patterns.
 
 - Be concise in your explanations - focus on what's important rather than explaining obvious details.
 
+## Agent workflow
+
+- **Before any commit, merge or push**: ask for explicit authorization; leave changes in the working tree until then.
+- **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
+- **Isolated worktrees**: bootstrap dependencies and env files with `docs/agents/worktrees.md`.
+
 === boost rules ===
 
 # Laravel Boost
