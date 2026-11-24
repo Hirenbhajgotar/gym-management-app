@@ -7,7 +7,9 @@ namespace Tests\Feature\Permissions;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Permissions\Pages\ManagerPermissionsPage;
 use App\Filament\Admin\Clusters\Permissions\Pages\ReceptionistPermissionsPage;
+use App\Models\Gym;
 use App\Models\Permission;
+use App\Models\User;
 use App\Services\PermissionDiscoveryService;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
@@ -260,5 +262,69 @@ class AutoDiscoverPermissionsTest extends PermissionsTestCase
         }
 
         $component->assertSee('Pages');
+    }
+
+    #[Test]
+    public function test_gym_owner_permission_save_invalidates_only_the_current_gym_cache(): void
+    {
+        $managerUser = User::factory()->create();
+        $managerRole = Role::query()->firstOrCreate([
+            'name' => 'manager',
+            'guard_name' => 'web',
+            'gym_id' => $this->gymId,
+        ]);
+        setPermissionsTeamId($this->gymId);
+        $managerUser->assignRole($managerRole);
+        $managerUser->gyms()->attach($this->gym, ['role' => 'manager', 'active' => true]);
+
+        $service = resolve(PermissionDiscoveryService::class);
+        $resources = $service->getDiscoveredResourcesForRole(DefaultRole::MANAGER);
+
+        if (blank($resources)) {
+            $this->markTestSkipped('No discovered resources for manager role');
+        }
+
+        $firstResource = reset($resources);
+        $permissionName = $firstResource['permissions'][0] ?? null;
+
+        if ($permissionName === null) {
+            $this->markTestSkipped('No permissions found for manager resources');
+        }
+
+        $permission = Permission::query()->firstOrCreate([
+            'name' => $permissionName,
+            'guard_name' => 'web',
+        ]);
+        $managerRole->revokePermissionTo($permission);
+
+        /** @var \App\Permissions\TeamPermissionRegistrar $registrar */
+        $registrar = resolve(PermissionRegistrar::class);
+        $gymKey = "spatie.permission.cache.gym.{$this->gymId}";
+        $registrar->getPermissions();
+        $this->assertNotNull($registrar->getCacheStore()->get($gymKey));
+
+        $otherGym = Gym::factory()->create();
+        $otherGymKey = "spatie.permission.cache.gym.{$otherGym->id}";
+        $registrar->getCacheStore()->put($otherGymKey, ['sentinel' => true], 3600);
+
+        Livewire::test(ManagerPermissionsPage::class)
+            ->set('data', array_merge(
+                array_fill_keys(array_keys($resources), []),
+                [array_key_first($resources) . '_permissions' => [$permissionName]]
+            ))
+            ->call('save');
+
+        $this->assertNull(
+            $registrar->getCacheStore()->get($gymKey),
+            'Saving staff permissions must flush the current gym cache.'
+        );
+        $this->assertNotNull(
+            $registrar->getCacheStore()->get($otherGymKey),
+            'Saving staff permissions must not flush another gym cache.'
+        );
+        $this->assertTrue(
+            $managerUser->fresh()->can($permissionName),
+            'Staff must see the new permission on the next request without a manual flush.'
+        );
     }
 }

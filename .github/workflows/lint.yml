@@ -37,5 +37,15 @@ jobs:
       - name: Run Pint
         run: vendor/bin/pint --test
 
+      - name: Reject tests that read production source files
+        run: |
+          files=$(grep -RIl --include='*Test.php' 'file_get_contents' tests || true)
+          for f in $files; do
+            if grep -Eq 'ReflectionClass|getFileName\(\)' "$f"; then
+              echo "Source-inspection test detected: $f"
+              exit 1
+            fi
+          done
+
       - name: Run PHPStan (Biometrics DTOs)
         run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress

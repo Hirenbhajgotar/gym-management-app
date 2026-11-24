@@ -40,22 +40,23 @@ class TeamsPermission
         return $next($request);
     }
 
-    private function setTeamId($tenantId = null)
+    private function setTeamId($tenantId = null): void
     {
         $user = Auth::user();
 
         if ($tenantId) {
             Session::put('permission_team_id', $tenantId);
 
-            // Set the team context - cache key now includes gym_id automatically
+            // Switching the team id switches the per-gym cache key. The cache
+            // itself must survive: flushing it here would rebuild the whole
+            // permission map from the database on every request.
             setPermissionsTeamId($tenantId);
 
-            // Only clear the user's cached permissions (lightweight operation)
-            // The registrar's getCacheKey() now includes gym_id, so correct cache is used
             if ($user) {
-                $user->forgetCachedPermissions();
-                // Reload user's roles to ensure role checks use the updated team context
-                $user->load('roles');
+                // HasRoles::roles() filters by the current team id at query
+                // time, so dropping the stale relation is enough — it is
+                // reloaded lazily only if a role check actually happens.
+                $user->unsetRelation('roles');
             }
         }
     }

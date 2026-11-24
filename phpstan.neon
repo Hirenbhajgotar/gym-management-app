@@ -19,6 +19,10 @@ parameters:
     ignoreErrors:
         - '#PHPDoc tag @var#'
 
+        # Filament's LoginResponse contract uses this union; Redirector is not a Symfony Response.
+        - message: '#Return type .* of method App\\Http\\Responses\\Auth\\DashboardLoginResponse::toResponse\(\) should be covariant#'
+          path: app/Http/Responses/Auth/DashboardLoginResponse.php
+
         # Class name case false positive
         - '#Class App\\Models\\WhatsappTemplate referenced with incorrect case#'
 

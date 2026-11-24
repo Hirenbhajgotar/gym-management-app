@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Biometrics\Services;
 
 use App\Biometrics\DTOs\AdmsEventResult;
+use App\Biometrics\DTOs\AttendanceCheckInData;
 use App\Biometrics\DTOs\DoorControlResult;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricTypeEnum;
 use App\Events\AdmsAccessDenied;
-use App\Events\MemberCheckedIn;
 use App\Events\MemberCheckedOut;
 use App\Models\Attendances;
 use App\Models\BiometricDevice;
@@ -23,17 +23,21 @@ use Throwable;
 
 class AdmsEventService
 {
+    /** eSSL/ZKTeco firmware reports an ordinary, directionless punch as 255. */
+    private const NORMAL_PUNCH_STATUS = 255;
+
     public function __construct(
         protected MembershipGuard $membershipGuard,
         protected RedisBiometricCacheService $biometricCache,
         protected FraudDetector $fraudDetector,
         protected DoorControlService $doorControlService,
+        protected AttendanceCheckInCreator $attendanceCheckInCreator,
     ) {}
 
     /**
      * Process a single ADMS attendance push event.
      *
-     * @param  int  $status  ATTLOG status: 0=check-in, 1=check-out, 2=break-out, 3=break-in, 4=OT-in, 5=OT-out
+     * @param  int  $status  ATTLOG status: 0=check-in, 1=check-out, 2=break-out, 3=break-in, 4=OT-in, 5=OT-out, 255=normal punch (treated as check-in)
      * @param  int  $verifyMode  0=password, 1=fingerprint, 2=card, 9=palm, 15=face
      */
     public function processEvent(
@@ -43,6 +47,10 @@ class AdmsEventService
         int $status,
         int $verifyMode = 0
     ): AdmsEventResult {
+        // Normalize at the ADMS boundary so the push route and Hikvision events
+        // share one interpretation of the firmware's normal-punch status.
+        $status = $this->normalizeStatus($status);
+
         // ── Step 1: Resolve member ──────────────────────
         $gymMember = $this->resolveMember($device, $userId);
 
@@ -64,7 +72,7 @@ class AdmsEventService
         }
 
         // Status codes 2-5 are break-out, break-in, OT-in, OT-out.
-        // If not a normal punch (0 or 1), acknowledge without creating open attendance records.
+        // A punch event outside check-in/check-out is acknowledged without an attendance record.
         if (! in_array($status, [0, 1], true)) {
             Log::info('ADMS: Non-attendance punch status ignored', BiometricLogRedactor::redact([
                 'device_id' => $device->id,
@@ -194,10 +202,19 @@ class AdmsEventService
     }
 
     /**
+     * Interpret a firmware normal punch as an ordinary check-in punch event.
+     */
+    private function normalizeStatus(int $status): int
+    {
+        return $status === self::NORMAL_PUNCH_STATUS ? 0 : $status;
+    }
+
+    /**
      * Determine whether the event should be treated as a check-out.
      *
      * Status 1 = always check-out.
-     * Status 0 = check-in, but if the member already has an active (open) attendance on the event date, auto-detect as check-out.
+     * Status 0 (including a normalized normal punch) = check-in, but if the member
+     * already has an active (open) attendance on the event date, auto-detect as check-out.
      */
     private function shouldCheckOut(int $status, GymMember $gymMember, BiometricDevice $device, Carbon $timestamp): bool
     {
@@ -237,29 +254,22 @@ class AdmsEventService
         Carbon $timestamp,
         int $verifyMode = 0
     ): AdmsEventResult {
-        $attendance = null;
+        $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
+            member: $gymMember,
+            gymId: $device->gym_id,
+            device: $device,
+            punchTime: $timestamp,
+            biometricType: $this->resolveBiometricType($verifyMode, $device),
+            providerType: 'adms',
+            confidenceScore: 1.0,
+            livenessScore: 1.0,
+            checkInResult: 'granted',
+            doorStatus: $device->isDoorAccess() ? 'skipped' : 'not_applicable',
+            sourceIp: request()->ip(),
+            shouldCreateAttendance: $device->shouldCreateAttendance(),
+        ));
 
-        if ($device->shouldCreateAttendance()) {
-            /** @var Attendances $attendance */
-            $attendance = $gymMember->attendances()->create([
-                'gym_id' => $device->gym_id,
-                'check_in_time' => $timestamp,
-                'status' => AttendanceStatus::Present,
-                'check_in_method' => 'biometric',
-                'device_id' => $device->id,
-                'biometric_type' => $this->resolveBiometricType($verifyMode, $device),
-                'provider_type' => 'adms',
-                'confidence_score' => 1.0,
-                'liveness_score' => 1.0,
-                'check_in_result' => 'granted',
-                'door_status' => $device->isDoorAccess() ? 'skipped' : 'not_applicable',
-                'check_in_ip' => request()->ip(),
-            ]);
-
-            $attendance->load('attendanceable');
-
-            event(new MemberCheckedIn($attendance, $device));
-        }
+        $attendance = $creation->attendance;
 
         // Log door event if applicable
         if ($device->isDoorAccess()) {
@@ -272,9 +282,11 @@ class AdmsEventService
             );
         }
 
-        return $attendance
-            ? AdmsEventResult::checkedIn($attendance)
-            : AdmsEventResult::ignored('access_granted_no_attendance');
+        return match ($creation->outcome) {
+            'created' => AdmsEventResult::checkedIn($attendance),
+            'failed' => AdmsEventResult::ignored($creation->reason ?? 'attendance_write_failed'),
+            default => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
+        };
     }
 
     private function processCheckOut(

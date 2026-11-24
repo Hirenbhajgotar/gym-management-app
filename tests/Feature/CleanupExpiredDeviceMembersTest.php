@@ -138,6 +138,46 @@ class CleanupExpiredDeviceMembersTest extends TestCase
         ]);
     }
 
+    public function test_cleanup_respects_gym_expired_member_grace_period_setting(): void
+    {
+        // The ADMS deletion buffer now comes from the gym's own setting instead
+        // of biometrics.adms.expired_member_grace_days (config default: 10).
+        GymSetting::query()->create([
+            'gym_id' => $this->gym->id,
+            'key' => 'expired_member_grace_days',
+            'value' => '0',
+        ]);
+
+        // Total grace: 7 (gym default) + 0 (custom ADMS buffer) = 7 days.
+        // Under the old config value this member (10 days expired) would still
+        // be inside the 17-day window and survive the sweep.
+        $expiredMember = GymMember::factory()->create([
+            'gym_id' => $this->gym->id,
+            'membership_start' => now()->subMonths(3),
+            'membership_end' => now()->subDays(10),
+            'payment_status' => PaymentStatus::COMPLETED,
+        ]);
+
+        BiometricTemplate::factory()->create([
+            'gym_member_id' => $expiredMember->id,
+            'gym_id' => $this->gym->id,
+            'enrolled_by_device_id' => $this->device->id,
+            'provider_type' => 'device_native',
+            'is_active' => true,
+        ]);
+
+        $command = $this->artisan('app:cleanup-expired-device-members');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertSuccessful()->run();
+
+        $this->assertDatabaseHas('adms_device_commands', [
+            'gym_id' => $this->gym->id,
+            'device_id' => $this->device->id,
+            'command_type' => 'user_delete',
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_cleanup_skips_members_within_grace_period(): void
     {
         // Default grace: 7 + 10 = 17 days. Member expired 5 days ago → within grace

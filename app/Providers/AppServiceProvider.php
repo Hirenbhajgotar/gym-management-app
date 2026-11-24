@@ -8,6 +8,7 @@ use App\Enums\DefaultRole;
 use App\Events\BiometricConsentGiven;
 use App\Events\BiometricConsentRevoked;
 use App\Events\PaymentCompleted;
+use App\Http\Responses\Auth\DashboardLoginResponse;
 use App\Listeners\HandleConsentRevoked;
 use App\Listeners\LogUserLogin;
 use App\Listeners\NotifyStaffOnConsentGiven;
@@ -20,6 +21,7 @@ use App\Notifications\WhatsAppChannel;
 use App\Permissions\TeamPermissionRegistrar;
 use App\Services\GymContextResolver;
 use Filament\Events\TenantSet;
+use Filament\Http\Responses\Auth\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentColor;
 use Illuminate\Auth\Events\Failed;
@@ -60,6 +62,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::preventLazyLoading(! app()->isProduction());
+
+        // Override Filament's default login response after all providers register.
+        $this->app->bind(LoginResponseContract::class, DashboardLoginResponse::class);
 
         $this->configureCommands();
 
