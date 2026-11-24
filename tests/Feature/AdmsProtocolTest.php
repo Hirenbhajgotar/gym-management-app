@@ -9,6 +9,7 @@ use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
+use App\Enums\BiometricReceiptStatusEnum;
 use App\Enums\BiometricTypeEnum;
 use App\Enums\DefaultRole;
 use App\Enums\PaymentStatus;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\Concerns\SkipsFilamentBoot;
 use Tests\TestCase;
@@ -162,6 +164,171 @@ class AdmsProtocolTest extends TestCase
         );
 
         Event::assertDispatched(MemberCheckedOut::class);
+    }
+
+    public function test_adms_cdata_normal_punch_creates_attendance_check_in(): void
+    {
+        Event::fake([MemberCheckedIn::class]);
+        Cache::flush();
+
+        $punchTime = now()->subHours(2)->startOfSecond();
+
+        $response = $this->pushAttlog((string) $this->member->id, $punchTime->format('Y-m-d H:i:s'), 255);
+
+        $response->assertOk();
+        $this->assertSame('OK', $response->getContent());
+
+        $attendance = Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('device_id', $this->device->id)
+            ->where('attendanceable_id', $this->member->id)
+            ->first();
+
+        $this->assertNotNull($attendance);
+        $this->assertSame('granted', $attendance->check_in_result);
+        $this->assertSame('adms', $attendance->provider_type);
+        $this->assertSame($punchTime->toDateTimeString(), $attendance->check_in_time->toDateTimeString());
+        $this->assertNull($attendance->check_out_time);
+
+        Event::assertDispatched(MemberCheckedIn::class);
+
+        $receipt = BiometricEventReceipt::query()
+            ->where('device_id', $this->device->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($receipt);
+        $this->assertSame(BiometricReceiptStatusEnum::PROCESSED, $receipt->status);
+        $this->assertSame($attendance->id, $receipt->attendance_id);
+        $this->assertSame('check_in', $receipt->payload_summary['action']);
+    }
+
+    public function test_adms_cdata_second_normal_punch_closes_open_check_in(): void
+    {
+        Event::fake([MemberCheckedIn::class, MemberCheckedOut::class]);
+        Cache::flush();
+
+        $openTime = now()->subHours(4)->startOfSecond();
+        $closeTime = now()->subHours(1)->startOfSecond();
+
+        $this->pushAttlog((string) $this->member->id, $openTime->format('Y-m-d H:i:s'), 255)->assertOk();
+        $this->pushAttlog((string) $this->member->id, $closeTime->format('Y-m-d H:i:s'), 255)->assertOk();
+
+        $attendances = Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('device_id', $this->device->id)
+            ->where('attendanceable_id', $this->member->id)
+            ->get();
+
+        $this->assertCount(1, $attendances);
+        $attendance = $attendances->first();
+        $this->assertNotNull($attendance);
+        $this->assertSame($closeTime->toDateTimeString(), $attendance->check_out_time->toDateTimeString());
+
+        Event::assertDispatched(MemberCheckedIn::class, 1);
+        Event::assertDispatched(MemberCheckedOut::class, 1);
+    }
+
+    public function test_adms_cdata_third_normal_punch_is_deduplicated(): void
+    {
+        Event::fake([MemberCheckedIn::class, MemberCheckedOut::class]);
+        Cache::flush();
+
+        $punchTimes = [
+            now()->subHours(4)->startOfSecond(),
+            now()->subHours(3)->startOfSecond(),
+            now()->subHours(1)->startOfSecond(),
+        ];
+
+        foreach ($punchTimes as $index => $punchTime) {
+            // A later punch is past the anti-passback cooldown; the one-per-day
+            // rule in the shared creator is what must stop the duplicate row.
+            if ($index === 2) {
+                Cache::flush();
+            }
+
+            $this->pushAttlog((string) $this->member->id, $punchTime->format('Y-m-d H:i:s'), 255)->assertOk();
+        }
+
+        $this->assertSame(1, Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('device_id', $this->device->id)
+            ->where('attendanceable_id', $this->member->id)
+            ->count());
+
+        $thirdReceipt = BiometricEventReceipt::query()
+            ->where('device_id', $this->device->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($thirdReceipt);
+        $this->assertSame(BiometricReceiptStatusEnum::IGNORED, $thirdReceipt->status);
+        $this->assertSame('ignored', $thirdReceipt->payload_summary['action']);
+    }
+
+    public function test_adms_cdata_explicit_checkout_status_closes_open_check_in(): void
+    {
+        Event::fake([MemberCheckedIn::class, MemberCheckedOut::class]);
+        Cache::flush();
+
+        $openTime = now()->subHours(3)->startOfSecond();
+        $checkoutTime = now()->subHours(1)->startOfSecond();
+
+        $this->pushAttlog((string) $this->member->id, $openTime->format('Y-m-d H:i:s'), 0)->assertOk();
+        $this->pushAttlog((string) $this->member->id, $checkoutTime->format('Y-m-d H:i:s'), 1)->assertOk();
+
+        $attendance = Attendances::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('device_id', $this->device->id)
+            ->where('attendanceable_id', $this->member->id)
+            ->first();
+
+        $this->assertNotNull($attendance);
+        $this->assertSame($checkoutTime->toDateTimeString(), $attendance->check_out_time->toDateTimeString());
+
+        Event::assertDispatched(MemberCheckedOut::class);
+    }
+
+    public function test_adms_cdata_normal_punch_still_denies_member_without_active_membership(): void
+    {
+        Event::fake([AdmsAccessDenied::class]);
+        Cache::flush();
+
+        $expiredMember = GymMember::factory()->create([
+            'gym_id' => $this->gym->id,
+            'membership_start' => now()->subMonths(2),
+            'membership_end' => now()->subDays(5),
+            'payment_status' => PaymentStatus::COMPLETED,
+            'is_frozen' => false,
+        ]);
+
+        BiometricConsent::query()->create([
+            'gym_member_id' => $expiredMember->id,
+            'gym_id' => $this->gym->id,
+            'version' => '1.0',
+            'ip_address' => '127.0.0.1',
+            'consented_at' => now(),
+        ]);
+
+        $response = $this->pushAttlog((string) $expiredMember->id, now()->subHours(2)->format('Y-m-d H:i:s'), 255);
+
+        $response->assertOk();
+        $this->assertSame('OK', $response->getContent());
+
+        $this->assertDatabaseMissing('attendances', [
+            'gym_id' => $this->gym->id,
+            'attendanceable_id' => $expiredMember->id,
+        ]);
+
+        Event::assertDispatched(AdmsAccessDenied::class);
+
+        $receipt = BiometricEventReceipt::query()
+            ->where('device_id', $this->device->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($receipt);
+        $this->assertSame(BiometricReceiptStatusEnum::DENIED, $receipt->status);
     }
 
     public function test_adms_cdata_denies_expired_member(): void
@@ -1061,6 +1228,69 @@ XML;
             $this->assertSame($route->getActionName(), $alias->getActionName(), "Controller mismatch for {$aliasUri}.");
             $this->assertSame($route->gatherMiddleware(), $alias->gatherMiddleware(), "Middleware mismatch for {$aliasUri}.");
         }
+    }
+
+    public function test_attendance_write_failure_fails_open_without_denying_the_punch(): void
+    {
+        Event::fake([AdmsAccessDenied::class, MemberCheckedIn::class]);
+        Cache::flush();
+        Log::spy();
+
+        // The terminal has already verified the member and released the door.
+        // Simulate the attendance INSERT failing at that point.
+        $failedOnce = false;
+        Attendances::creating(function () use (&$failedOnce): void {
+            if (! $failedOnce) {
+                $failedOnce = true;
+                throw new RuntimeException('simulated attendance write failure');
+            }
+        });
+
+        $response = $this->pushAttlog(
+            (string) $this->member->id,
+            now()->subHours(2)->format('Y-m-d H:i:s'),
+            255
+        );
+
+        // The member is not blocked, the device is not told to retry, and no
+        // denial is broadcast just because the attendance row could not be written.
+        $response->assertOk();
+        $this->assertSame('OK', $response->getContent());
+        $this->assertSame(0, Attendances::query()
+            ->where('attendanceable_id', $this->member->id)
+            ->count());
+        Event::assertNotDispatched(AdmsAccessDenied::class);
+
+        // The failure is logged for reconciliation and the receipt records a
+        // non-denied outcome with no attendance identifier.
+        Log::shouldHaveReceived('error')
+            ->withArgs(fn (string $message): bool => str_contains($message, 'attendance write failed'));
+
+        $receipt = BiometricEventReceipt::query()
+            ->where('device_id', $this->device->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($receipt);
+        $this->assertSame(BiometricReceiptStatusEnum::IGNORED, $receipt->status);
+        $this->assertNull($receipt->attendance_id);
+        $this->assertSame('attendance_write_failed', $receipt->payload_summary['denial_reason']);
+    }
+
+    /**
+     * Push a single ADMS ATTLOG punch event through the cdata HTTP seam.
+     */
+    private function pushAttlog(string $userId, string $timestamp, int $status, int $verifyMode = 15): TestResponse
+    {
+        return $this->call(
+            'POST',
+            '/api/iclock/cdata?SN=TEST-SN-001&table=ATTLOG',
+            [],
+            [],
+            [],
+            ['CONTENT_TYPE' => 'text/plain'],
+            "{$userId}\t{$timestamp}\t{$status}\t{$verifyMode}\t0"
+        );
     }
 
     /**
