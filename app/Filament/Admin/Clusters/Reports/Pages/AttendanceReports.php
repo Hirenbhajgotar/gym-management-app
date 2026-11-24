@@ -151,7 +151,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
                 'currently_in' => $currentlyIn,
                 'peak_hour' => $peakHour?->hour !== null ? Date::createFromTime($peakHour->hour)->format('g A') : 'N/A',
                 'peak_day' => $peakDay?->day ? Date::now()->dayOfWeek($peakDay->day - 1)->format('l') : 'N/A',
-                'avg_duration_minutes' => round($avgDuration ?? 0),
+                'avg_duration_minutes' => round((float) ($avgDuration ?? 0)),
             ];
         });
     }
