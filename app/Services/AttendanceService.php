@@ -11,7 +11,9 @@ use App\Models\GymMember;
 use App\Models\Trainer;
 use App\Models\User;
 use Carbon\Carbon;
+use Closure;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 
@@ -187,23 +189,40 @@ class AttendanceService
         ];
     }
 
-    public static function getUserTypeStatsForToday(int $gymId, string $userType, string $entityModel): array
-    {
+    /**
+     * Get today's stats for a specific user type.
+     *
+     * @param  (Closure(Builder): Builder)|null  $eligibilityFilter
+     * @return array{active_count: int, absent_count: int, completed_count: int}
+     */
+    public static function getUserTypeStatsForToday(
+        int $gymId,
+        string $userType,
+        string $entityModel,
+        ?Closure $eligibilityFilter = null
+    ): array {
         $today = Date::today();
 
         $baseQuery = Attendances::query()->where('gym_id', $gymId)
             ->where('attendanceable_type', $userType);
+
+        $checkedInIds = $baseQuery->clone()
+            ->whereDate('check_in_time', $today)
+            ->whereIn('status', [AttendanceStatus::Present, AttendanceStatus::Completed])
+            ->pluck('attendanceable_id');
+
+        $eligibleEntities = resolve($entityModel)->query()->where('gym_id', $gymId);
+
+        if ($eligibilityFilter !== null) {
+            $eligibleEntities = $eligibilityFilter($eligibleEntities);
+        }
 
         return [
             'active_count' => $baseQuery->clone()->where('status', AttendanceStatus::Present)
                 ->whereDate('check_in_time', $today)
                 ->whereNull('check_out_time')->count(),
 
-            'absent_count' => resolve($entityModel)->where('gym_id', $gymId)
-                ->whereNotIn(
-                    'id',
-                    $baseQuery->clone()->whereDate('check_in_time', $today)->pluck('attendanceable_id')
-                )->count(),
+            'absent_count' => $eligibleEntities->whereNotIn('id', $checkedInIds)->count(),
 
             'completed_count' => $baseQuery->clone()->where('status', AttendanceStatus::Completed)
                 ->whereDate('check_in_time', $today)

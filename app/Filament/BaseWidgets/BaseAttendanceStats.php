@@ -8,12 +8,16 @@ use App\Contracts\HasFilamentPermissions;
 use App\Enums\DefaultRole;
 use App\Services\AttendanceService;
 use App\Traits\HasTenantAccess;
+use Closure;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
 
 abstract class BaseAttendanceStats extends BaseWidget implements HasFilamentPermissions
 {
+    protected static ?string $pollingInterval = null;
+
     public function defaultRolePermissions(): array
     {
         return [
@@ -31,6 +35,16 @@ abstract class BaseAttendanceStats extends BaseWidget implements HasFilamentPerm
 
     abstract protected function getEntityModel(): string;
 
+    /**
+     * Optional filter applied to the entities considered absent today.
+     *
+     * @return (Closure(Builder): Builder)|null
+     */
+    protected function getAbsentEligibilityFilter(): ?Closure
+    {
+        return null;
+    }
+
     protected function getStats(): array
     {
         Date::today();
@@ -38,7 +52,12 @@ abstract class BaseAttendanceStats extends BaseWidget implements HasFilamentPerm
         $entityName = $this->getEntityName();
         $entityModel = $this->getEntityModel();
 
-        $todayStats = AttendanceService::getUserTypeStatsForToday($this->getGymId(), $attendanceableType, $entityModel);
+        $todayStats = AttendanceService::getUserTypeStatsForToday(
+            $this->getGymId(),
+            $attendanceableType,
+            $entityModel,
+            $this->getAbsentEligibilityFilter()
+        );
 
         $totalPresent = $todayStats['active_count'] ?? 0;
 
