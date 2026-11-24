@@ -53,6 +53,8 @@ docker-compose exec app composer test:db:reset
   - Database transactions (`DatabaseTransactions` or fresh migrations) guarantee zero state leakage across test cases.
   - Multi-tenant query isolation tests verify that users cannot view or mutate records belonging to different `gym_id` tenants (e.g. `EnrollBiometricActionTenantIsolationTest`).
 - Common failure mode in tests: Running migrations without `--env=testing` on host systems with non-standard DB environment variables (caught and blocked by `bootstrap/app.php` and `tests/TestCase.php`).
+- Fresh factories and explicit per-test state are the default. Prefer a few lines of local setup over a shared helper trait that couples independent suites; shared mutable fixture state hides which test owns the data.
+- Tests assert observable behaviour. Reading production source text from a test is rejected by the lint workflow.
 
 ### 5) Coverage and Quality Signals
 
