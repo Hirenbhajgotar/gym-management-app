@@ -72,6 +72,11 @@ A modern, multi-tenant **Gym Management & Operations Platform** built with **Lar
 * **Automated Door Access Control**: Real-time door unlocking based on valid, active membership; automatically revokes access when plans expire.
 * **Door Event Audit Trail**: Granular logs of entry attempts, granted access, denied access, and manual overrides.
 
+### Live Attendance Statistics
+* **Automatic Dashboard Refresh**: Member and trainer attendance statistics, attendance trend and heatmap charts, the realtime attendance panel, and attendance lists update when an attendance check-in, check-out, edit or deletion occurs.
+* **Tenant-Scoped Updates**: Refreshes arrive over the gym-private `AttendanceStatsUpdated` channel, and cached figures are invalidated on every attendance write so staff see current counts without reloading the page.
+* **Stable Table Views**: Attendance list refreshes keep the receptionist's active filters and current page.
+
 ### Dynamic QR Code Attendance
 * **Front-Desk Kiosk Scanner**: Web-based QR scanner for reception tablets and dedicated kiosks.
 * **Dynamic Rotating QR Codes**: Anti-proxy check-in with time-expiring QR codes generated for the gym facility or individual members.
