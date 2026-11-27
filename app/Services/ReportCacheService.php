@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\GymMember;
+use App\Models\Trainer;
 use DateTimeInterface;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Support\Facades\Cache;
@@ -103,6 +105,12 @@ class ReportCacheService
 
     public const WIDGET_EXPENSE_MONTHLY_TREND = 'widget:expense_monthly_trend:gym:';
 
+    public const WIDGET_ATTENDANCE_TREND = 'widget:attendance_trend:gym:';
+
+    public const WIDGET_ATTENDANCE_HEATMAP = 'widget:attendance_heatmap:gym:';
+
+    public const WIDGET_ATTENDANCE_STATS = 'widget:attendance_stats:gym:';
+
     // Cache key for gym health score
     public const GYM_HEALTH_SCORE = 'gym:health_score:';
 
@@ -110,6 +118,42 @@ class ReportCacheService
     public const CACHE_STALE_SECONDS = 3600 * 2; // 2 hours
 
     public const CACHE_EXPIRE_SECONDS = 86400 * 2; // 2 days
+
+    /**
+     * Build the filter-scoped cache key for the attendance trend chart.
+     *
+     * @param  array<string, mixed>|null  $filters
+     */
+    public static function getAttendanceTrendCacheKey(?int $gymId, ?array $filters = null): string
+    {
+        return self::WIDGET_ATTENDANCE_TREND . $gymId . ':' . self::filterHash($filters);
+    }
+
+    /**
+     * Build the filter-scoped cache key for the attendance heatmap chart.
+     *
+     * @param  array<string, mixed>|null  $filters
+     */
+    public static function getAttendanceHeatmapCacheKey(?int $gymId, ?array $filters = null): string
+    {
+        return self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':' . self::filterHash($filters);
+    }
+
+    /**
+     * Build the attendanceable-type-scoped cache key for a statistics widget.
+     */
+    public static function getAttendanceStatsCacheKey(?int $gymId, string $attendanceableType): string
+    {
+        return self::WIDGET_ATTENDANCE_STATS . $gymId . ':' . md5($attendanceableType);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $filters
+     */
+    private static function filterHash(?array $filters): string
+    {
+        return md5((string) json_encode($filters ?? []));
+    }
 
     /**
      * Invalidate all member-related report caches.
@@ -170,6 +214,12 @@ class ReportCacheService
             self::ATTENDANCE_STATS . $gymId . '*',
             self::ATTENDANCE_SUMMARY . $gymId . ':*',
             self::HOURLY_DISTRIBUTION . $gymId . ':*',
+            self::WIDGET_ATTENDANCE_TREND . $gymId . ':*',
+            self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':*',
+            self::WIDGET_ATTENDANCE_STATS . $gymId . ':*',
+            // Known statistics-widget types are forgotten even without Redis wildcard lookup.
+            self::getAttendanceStatsCacheKey($gymId, GymMember::class),
+            self::getAttendanceStatsCacheKey($gymId, Trainer::class),
         ];
 
         $this->clearCachePatterns($patterns);
@@ -263,7 +313,7 @@ class ReportCacheService
      */
     public function invalidateGymHealthScore(int $gymId): void
     {
-        Cache::forget(self::GYM_HEALTH_SCORE . $gymId);
+        $this->forgetFlexibleCache(self::GYM_HEALTH_SCORE . $gymId);
     }
 
     /**
