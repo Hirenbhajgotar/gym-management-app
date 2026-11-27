@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament\Admin\Clusters\Reports\Widgets;
 
-use App\Enums\AttendanceStatus;
 use App\Events\Reports\AttendanceStatsUpdated;
 use App\Filament\Admin\Clusters\Reports\Widgets\AttendanceHeatmapChart;
 use App\Filament\Admin\Clusters\Reports\Widgets\AttendanceTrendChart;
@@ -14,31 +13,22 @@ use App\Models\GymMember;
 use App\Models\User;
 use App\Services\ReportCacheService;
 use Filament\Facades\Filament;
-use Illuminate\Cache\RedisStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Redis;
-use Mockery;
+use Livewire\Livewire;
 use ReflectionMethod;
+use Tests\Concerns\MocksFlexibleAttendanceCache;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
 final class AttendanceChartsRealtimeTest extends TestCase
 {
+    use MocksFlexibleAttendanceCache;
     use ReusesMigratedTestDatabase;
 
-    private const METADATA_PREFIX = 'illuminate:cache:flexible:created:';
-
-    private const FILTERS = [
-        'start_date' => '2026-11-01',
-        'end_date' => '2026-11-27',
-    ];
-
     private Gym $gym;
-
-    private object $realCacheManager;
 
     protected function setUp(): void
     {
@@ -56,7 +46,8 @@ final class AttendanceChartsRealtimeTest extends TestCase
     {
         $expectedEvent = "echo-private:reports.{$this->gym->id},.AttendanceStatsUpdated";
 
-        foreach ([new AttendanceTrendChart(), new AttendanceHeatmapChart()] as $widget) {
+        foreach ([AttendanceTrendChart::class, AttendanceHeatmapChart::class] as $chartClass) {
+            $widget = Livewire::test($chartClass)->instance();
             $listeners = (new ReflectionMethod($widget, 'getListeners'))->invoke($widget);
 
             $this->assertArrayHasKey($expectedEvent, $listeners);
@@ -69,23 +60,28 @@ final class AttendanceChartsRealtimeTest extends TestCase
         Event::fake([AttendanceStatsUpdated::class]);
 
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
-        $trendKey = ReportCacheService::getAttendanceTrendCacheKey($this->gym->id, self::FILTERS);
-        $heatmapKey = ReportCacheService::getAttendanceHeatmapCacheKey($this->gym->id, self::FILTERS);
+        $trendKey = ReportCacheService::getAttendanceTrendCacheKey($this->gym->id, self::ATTENDANCE_FILTERS);
+        $heatmapKey = ReportCacheService::getAttendanceHeatmapCacheKey($this->gym->id, self::ATTENDANCE_FILTERS);
 
-        $trendBefore = $this->chartData(new AttendanceTrendChart());
-        $heatmapBefore = $this->chartData(new AttendanceHeatmapChart());
+        $trendBefore = $this->chartData(AttendanceTrendChart::class);
+        $heatmapBefore = $this->chartData(AttendanceHeatmapChart::class);
 
         $this->assertSame([], $trendBefore['labels']);
         $this->assertSame(0, array_sum($heatmapBefore['datasets'][0]['data']));
 
-        $this->mockRedisWildcardLookup([$trendKey, $heatmapKey]);
+        $this->mockFlexibleCacheLookup([
+            $trendKey,
+            $heatmapKey,
+            self::FLEXIBLE_METADATA_PREFIX . $trendKey,
+            self::FLEXIBLE_METADATA_PREFIX . $heatmapKey,
+        ]);
 
-        DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($member)));
+        DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($this->gym, $member)));
 
         $this->assertNull(Cache::get($trendKey));
         $this->assertNull(Cache::get($heatmapKey));
-        $this->assertNull(Cache::get(self::METADATA_PREFIX . $trendKey));
-        $this->assertNull(Cache::get(self::METADATA_PREFIX . $heatmapKey));
+        $this->assertNull(Cache::get(self::FLEXIBLE_METADATA_PREFIX . $trendKey));
+        $this->assertNull(Cache::get(self::FLEXIBLE_METADATA_PREFIX . $heatmapKey));
 
         $this->restoreCacheFacade();
 
@@ -95,12 +91,12 @@ final class AttendanceChartsRealtimeTest extends TestCase
             fn (AttendanceStatsUpdated $event): bool => $event->gymId === $this->gym->id
         );
 
-        $trendAfter = $this->chartData(new AttendanceTrendChart());
+        $trendAfter = $this->chartData(AttendanceTrendChart::class);
 
         $this->assertSame(['Nov 27'], $trendAfter['labels']);
         $this->assertSame([1], $trendAfter['datasets'][0]['data']);
 
-        $heatmapAfter = $this->chartData(new AttendanceHeatmapChart());
+        $heatmapAfter = $this->chartData(AttendanceHeatmapChart::class);
 
         $this->assertSame(1, array_sum($heatmapAfter['datasets'][0]['data']));
     }
@@ -125,24 +121,26 @@ final class AttendanceChartsRealtimeTest extends TestCase
                 ] as $key) {
                     $keysByGym[$gymId][] = $key;
                     $allKeys[] = $key;
-                    Cache::forever($key, 'stale');
-                    Cache::forever(self::METADATA_PREFIX . $key, 'stale-metadata');
                 }
             }
         }
 
-        $this->mockRedisWildcardLookup($allKeys);
+        $this->seedStaleFlexibleCache($allKeys);
+        $this->mockFlexibleCacheLookup([
+            ...$allKeys,
+            ...array_map(fn (string $key): string => self::FLEXIBLE_METADATA_PREFIX . $key, $allKeys),
+        ]);
 
-        DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($member)));
+        DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($this->gym, $member)));
 
         foreach ($keysByGym[$this->gym->id] as $key) {
             $this->assertNull(Cache::get($key));
-            $this->assertNull(Cache::get(self::METADATA_PREFIX . $key));
+            $this->assertNull(Cache::get(self::FLEXIBLE_METADATA_PREFIX . $key));
         }
 
         foreach ($keysByGym[$otherGym->id] as $key) {
             $this->assertSame('stale', Cache::get($key));
-            $this->assertSame('stale-metadata', Cache::get(self::METADATA_PREFIX . $key));
+            $this->assertSame('stale-metadata', Cache::get(self::FLEXIBLE_METADATA_PREFIX . $key));
         }
 
         Event::assertDispatched(
@@ -159,7 +157,7 @@ final class AttendanceChartsRealtimeTest extends TestCase
 
         foreach (['2026-11-10 09:00:00', '2026-11-20 09:00:00'] as $checkInTime) {
             DB::transaction(fn () => Attendances::query()->create(array_merge(
-                $this->attendanceAttributes($member),
+                $this->attendanceAttributes($this->gym, $member),
                 ['check_in_time' => $checkInTime]
             )));
         }
@@ -167,10 +165,10 @@ final class AttendanceChartsRealtimeTest extends TestCase
         $wideFilters = ['start_date' => '2026-11-01', 'end_date' => '2026-11-27'];
         $narrowFilters = ['start_date' => '2026-11-20', 'end_date' => '2026-11-27'];
 
-        $wideTrend = $this->chartData(new AttendanceTrendChart(), $wideFilters);
-        $narrowTrend = $this->chartData(new AttendanceTrendChart(), $narrowFilters);
-        $wideHeatmap = $this->chartData(new AttendanceHeatmapChart(), $wideFilters);
-        $narrowHeatmap = $this->chartData(new AttendanceHeatmapChart(), $narrowFilters);
+        $wideTrend = $this->chartData(AttendanceTrendChart::class, $wideFilters);
+        $narrowTrend = $this->chartData(AttendanceTrendChart::class, $narrowFilters);
+        $wideHeatmap = $this->chartData(AttendanceHeatmapChart::class, $wideFilters);
+        $narrowHeatmap = $this->chartData(AttendanceHeatmapChart::class, $narrowFilters);
 
         $this->assertCount(2, $wideTrend['labels']);
         $this->assertSame([1, 1], $wideTrend['datasets'][0]['data']);
@@ -189,104 +187,50 @@ final class AttendanceChartsRealtimeTest extends TestCase
         );
     }
 
+    /**
+     * Writes made through the query builder bypass the observer, so the cached
+     * series stay stale until their flexible cache windows elapse.
+     */
     public function test_charts_keep_their_existing_flexible_cache_lifetimes(): void
     {
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
 
-        $trendBefore = $this->chartData(new AttendanceTrendChart());
-        $heatmapBefore = $this->chartData(new AttendanceHeatmapChart());
+        $trendBefore = $this->chartData(AttendanceTrendChart::class);
+        $heatmapBefore = $this->chartData(AttendanceHeatmapChart::class);
 
-        // Insert without the model observer so the cached values stay stale.
-        DB::table('attendances')->insert(array_merge($this->attendanceAttributes($member), [
+        Attendances::query()->insert(array_merge($this->attendanceAttributes($this->gym, $member), [
             'created_at' => now(),
             'updated_at' => now(),
         ]));
 
         Date::setTestNow('2026-11-27 12:11:00');
-        $this->assertSame($trendBefore, $this->chartData(new AttendanceTrendChart()));
+        $this->assertSame($trendBefore, $this->chartData(AttendanceTrendChart::class));
 
         Date::setTestNow('2026-11-27 12:16:00');
-        $this->assertSame($heatmapBefore, $this->chartData(new AttendanceHeatmapChart()));
+        $this->assertSame($heatmapBefore, $this->chartData(AttendanceHeatmapChart::class));
 
         Date::setTestNow('2026-11-27 12:31:00');
-        $this->assertSame([1], $this->chartData(new AttendanceTrendChart())['datasets'][0]['data']);
+        $this->assertSame([1], $this->chartData(AttendanceTrendChart::class)['datasets'][0]['data']);
 
         Date::setTestNow('2026-11-27 13:01:00');
-        $this->assertSame(1, array_sum($this->chartData(new AttendanceHeatmapChart())['datasets'][0]['data']));
+        $this->assertSame(1, array_sum($this->chartData(AttendanceHeatmapChart::class)['datasets'][0]['data']));
     }
 
     /**
+     * The chart widgets' getData() is a protected Filament API with no public
+     * accessor, so exact data-shape assertions require reflecting on the
+     * component created by Livewire::test().
+     *
+     * @param  class-string  $widgetClass
      * @param  array<string, mixed>|null  $filters
      * @return array<string, mixed>
      */
-    private function chartData(object $widget, ?array $filters = null): array
+    private function chartData(string $widgetClass, ?array $filters = null): array
     {
-        $widget->filters = $filters ?? self::FILTERS;
+        $widget = Livewire::test($widgetClass)
+            ->set('filters', $filters ?? self::ATTENDANCE_FILTERS)
+            ->instance();
 
         return (new ReflectionMethod($widget, 'getData'))->invoke($widget);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function attendanceAttributes(GymMember $member): array
-    {
-        return [
-            'gym_id' => $this->gym->id,
-            'attendanceable_type' => GymMember::class,
-            'attendanceable_id' => $member->id,
-            'check_in_time' => now(),
-            'status' => AttendanceStatus::Present,
-            'check_in_result' => 'granted',
-        ];
-    }
-
-    /**
-     * The array store cannot look up wildcard keys, so the Redis connection is
-     * mocked while Cache::flexible() keeps using the real array store.
-     *
-     * @param  array<int, string>  $keys
-     */
-    private function mockRedisWildcardLookup(array $keys): void
-    {
-        $cachePrefix = (string) config('cache.prefix');
-        $redisPrefix = (string) config('database.redis.options.prefix');
-        $matches = [];
-
-        foreach ($keys as $key) {
-            foreach ([ReportCacheService::WIDGET_ATTENDANCE_TREND, ReportCacheService::WIDGET_ATTENDANCE_HEATMAP] as $prefix) {
-                if (! str_starts_with($key, $prefix)) {
-                    continue;
-                }
-
-                $gymId = explode(':', substr($key, strlen($prefix)), 2)[0];
-
-                foreach (['', self::METADATA_PREFIX] as $metadataPrefix) {
-                    $pattern = $cachePrefix . $metadataPrefix . $prefix . $gymId . ':*';
-                    $matches[$pattern][] = $redisPrefix . $cachePrefix . $metadataPrefix . $key;
-                }
-            }
-        }
-
-        $redisConnection = Mockery::mock();
-        $redisConnection->shouldReceive('keys')->andReturnUsing(
-            fn (string $pattern): array => $matches[$pattern] ?? []
-        );
-
-        $this->realCacheManager = Cache::getFacadeRoot();
-        Cache::shouldReceive('getStore')->andReturn(Mockery::mock(RedisStore::class));
-        Cache::shouldReceive('forget')->andReturnUsing(
-            fn (string $key): bool => $this->realCacheManager->forget($key)
-        );
-        Cache::shouldReceive('get')->andReturnUsing(
-            fn (string $key, mixed $default = null): mixed => $this->realCacheManager->get($key, $default)
-        );
-        Cache::shouldReceive('flush')->andReturnUsing(fn (): bool => $this->realCacheManager->flush());
-        Redis::shouldReceive('connection')->andReturn($redisConnection);
-    }
-
-    private function restoreCacheFacade(): void
-    {
-        Cache::swap($this->realCacheManager);
     }
 }

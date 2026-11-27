@@ -223,26 +223,27 @@ class ReportCacheService
     }
 
     /**
-     * Invalidate all attendance-related report caches.
+     * Invalidate every attendance cache for one gym, including chart, widget and health-score keys.
+     *
+     * Known statistics-widget types are listed explicitly so they are forgotten
+     * even when the array store cannot resolve wildcard patterns.
      */
     public function invalidateAttendanceReports(int $gymId): void
     {
         $patterns = [
-            self::ATTENDANCE_STATS . $gymId . '*',
+            self::ATTENDANCE_STATS . $gymId . ':*',
             self::ATTENDANCE_SUMMARY . $gymId . ':*',
             self::HOURLY_DISTRIBUTION . $gymId . ':*',
             self::WIDGET_ATTENDANCE_TREND . $gymId . ':*',
             self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':*',
             self::WIDGET_ATTENDANCE_STATS . $gymId . ':*',
-            // Known statistics-widget types are forgotten even without Redis wildcard lookup.
             self::getAttendanceStatsCacheKey($gymId, GymMember::class),
             self::getAttendanceStatsCacheKey($gymId, Trainer::class),
         ];
 
         $this->clearCachePatterns($patterns);
 
-        // Attendance affects gym health score
-        $this->invalidateGymHealthScore($gymId);
+        $this->forgetFlexibleCache(self::GYM_HEALTH_SCORE . $gymId);
     }
 
     /**
@@ -330,7 +331,7 @@ class ReportCacheService
      */
     public function invalidateGymHealthScore(int $gymId): void
     {
-        $this->forgetFlexibleCache(self::GYM_HEALTH_SCORE . $gymId);
+        Cache::forget(self::GYM_HEALTH_SCORE . $gymId);
     }
 
     /**

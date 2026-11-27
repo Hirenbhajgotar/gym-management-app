@@ -12,25 +12,17 @@ use App\Models\GymMember;
 use App\Models\Trainer;
 use App\Services\DashboardCacheService;
 use App\Services\ReportCacheService;
-use Illuminate\Cache\RedisStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Redis;
-use Mockery;
+use Tests\Concerns\MocksFlexibleAttendanceCache;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
 final class AttendanceCacheInvalidationTest extends TestCase
 {
+    use MocksFlexibleAttendanceCache;
     use ReusesMigratedTestDatabase;
-
-    private const METADATA_PREFIX = 'illuminate:cache:flexible:created:';
-
-    private const FILTERS = [
-        'start_date' => '2026-11-01',
-        'end_date' => '2026-11-27',
-    ];
 
     /** @var array<int, string> */
     private array $requestedRedisPatterns = [];
@@ -49,7 +41,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = $this->attendanceCacheKeys($gym->id);
 
-        $this->seedStaleCacheWithRedisPatterns($gym->id, $keys);
+        $this->seedStaleCacheWithWildcardLookup($keys);
 
         DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($gym, $member)));
 
@@ -69,7 +61,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $attendance = Attendances::query()->create($this->attendanceAttributes($gym, $member));
         $keys = $this->attendanceCacheKeys($gym->id);
 
-        $this->seedStaleCacheWithRedisPatterns($gym->id, $keys);
+        $this->seedStaleCacheWithWildcardLookup($keys);
 
         DB::transaction(fn () => $attendance->update([
             'check_out_time' => now(),
@@ -87,7 +79,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $attendance = Attendances::query()->create($this->attendanceAttributes($gym, $member));
         $keys = $this->attendanceCacheKeys($gym->id);
 
-        $this->seedStaleCacheWithRedisPatterns($gym->id, $keys);
+        $this->seedStaleCacheWithWildcardLookup($keys);
 
         DB::transaction(fn () => $attendance->delete());
 
@@ -104,7 +96,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
             'widget:attendance_stats:gym:' . $gym->id . ':' . md5(Trainer::class),
         ];
 
-        $this->seedStaleCache($keys);
+        $this->seedStaleFlexibleCache($keys);
 
         DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($gym, $member)));
 
@@ -113,22 +105,26 @@ final class AttendanceCacheInvalidationTest extends TestCase
 
     public function test_an_attendance_write_leaves_another_gyms_cache_entries_intact(): void
     {
-        $gym = Gym::factory()->create();
-        $otherGym = Gym::factory()->create();
+        $gym = Gym::factory()->create(['id' => 1]);
+        $otherGym = Gym::factory()->create(['id' => 10]);
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $ownKeys = $this->attendanceCacheKeys($gym->id);
         $otherKeys = $this->attendanceCacheKeys($otherGym->id);
 
-        $this->seedStaleCacheWithRedisPatterns($gym->id, [...$ownKeys, ...$otherKeys]);
+        $this->seedStaleCacheWithWildcardLookup([...$ownKeys, ...$otherKeys]);
 
         DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($gym, $member)));
 
         $this->assertCacheForgotten($ownKeys);
         $this->assertRedisPatternsRequestedFor($gym->id);
+        $this->assertNotContains(
+            (string) config('cache.prefix') . ReportCacheService::ATTENDANCE_STATS . $gym->id . '*',
+            $this->requestedRedisPatterns
+        );
 
         foreach ($otherKeys as $key) {
             $this->assertSame('stale', Cache::get($key), "Another gym's value {$key} must survive");
-            $this->assertSame('stale-metadata', Cache::get(self::METADATA_PREFIX . $key));
+            $this->assertSame('stale-metadata', Cache::get(self::FLEXIBLE_METADATA_PREFIX . $key));
         }
     }
 
@@ -138,7 +134,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = $this->attendanceCacheKeys($gym->id);
 
-        $this->seedStaleCacheWithRedisPatterns($gym->id, $keys);
+        $this->seedStaleCacheWithWildcardLookup($keys);
 
         DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($gym, $member)));
 
@@ -158,7 +154,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
      */
     private function attendanceCacheKeys(int $gymId): array
     {
-        $filterHash = md5((string) json_encode(self::FILTERS));
+        $filterHash = md5((string) json_encode(self::ATTENDANCE_FILTERS));
 
         return [
             ReportCacheService::ATTENDANCE_STATS . $gymId . ':2026-11-27',
@@ -180,7 +176,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
     private function wildcardPatterns(int $gymId): array
     {
         return [
-            ReportCacheService::ATTENDANCE_STATS . $gymId . '*',
+            ReportCacheService::ATTENDANCE_STATS . $gymId . ':*',
             ReportCacheService::ATTENDANCE_SUMMARY . $gymId . ':*',
             ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':*',
             'widget:attendance_trend:gym:' . $gymId . ':*',
@@ -190,74 +186,14 @@ final class AttendanceCacheInvalidationTest extends TestCase
     }
 
     /**
-     * The array cache store cannot exercise Redis wildcard lookup, so the
-     * connection is mocked while Cache::forget() still delegates to the real
-     * array store. This mirrors production's Redis-only invalidation path.
-     *
      * @param  array<int, string>  $keys
      */
-    private function seedStaleCacheWithRedisPatterns(int $gymId, array $keys): void
+    private function seedStaleCacheWithWildcardLookup(array $keys): void
     {
-        $this->seedStaleCache($keys);
-
-        $filterHash = md5((string) json_encode(self::FILTERS));
-        $patternsByKey = [
-            ReportCacheService::ATTENDANCE_STATS . $gymId . ':2026-11-27' => ReportCacheService::ATTENDANCE_STATS . $gymId . '*',
-            ReportCacheService::ATTENDANCE_SUMMARY . $gymId . ':' . $filterHash => ReportCacheService::ATTENDANCE_SUMMARY . $gymId . ':*',
-            ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':2026-11-27' => ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':*',
-            'widget:attendance_trend:gym:' . $gymId . ':' . $filterHash => 'widget:attendance_trend:gym:' . $gymId . ':*',
-            'widget:attendance_heatmap:gym:' . $gymId . ':' . $filterHash => 'widget:attendance_heatmap:gym:' . $gymId . ':*',
-            'widget:attendance_stats:gym:' . $gymId . ':' . md5(GymMember::class) => 'widget:attendance_stats:gym:' . $gymId . ':*',
-            'widget:attendance_stats:gym:' . $gymId . ':' . md5(Trainer::class) => 'widget:attendance_stats:gym:' . $gymId . ':*',
-        ];
-
-        $matches = [];
-        foreach ($patternsByKey as $key => $pattern) {
-            $this->addRedisMatches($matches, $pattern, [$key]);
-        }
-
-        foreach ($this->wildcardPatterns($gymId) as $pattern) {
-            $this->addRedisMatches($matches, $pattern, []);
-        }
-
-        $redisConnection = Mockery::mock();
-        $redisConnection->shouldReceive('keys')->andReturnUsing(
-            function (string $pattern) use ($matches): array {
-                $this->requestedRedisPatterns[] = $pattern;
-
-                return $matches[$pattern] ?? [];
-            }
-        );
-
-        $realCache = Cache::getFacadeRoot();
-        Cache::shouldReceive('getStore')->andReturn(Mockery::mock(RedisStore::class));
-        Cache::shouldReceive('forget')->andReturnUsing(
-            fn (string $key): bool => $realCache->forget($key)
-        );
-        Cache::shouldReceive('get')->andReturnUsing(
-            fn (string $key, mixed $default = null): mixed => $realCache->get($key, $default)
-        );
-        Cache::shouldReceive('flush')->andReturnUsing(fn () => $realCache->flush());
-        Redis::shouldReceive('connection')->andReturn($redisConnection);
-    }
-
-    /**
-     * @param  array<string, array<int, string>>  $matches
-     * @param  array<int, string>  $keys
-     */
-    private function addRedisMatches(array &$matches, string $pattern, array $keys): void
-    {
-        $cachePrefix = (string) config('cache.prefix');
-        $redisPrefix = (string) config('database.redis.options.prefix');
-        $metadataPattern = self::METADATA_PREFIX . rtrim($pattern, '*') . '*';
-
-        $matches[$cachePrefix . $pattern] ??= [];
-        $matches[$cachePrefix . $metadataPattern] ??= [];
-
-        foreach ($keys as $key) {
-            $matches[$cachePrefix . $pattern][] = $redisPrefix . $cachePrefix . $key;
-            $matches[$cachePrefix . $metadataPattern][] = $redisPrefix . $cachePrefix . self::METADATA_PREFIX . $key;
-        }
+        $this->seedStaleFlexibleCache($keys);
+        $this->mockFlexibleCacheLookup($keys, function (string $pattern): void {
+            $this->requestedRedisPatterns[] = $pattern;
+        });
     }
 
     private function assertRedisPatternsRequestedFor(int $gymId): void
@@ -272,37 +208,11 @@ final class AttendanceCacheInvalidationTest extends TestCase
     /**
      * @param  array<int, string>  $keys
      */
-    private function seedStaleCache(array $keys): void
-    {
-        foreach ($keys as $key) {
-            Cache::forever($key, 'stale');
-            Cache::forever(self::METADATA_PREFIX . $key, 'stale-metadata');
-        }
-    }
-
-    /**
-     * @param  array<int, string>  $keys
-     */
     private function assertCacheForgotten(array $keys): void
     {
         foreach ($keys as $key) {
             $this->assertNull(Cache::get($key), "Cached value {$key} should be invalidated");
-            $this->assertNull(Cache::get(self::METADATA_PREFIX . $key), "Flexible metadata for {$key} should be invalidated");
+            $this->assertNull(Cache::get(self::FLEXIBLE_METADATA_PREFIX . $key), "Flexible metadata for {$key} should be invalidated");
         }
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function attendanceAttributes(Gym $gym, GymMember $member): array
-    {
-        return [
-            'gym_id' => $gym->id,
-            'attendanceable_type' => GymMember::class,
-            'attendanceable_id' => $member->id,
-            'check_in_time' => now(),
-            'status' => AttendanceStatus::Present,
-            'check_in_result' => 'granted',
-        ];
     }
 }

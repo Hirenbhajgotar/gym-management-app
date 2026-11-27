@@ -9,6 +9,7 @@ use App\Enums\DefaultRole;
 use App\Services\AttendanceService;
 use App\Services\ReportCacheService;
 use App\Traits\HasTenantAccess;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Closure;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -22,9 +23,7 @@ abstract class BaseAttendanceStats extends BaseWidget implements HasFilamentPerm
 
     protected function getListeners(): array
     {
-        return [
-            "echo-private:reports.{$this->getGymId()},.AttendanceStatsUpdated" => '$refresh',
-        ];
+        return $this->getAttendanceStatsListeners($this->getGymId(), '$refresh');
     }
 
     public function defaultRolePermissions(): array
@@ -37,6 +36,7 @@ abstract class BaseAttendanceStats extends BaseWidget implements HasFilamentPerm
     }
 
     use HasTenantAccess;
+    use ListensToAttendanceStatsUpdates;
 
     abstract protected function getAttendanceableType(): string;
 

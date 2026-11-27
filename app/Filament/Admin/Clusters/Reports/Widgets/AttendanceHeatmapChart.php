@@ -8,11 +8,14 @@ use App\Filament\BaseWidgets\BaseChartWidget;
 use App\Models\Attendances;
 use App\Models\Gym;
 use App\Services\ReportCacheService;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 
 class AttendanceHeatmapChart extends BaseChartWidget
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static ?string $heading = 'Check-ins by Day of Week';
 
     protected static ?string $pollingInterval = null;
@@ -24,11 +27,7 @@ class AttendanceHeatmapChart extends BaseChartWidget
      */
     protected function getListeners(): array
     {
-        $gymId = Filament::getTenant()?->id;
-
-        return [
-            "echo-private:reports.{$gymId},.AttendanceStatsUpdated" => '$refresh',
-        ];
+        return $this->getAttendanceStatsListeners(Filament::getTenant()?->id, '$refresh');
     }
 
     protected function getData(): array

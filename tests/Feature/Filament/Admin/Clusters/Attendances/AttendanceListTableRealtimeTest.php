@@ -8,6 +8,7 @@ use App\Enums\AttendanceStatus;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances\Resources\GymMemberAttendanceResource\Pages\ListGymMemberAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource\Pages\ListTrainerAttendances;
+use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Trainer;
@@ -35,7 +36,6 @@ class AttendanceListTableRealtimeTest extends TestCase
         $user->gyms()->attach($this->gym->id, ['role' => DefaultRole::RECEPTIONIST->value]);
 
         $this->actingAs($user);
-        // Authorization is not under test here; only the realtime wiring is.
         Gate::before(fn () => true);
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -45,11 +45,7 @@ class AttendanceListTableRealtimeTest extends TestCase
     public function test_member_attendance_list_registers_private_listener_and_flushes_cached_rows(): void
     {
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
-        $existing = $member->attendances()->create([
-            'gym_id' => $this->gym->id,
-            'check_in_time' => now()->subHour(),
-            'status' => AttendanceStatus::Present,
-        ]);
+        $existing = $this->createAttendance($member, 60);
 
         $component = Livewire::test(ListGymMemberAttendances::class)
             ->assertCanSeeTableRecords([$existing]);
@@ -58,37 +54,27 @@ class AttendanceListTableRealtimeTest extends TestCase
         $expectedEvent = "echo-private:reports.{$this->gym->id},.AttendanceStatsUpdated";
         $listeners = $instance->getListeners();
         $this->assertArrayHasKey($expectedEvent, $listeners);
-        $this->assertSame('refreshWidget', $listeners[$expectedEvent]);
+        $this->assertSame('resetAttendanceTable', $listeners[$expectedEvent]);
 
         $cachedRecords = $instance->getTableRecords();
 
-        $newCheckIn = $member->attendances()->create([
-            'gym_id' => $this->gym->id,
-            'check_in_time' => now(),
-            'status' => AttendanceStatus::Present,
-        ]);
+        $newCheckIn = $this->createAttendance($member);
 
-        // The rows cached before the check-in do not contain it.
         $this->assertNotContains($newCheckIn->id, $this->tableRecordIds($cachedRecords));
         $this->assertNotContains($newCheckIn->id, $this->tableRecordIds($instance->getTableRecords()));
 
-        $instance->refreshWidget();
+        $instance->resetAttendanceTable();
 
-        // Resetting the table flushes the cached rows so the next read sees it.
         $this->assertContains($newCheckIn->id, $this->tableRecordIds($instance->getTableRecords()));
 
-        $component->call('refreshWidget')
+        $component->call('resetAttendanceTable')
             ->assertCanSeeTableRecords([$newCheckIn]);
     }
 
     public function test_trainer_attendance_list_registers_private_listener_and_flushes_cached_rows(): void
     {
         $trainer = Trainer::factory()->create(['gym_id' => $this->gym->id]);
-        $existing = $trainer->attendances()->create([
-            'gym_id' => $this->gym->id,
-            'check_in_time' => now()->subHour(),
-            'status' => AttendanceStatus::Present,
-        ]);
+        $existing = $this->createAttendance($trainer, 60);
 
         $component = Livewire::test(ListTrainerAttendances::class)
             ->assertCanSeeTableRecords([$existing]);
@@ -97,25 +83,76 @@ class AttendanceListTableRealtimeTest extends TestCase
         $expectedEvent = "echo-private:reports.{$this->gym->id},.AttendanceStatsUpdated";
         $listeners = $instance->getListeners();
         $this->assertArrayHasKey($expectedEvent, $listeners);
-        $this->assertSame('refreshWidget', $listeners[$expectedEvent]);
+        $this->assertSame('resetAttendanceTable', $listeners[$expectedEvent]);
 
         $cachedRecords = $instance->getTableRecords();
 
-        $newCheckIn = $trainer->attendances()->create([
-            'gym_id' => $this->gym->id,
-            'check_in_time' => now(),
-            'status' => AttendanceStatus::Present,
-        ]);
+        $newCheckIn = $this->createAttendance($trainer);
 
         $this->assertNotContains($newCheckIn->id, $this->tableRecordIds($cachedRecords));
         $this->assertNotContains($newCheckIn->id, $this->tableRecordIds($instance->getTableRecords()));
 
-        $instance->refreshWidget();
+        $instance->resetAttendanceTable();
 
         $this->assertContains($newCheckIn->id, $this->tableRecordIds($instance->getTableRecords()));
 
-        $component->call('refreshWidget')
+        $component->call('resetAttendanceTable')
             ->assertCanSeeTableRecords([$newCheckIn]);
+    }
+
+    public function test_member_attendance_list_keeps_filters_and_pagination_when_refreshed(): void
+    {
+        $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
+        $this->createAttendance($member, 90);
+        $this->createAttendance($member, 60);
+        $third = $this->createAttendance($member, 30);
+
+        $component = Livewire::test(ListGymMemberAttendances::class)
+            ->filterTable('status', AttendanceStatus::Present->value)
+            ->set('tableRecordsPerPage', 2)
+            ->set('paginators.page', 2)
+            ->assertSet('tableFilters.status.value', AttendanceStatus::Present->value)
+            ->assertSet('paginators.page', 2)
+            ->assertCanSeeTableRecords([$third]);
+
+        $newCheckIn = $this->createAttendance($member);
+
+        $component->call('resetAttendanceTable')
+            ->assertSet('tableFilters.status.value', AttendanceStatus::Present->value)
+            ->assertSet('paginators.page', 2)
+            ->assertCanSeeTableRecords([$newCheckIn]);
+    }
+
+    public function test_trainer_attendance_list_keeps_filters_and_pagination_when_refreshed(): void
+    {
+        $trainer = Trainer::factory()->create(['gym_id' => $this->gym->id]);
+        $this->createAttendance($trainer, 90);
+        $this->createAttendance($trainer, 60);
+        $third = $this->createAttendance($trainer, 30);
+
+        $component = Livewire::test(ListTrainerAttendances::class)
+            ->filterTable('status', AttendanceStatus::Present->value)
+            ->set('tableRecordsPerPage', 2)
+            ->set('paginators.page', 2)
+            ->assertSet('tableFilters.status.value', AttendanceStatus::Present->value)
+            ->assertSet('paginators.page', 2)
+            ->assertCanSeeTableRecords([$third]);
+
+        $newCheckIn = $this->createAttendance($trainer);
+
+        $component->call('resetAttendanceTable')
+            ->assertSet('tableFilters.status.value', AttendanceStatus::Present->value)
+            ->assertSet('paginators.page', 2)
+            ->assertCanSeeTableRecords([$newCheckIn]);
+    }
+
+    private function createAttendance(GymMember|Trainer $attendanceable, int $minutesAgo = 0): Attendances
+    {
+        return $attendanceable->attendances()->create([
+            'gym_id' => $this->gym->id,
+            'check_in_time' => now()->subMinutes($minutesAgo),
+            'status' => AttendanceStatus::Present,
+        ]);
     }
 
     /**

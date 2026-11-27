@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Livewire\Livewire;
 use ReflectionMethod;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -45,16 +46,14 @@ class MemberAttendanceStatsTest extends TestCase
 
     public function test_attendance_stats_widgets_have_no_polling_interval(): void
     {
-        $memberWidget = new MemberAttendanceStats();
-        $trainerWidget = new TrainerAttendanceStats();
-
-        $this->assertNull((new ReflectionMethod($memberWidget, 'getPollingInterval'))->invoke($memberWidget));
-        $this->assertNull((new ReflectionMethod($trainerWidget, 'getPollingInterval'))->invoke($trainerWidget));
+        Livewire::test(MemberAttendanceStats::class)->assertDontSeeHtml('wire:poll');
+        Livewire::test(TrainerAttendanceStats::class)->assertDontSeeHtml('wire:poll');
     }
 
     public function test_both_statistics_widgets_listen_on_the_gym_private_attendance_channel(): void
     {
-        foreach ([new MemberAttendanceStats(), new TrainerAttendanceStats()] as $widget) {
+        foreach ([MemberAttendanceStats::class, TrainerAttendanceStats::class] as $widgetClass) {
+            $widget = Livewire::test($widgetClass)->instance();
             $listeners = (new ReflectionMethod($widget, 'getListeners'))->invoke($widget);
 
             $this->assertSame(
@@ -80,8 +79,8 @@ class MemberAttendanceStatsTest extends TestCase
             'absent_count' => 6,
         ]);
 
-        $this->assertSame([1, 2, 3], $this->values($this->stats(new MemberAttendanceStats())));
-        $this->assertSame([4, 5, 6], $this->values($this->stats(new TrainerAttendanceStats())));
+        $this->assertSame([1, 2, 3], $this->values($this->stats(MemberAttendanceStats::class)));
+        $this->assertSame([4, 5, 6], $this->values($this->stats(TrainerAttendanceStats::class)));
     }
 
     public function test_statistics_cache_uses_a_five_minute_stale_window_and_fifteen_minute_expiry(): void
@@ -107,8 +106,8 @@ class MemberAttendanceStatsTest extends TestCase
         $trainerKey = ReportCacheService::getAttendanceStatsCacheKey($this->gym->id, Trainer::class);
         $otherGymKey = ReportCacheService::getAttendanceStatsCacheKey($otherGym->id, GymMember::class);
 
-        $this->stats(new MemberAttendanceStats());
-        $this->stats(new TrainerAttendanceStats());
+        $this->stats(MemberAttendanceStats::class);
+        $this->stats(TrainerAttendanceStats::class);
         $this->seedStatsCache($otherGymKey, ['active_count' => 42, 'completed_count' => 0, 'absent_count' => 0]);
 
         $this->assertTrue(Cache::has($memberKey));
@@ -133,7 +132,7 @@ class MemberAttendanceStatsTest extends TestCase
             fn (AttendanceStatsUpdated $event): bool => $event->gymId === $this->gym->id
         );
 
-        $this->assertSame([1, 0, 0], $this->values($this->stats(new MemberAttendanceStats())));
+        $this->assertSame([1, 0, 0], $this->values($this->stats(MemberAttendanceStats::class)));
     }
 
     public function test_member_widget_reports_zero_absent_for_the_approved_scenario(): void
@@ -165,7 +164,7 @@ class MemberAttendanceStatsTest extends TestCase
             'payment_status' => PaymentStatus::PENDING,
         ]);
 
-        $stats = $this->stats(new MemberAttendanceStats());
+        $stats = $this->stats(MemberAttendanceStats::class);
 
         $this->assertSame(0, $stats[0]->getValue());
         $this->assertSame(1, $stats[1]->getValue());
@@ -185,7 +184,7 @@ class MemberAttendanceStatsTest extends TestCase
             'payment_status' => PaymentStatus::COMPLETED,
         ]);
 
-        $filter = $this->hook(new MemberAttendanceStats());
+        $filter = $this->hook(MemberAttendanceStats::class);
 
         $this->assertNotNull($filter);
         $ids = $filter(GymMember::query()->where('gym_id', $this->gym->id))->pluck('id')->all();
@@ -195,20 +194,26 @@ class MemberAttendanceStatsTest extends TestCase
 
     public function test_trainer_widget_hook_is_null_and_trainers_still_count_as_absent_candidates(): void
     {
-        $this->assertNull($this->hook(new TrainerAttendanceStats()));
-
         Trainer::factory()->count(2)->create(['gym_id' => $this->gym->id]);
 
-        $stats = $this->stats(new TrainerAttendanceStats());
+        $this->assertNull($this->hook(TrainerAttendanceStats::class));
+
+        $stats = $this->stats(TrainerAttendanceStats::class);
 
         $this->assertSame(2, $stats[2]->getValue());
     }
 
     /**
+     * The widget's getStats() is a protected Filament API with no public
+     * accessor, so exact values are read from the Livewire-tested component.
+     *
+     * @param  class-string  $widgetClass
      * @return array<int, Stat>
      */
-    private function stats(object $widget): array
+    private function stats(string $widgetClass): array
     {
+        $widget = Livewire::test($widgetClass)->instance();
+
         return (new ReflectionMethod($widget, 'getStats'))->invoke($widget);
     }
 
@@ -230,8 +235,15 @@ class MemberAttendanceStatsTest extends TestCase
         Cache::put("illuminate:cache:flexible:created:{$key}", now()->getTimestamp(), now()->addMinutes(15));
     }
 
-    private function hook(object $widget): ?Closure
+    /**
+     * The eligibility hook is protected and has no public accessor on the widget.
+     *
+     * @param  class-string  $widgetClass
+     */
+    private function hook(string $widgetClass): ?Closure
     {
+        $widget = Livewire::test($widgetClass)->instance();
+
         return (new ReflectionMethod($widget, 'getAbsentEligibilityFilter'))->invoke($widget);
     }
 

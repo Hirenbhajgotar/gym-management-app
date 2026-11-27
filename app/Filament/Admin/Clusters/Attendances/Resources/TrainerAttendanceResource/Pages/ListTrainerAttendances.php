@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceRes
 
 use App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource;
 use App\Models\Gym;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Components\Tab;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Date;
 
 class ListTrainerAttendances extends ListRecords
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static string $resource = TrainerAttendanceResource::class;
 
     protected function getHeaderActions(): array
@@ -36,14 +39,12 @@ class ListTrainerAttendances extends ListRecords
         /** @var Gym|null $tenant */
         $tenant = Filament::getTenant();
 
-        return [
-            "echo-private:reports.{$tenant?->id},.AttendanceStatsUpdated" => 'refreshWidget',
-        ];
+        return $this->getAttendanceStatsListeners($tenant?->id, 'resetAttendanceTable');
     }
 
-    public function refreshWidget(): void
+    public function resetAttendanceTable(): void
     {
-        $this->resetTable();
+        $this->flushCachedTableRecords();
     }
 
     public function getTabs(): array

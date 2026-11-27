@@ -8,12 +8,15 @@ use App\Filament\BaseWidgets\BaseChartWidget;
 use App\Models\Attendances;
 use App\Models\Gym;
 use App\Services\ReportCacheService;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 
 class AttendanceTrendChart extends BaseChartWidget
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static ?string $heading = 'Daily Attendance Trend';
 
     protected static ?string $pollingInterval = null;
@@ -25,11 +28,7 @@ class AttendanceTrendChart extends BaseChartWidget
      */
     protected function getListeners(): array
     {
-        $gymId = Filament::getTenant()?->id;
-
-        return [
-            "echo-private:reports.{$gymId},.AttendanceStatsUpdated" => '$refresh',
-        ];
+        return $this->getAttendanceStatsListeners(Filament::getTenant()?->id, '$refresh');
     }
 
     protected function getData(): array
