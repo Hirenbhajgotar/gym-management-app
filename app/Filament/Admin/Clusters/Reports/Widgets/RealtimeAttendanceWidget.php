@@ -15,6 +15,15 @@ class RealtimeAttendanceWidget extends BaseWidget
 
     protected static ?string $pollingInterval = null;
 
+    protected function getListeners(): array
+    {
+        $gymId = Filament::getTenant()?->id;
+
+        return [
+            "echo-private:reports.{$gymId},.AttendanceStatsUpdated" => 'refreshAttendance',
+        ];
+    }
+
     public int $currentlyIn = 0;
 
     public int $todayTotal = 0;
@@ -70,10 +79,5 @@ class RealtimeAttendanceWidget extends BaseWidget
         }
 
         return max($hours) ?: 0;
-    }
-
-    public function getChannelName(): string
-    {
-        return 'attendance.' . Filament::getTenant()->id;
     }
 }
