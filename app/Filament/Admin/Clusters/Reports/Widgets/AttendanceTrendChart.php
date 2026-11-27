@@ -25,7 +25,7 @@ class AttendanceTrendChart extends BaseChartWidget
         $gym = Filament::getTenant();
         $gymId = $gym?->id;
 
-        $cacheKey = "widget:attendance_trend:gym:{$gymId}:" . md5(json_encode($this->filters));
+        $cacheKey = ReportCacheService::getAttendanceTrendCacheKey($gymId, $this->filters);
 
         return Cache::flexible($cacheKey, [now()->addMinutes(10), now()->addMinutes(30)], function () use ($gymId) {
             $startDate = $this->filters['start_date'] ?? now()->subMonth()->format('Y-m-d');
