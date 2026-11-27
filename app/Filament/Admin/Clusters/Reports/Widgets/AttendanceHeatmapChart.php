@@ -24,7 +24,7 @@ class AttendanceHeatmapChart extends BaseChartWidget
         $gym = Filament::getTenant();
         $gymId = $gym?->id;
 
-        $cacheKey = "widget:attendance_heatmap:gym:{$gymId}:" . md5(json_encode($this->filters));
+        $cacheKey = ReportCacheService::getAttendanceHeatmapCacheKey($gymId, $this->filters);
 
         return Cache::flexible($cacheKey, [now()->addMinutes(15), now()->addHours(1)], function () use ($gymId) {
             $startDate = $this->filters['start_date'] ?? now()->subMonth()->format('Y-m-d');
