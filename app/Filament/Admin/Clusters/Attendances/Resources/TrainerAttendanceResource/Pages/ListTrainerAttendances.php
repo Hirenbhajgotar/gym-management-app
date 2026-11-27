@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource\Pages;
 
 use App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource;
+use App\Models\Gym;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +16,8 @@ use Illuminate\Support\Facades\Date;
 
 class ListTrainerAttendances extends ListRecords
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static string $resource = TrainerAttendanceResource::class;
 
     protected function getHeaderActions(): array
@@ -27,6 +32,19 @@ class ListTrainerAttendances extends ListRecords
     protected function getHeaderWidgets(): array
     {
         return TrainerAttendanceResource::getWidgets();
+    }
+
+    public function getListeners(): array
+    {
+        /** @var Gym|null $tenant */
+        $tenant = Filament::getTenant();
+
+        return $this->getAttendanceStatsListeners($tenant?->id, 'resetAttendanceTable');
+    }
+
+    public function resetAttendanceTable(): void
+    {
+        $this->flushCachedTableRecords();
     }
 
     public function getTabs(): array

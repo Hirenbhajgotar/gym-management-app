@@ -7,17 +7,29 @@ namespace App\Filament\Admin\Clusters\Reports\Widgets;
 use App\Filament\BaseWidgets\BaseChartWidget;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Services\ReportCacheService;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 
 class AttendanceTrendChart extends BaseChartWidget
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static ?string $heading = 'Daily Attendance Trend';
 
     protected static ?string $pollingInterval = null;
 
     public ?array $filters = [];
+
+    /**
+     * Get Livewire listeners for real-time updates via Echo.
+     */
+    protected function getListeners(): array
+    {
+        return $this->getAttendanceStatsListeners(Filament::getTenant()?->id, '$refresh');
+    }
 
     protected function getData(): array
     {
@@ -25,7 +37,7 @@ class AttendanceTrendChart extends BaseChartWidget
         $gym = Filament::getTenant();
         $gymId = $gym?->id;
 
-        $cacheKey = "widget:attendance_trend:gym:{$gymId}:" . md5(json_encode($this->filters));
+        $cacheKey = ReportCacheService::getAttendanceTrendCacheKey($gymId, $this->filters);
 
         return Cache::flexible($cacheKey, [now()->addMinutes(10), now()->addMinutes(30)], function () use ($gymId) {
             $startDate = $this->filters['start_date'] ?? now()->subMonth()->format('Y-m-d');
