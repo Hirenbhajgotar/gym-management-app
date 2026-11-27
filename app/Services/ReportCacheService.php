@@ -119,6 +119,10 @@ class ReportCacheService
 
     public const CACHE_EXPIRE_SECONDS = 86400 * 2; // 2 days
 
+    public const ATTENDANCE_STATS_STALE_SECONDS = 300; // 5 minutes
+
+    public const ATTENDANCE_STATS_EXPIRE_SECONDS = 900; // 15 minutes
+
     /**
      * Build the filter-scoped cache key for the attendance trend chart.
      *
@@ -145,6 +149,19 @@ class ReportCacheService
     public static function getAttendanceStatsCacheKey(?int $gymId, string $attendanceableType): string
     {
         return self::WIDGET_ATTENDANCE_STATS . $gymId . ':' . md5($attendanceableType);
+    }
+
+    /**
+     * Get the flexible TTL array for the attendance statistics widgets.
+     *
+     * @return array{0: DateTimeInterface, 1: DateTimeInterface}
+     */
+    public static function getAttendanceStatsCacheTtl(): array
+    {
+        return [
+            now()->addSeconds(self::ATTENDANCE_STATS_STALE_SECONDS),
+            now()->addSeconds(self::ATTENDANCE_STATS_EXPIRE_SECONDS),
+        ];
     }
 
     /**
