@@ -7,6 +7,7 @@ namespace App\Filament\Admin\Clusters\Reports\Widgets;
 use App\Filament\BaseWidgets\BaseChartWidget;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Services\ReportCacheService;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 
@@ -17,6 +18,18 @@ class AttendanceHeatmapChart extends BaseChartWidget
     protected static ?string $pollingInterval = null;
 
     public ?array $filters = [];
+
+    /**
+     * Get Livewire listeners for real-time updates via Echo.
+     */
+    protected function getListeners(): array
+    {
+        $gymId = Filament::getTenant()?->id;
+
+        return [
+            "echo-private:reports.{$gymId},.AttendanceStatsUpdated" => '$refresh',
+        ];
+    }
 
     protected function getData(): array
     {
