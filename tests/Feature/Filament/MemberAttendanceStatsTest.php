@@ -6,16 +6,21 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\PaymentStatus;
+use App\Events\Reports\AttendanceStatsUpdated;
 use App\Filament\Admin\Clusters\Attendances\Resources\GymMemberAttendanceResource\Widgets\MemberAttendanceStats;
 use App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource\Widgets\TrainerAttendanceStats;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Trainer;
 use App\Models\User;
+use App\Services\ReportCacheService;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use ReflectionMethod;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -45,6 +50,90 @@ class MemberAttendanceStatsTest extends TestCase
 
         $this->assertNull((new ReflectionMethod($memberWidget, 'getPollingInterval'))->invoke($memberWidget));
         $this->assertNull((new ReflectionMethod($trainerWidget, 'getPollingInterval'))->invoke($trainerWidget));
+    }
+
+    public function test_both_statistics_widgets_listen_on_the_gym_private_attendance_channel(): void
+    {
+        foreach ([new MemberAttendanceStats(), new TrainerAttendanceStats()] as $widget) {
+            $listeners = (new ReflectionMethod($widget, 'getListeners'))->invoke($widget);
+
+            $this->assertSame(
+                '$refresh',
+                $listeners["echo-private:reports.{$this->gym->id},.AttendanceStatsUpdated"] ?? null
+            );
+        }
+    }
+
+    public function test_statistics_widgets_read_figures_from_their_central_cache_keys(): void
+    {
+        $memberKey = ReportCacheService::getAttendanceStatsCacheKey($this->gym->id, GymMember::class);
+        $trainerKey = ReportCacheService::getAttendanceStatsCacheKey($this->gym->id, Trainer::class);
+
+        $this->seedStatsCache($memberKey, [
+            'active_count' => 1,
+            'completed_count' => 2,
+            'absent_count' => 3,
+        ]);
+        $this->seedStatsCache($trainerKey, [
+            'active_count' => 4,
+            'completed_count' => 5,
+            'absent_count' => 6,
+        ]);
+
+        $this->assertSame([1, 2, 3], $this->values($this->stats(new MemberAttendanceStats())));
+        $this->assertSame([4, 5, 6], $this->values($this->stats(new TrainerAttendanceStats())));
+    }
+
+    public function test_statistics_cache_uses_a_five_minute_stale_window_and_fifteen_minute_expiry(): void
+    {
+        $ttl = ReportCacheService::getAttendanceStatsCacheTtl();
+
+        $this->assertSame(now()->addMinutes(5)->getTimestamp(), $ttl[0]->getTimestamp());
+        $this->assertSame(now()->addMinutes(15)->getTimestamp(), $ttl[1]->getTimestamp());
+    }
+
+    public function test_an_attendance_write_invalidates_both_widgets_for_that_gym_and_refresh_follows(): void
+    {
+        Event::fake([AttendanceStatsUpdated::class]);
+
+        $member = $this->member([
+            'membership_start' => now()->subMonth(),
+            'membership_end' => now()->addMonth(),
+            'payment_status' => PaymentStatus::COMPLETED,
+        ]);
+        $otherGym = Gym::factory()->create();
+
+        $memberKey = ReportCacheService::getAttendanceStatsCacheKey($this->gym->id, GymMember::class);
+        $trainerKey = ReportCacheService::getAttendanceStatsCacheKey($this->gym->id, Trainer::class);
+        $otherGymKey = ReportCacheService::getAttendanceStatsCacheKey($otherGym->id, GymMember::class);
+
+        $this->stats(new MemberAttendanceStats());
+        $this->stats(new TrainerAttendanceStats());
+        $this->seedStatsCache($otherGymKey, ['active_count' => 42, 'completed_count' => 0, 'absent_count' => 0]);
+
+        $this->assertTrue(Cache::has($memberKey));
+        $this->assertTrue(Cache::has($trainerKey));
+
+        DB::transaction(fn () => $member->attendances()->create([
+            'gym_id' => $this->gym->id,
+            'check_in_time' => now(),
+            'status' => AttendanceStatus::Present,
+            'check_in_result' => 'granted',
+        ]));
+
+        foreach ([$memberKey, $trainerKey] as $key) {
+            $this->assertFalse(Cache::has($key));
+            $this->assertFalse(Cache::has("illuminate:cache:flexible:created:{$key}"));
+        }
+        $this->assertTrue(Cache::has($otherGymKey));
+
+        Event::assertDispatchedTimes(AttendanceStatsUpdated::class, 1);
+        Event::assertDispatched(
+            AttendanceStatsUpdated::class,
+            fn (AttendanceStatsUpdated $event): bool => $event->gymId === $this->gym->id
+        );
+
+        $this->assertSame([1, 0, 0], $this->values($this->stats(new MemberAttendanceStats())));
     }
 
     public function test_member_widget_reports_zero_absent_for_the_approved_scenario(): void
@@ -121,6 +210,24 @@ class MemberAttendanceStatsTest extends TestCase
     private function stats(object $widget): array
     {
         return (new ReflectionMethod($widget, 'getStats'))->invoke($widget);
+    }
+
+    /**
+     * @param  array<int, Stat>  $stats
+     * @return array<int, mixed>
+     */
+    private function values(array $stats): array
+    {
+        return array_map(fn (Stat $stat): mixed => $stat->getValue(), $stats);
+    }
+
+    /**
+     * @param  array<string, int>  $counts
+     */
+    private function seedStatsCache(string $key, array $counts): void
+    {
+        Cache::put($key, $counts, now()->addMinutes(15));
+        Cache::put("illuminate:cache:flexible:created:{$key}", now()->getTimestamp(), now()->addMinutes(15));
     }
 
     private function hook(object $widget): ?Closure
