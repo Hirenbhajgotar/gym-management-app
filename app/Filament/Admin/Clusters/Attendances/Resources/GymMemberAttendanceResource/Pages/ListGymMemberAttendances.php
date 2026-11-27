@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Clusters\Attendances\Resources\GymMemberAttendanceResource\Pages;
 
 use App\Filament\Admin\Clusters\Attendances\Resources\GymMemberAttendanceResource;
+use App\Models\Gym;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +29,21 @@ class ListGymMemberAttendances extends ListRecords
     protected function getHeaderWidgets(): array
     {
         return GymMemberAttendanceResource::getWidgets();
+    }
+
+    public function getListeners(): array
+    {
+        /** @var Gym|null $tenant */
+        $tenant = Filament::getTenant();
+
+        return [
+            "echo-private:reports.{$tenant?->id},.AttendanceStatsUpdated" => 'refreshWidget',
+        ];
+    }
+
+    public function refreshWidget(): void
+    {
+        $this->resetTable();
     }
 
     public function getTabs(): array
