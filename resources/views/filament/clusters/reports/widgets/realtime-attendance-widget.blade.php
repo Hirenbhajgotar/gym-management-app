@@ -17,7 +17,7 @@
             <!-- Currently In -->
             <div class="flex flex-col items-center rounded-lg bg-gradient-to-br from-purple-50 to-purple-100 p-6 dark:from-purple-900/20 dark:to-purple-900/40">
                 <div class="mb-2 text-sm font-medium text-purple-700 dark:text-purple-300">Currently In Gym</div>
-                <div class="text-5xl font-bold text-purple-600 dark:text-purple-400" wire:poll.5s="refreshAttendance">
+                <div class="text-5xl font-bold text-purple-600 dark:text-purple-400">
                     {{ $currentlyIn }}
                 </div>
                 <div class="mt-1 text-xs text-purple-600/70 dark:text-purple-400/70">Active Check-ins</div>
@@ -42,16 +42,4 @@
             </div>
         </div>
     </x-filament::section>
-    
-    @script
-    <script>
-        // Listen for Laravel Echo events
-        if (window.Echo) {
-            Echo.channel('{{ $this->getChannelName() }}')
-                .listen('AttendanceUpdated', (e) => {
-                    @this.refreshAttendance();
-                });
-        }
-    </script>
-    @endscript
 </x-filament-widgets::widget>
