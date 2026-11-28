@@ -568,6 +568,17 @@ class BiometricDeviceResource extends BaseResource
                                     ->visible(fn (Get $get, ?BiometricDevice $record): bool => self::providerConfigEditable($get, $record)
                                         && (bool) $get('adms_enabled')),
 
+                                TextInput::make('provider_config.adms_admin_privilege')
+                                    ->label('Staff Terminal Admin Privilege')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(255)
+                                    ->nullable()
+                                    ->placeholder('Default: ' . StaffCredentialPolicy::DEFAULT_ADMIN_PRIVILEGE)
+                                    ->helperText('Privilege written to a staff user_add command on this terminal. Leave blank to use the default of 14. Member credentials always use normal-user privilege 0.')
+                                    ->visible(fn (Get $get, ?BiometricDevice $record): bool => self::providerConfigEditable($get, $record)
+                                        && (bool) $get('adms_enabled')),
+
                                 Placeholder::make('adms_setup_info')
                                     ->label('ADMS Configuration')
                                     ->content(fn (): string => rtrim(self::resolvedAppUrl(), '/') . '/api/iclock/cdata')

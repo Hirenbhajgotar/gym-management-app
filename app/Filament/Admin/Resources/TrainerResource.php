@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\Currency;
 use App\Filament\Actions\ExportBulkAction;
+use App\Filament\Admin\Actions\StaffBiometricActions;
 use App\Filament\Admin\Resources\TrainerResource\Pages\CreateTrainer;
 use App\Filament\Admin\Resources\TrainerResource\Pages\EditTrainer;
 use App\Filament\Admin\Resources\TrainerResource\Pages\ManageTrainers;
@@ -268,6 +269,7 @@ class TrainerResource extends BaseResource
             ->actions([
                 EditAction::make(),
                 DeleteAction::make(),
+                ...StaffBiometricActions::all(),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
