@@ -8,6 +8,7 @@ use App\Enums\Currency;
 use App\Enums\DefaultRole;
 use App\Filament\Actions\ExportAction;
 use App\Filament\Actions\ImportAction;
+use App\Filament\Admin\Actions\StaffBiometricActions;
 use App\Filament\Admin\Clusters\Permissions\Pages\ManagerPermissionsPage;
 use App\Filament\Admin\Resources\ManagerResource\Pages\CreateManager;
 use App\Filament\Admin\Resources\ManagerResource\Pages\EditManager;
@@ -94,6 +95,7 @@ class ManagerResource extends BaseEmployeeResource
             ViewAction::make(),
             EditAction::make(),
             DeleteAction::make(),
+            ...StaffBiometricActions::all(),
         ];
     }
 
