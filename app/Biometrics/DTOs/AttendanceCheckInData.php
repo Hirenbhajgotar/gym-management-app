@@ -19,7 +19,9 @@ use Carbon\Carbon;
  * under the one-check-in-per-subject-per-gym-per-day rule for members and
  * trainers. A staff subject (a User with a manager, receptionist or trainer
  * role) instead opens an attendance session; that rule is superseded for staff
- * by ADR-0019.
+ * by ADR-0019. `punchStatus` carries the terminal's ATTLOG status so the shared
+ * creator can tell a break punch (2-5) from an in/out punch and apply replay
+ * protection; legacy callers leave it null and are classified by `isCheckOut`.
  */
 readonly class AttendanceCheckInData
 {
@@ -47,5 +49,6 @@ readonly class AttendanceCheckInData
         public ?string $denialReason = null,
         public ?string $doorDenialReason = null,
         public bool $isCheckOut = false,
+        public ?int $punchStatus = null,
     ) {}
 }

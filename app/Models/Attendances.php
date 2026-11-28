@@ -27,7 +27,13 @@ use Illuminate\Support\Carbon;
  * @property int $gym_id
  * @property Carbon|null $check_in_time
  * @property Carbon|null $check_out_time
+ * @property string|null $session_date
  * @property AttendanceStatus|null $status
+ * @property bool $needs_review
+ * @property array<int, array{status: int, at: string, device_id: int}>|null $break_punches
+ * @property Carbon|null $last_punch_at
+ * @property string|null $last_punch_status
+ * @property int|null $last_punch_device_id
  * @property string|null $note
  * @property int|null $device_id
  * @property string|null $offline_id
@@ -102,7 +108,13 @@ class Attendances extends Model
         'gym_id',
         'check_in_time',
         'check_out_time',
+        'session_date',
         'status',
+        'needs_review',
+        'break_punches',
+        'last_punch_at',
+        'last_punch_status',
+        'last_punch_device_id',
         'note',
         'device_id',
         'offline_id',
@@ -128,7 +140,11 @@ class Attendances extends Model
      * @return array{
      *     check_in_time: 'datetime',
      *     check_out_time: 'datetime',
+     *     session_date: 'date',
      *     status: 'App\Enums\AttendanceStatus',
+     *     needs_review: 'bool',
+     *     break_punches: 'array',
+     *     last_punch_at: 'datetime',
      *     confidence_score: 'float',
      *     liveness_score: 'float',
      *     fusion_score: 'float',
@@ -142,7 +158,11 @@ class Attendances extends Model
         return [
             'check_in_time' => 'datetime',
             'check_out_time' => 'datetime',
+            'session_date' => 'date',
             'status' => AttendanceStatus::class,
+            'needs_review' => 'boolean',
+            'break_punches' => 'array',
+            'last_punch_at' => 'datetime',
             'confidence_score' => 'float',
             'liveness_score' => 'float',
             'fusion_score' => 'float',
