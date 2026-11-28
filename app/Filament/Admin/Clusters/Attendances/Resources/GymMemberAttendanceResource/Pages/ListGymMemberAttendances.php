@@ -45,27 +45,29 @@ class ListGymMemberAttendances extends ListRecords
     public function resetAttendanceTable(): void
     {
         $this->flushCachedTableRecords();
+        unset($this->cachedTabs);
     }
 
     public function getTabs(): array
     {
         $resource = static::getResource();
+        $counts = $resource::getCachedTabCounts();
 
         return [
             'today' => Tab::make('Today')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereDate('created_at', Date::today()))
-                ->badge($resource::getEloquentQuery()->whereDate('created_at', Date::today())->count()),
+                ->badge($counts['today']),
 
             'week' => Tab::make('This Week')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween('created_at', [Date::now()->startOfWeek(), Date::now()->endOfWeek()]))
-                ->badge($resource::getEloquentQuery()->whereBetween('created_at', [Date::now()->startOfWeek(), Date::now()->endOfWeek()])->count()),
+                ->badge($counts['week']),
 
             'month' => Tab::make('This Month')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween('created_at', [Date::now()->startOfMonth(), Date::now()->endOfMonth()]))
-                ->badge($resource::getEloquentQuery()->whereBetween('created_at', [Date::now()->startOfMonth(), Date::now()->endOfMonth()])->count()),
+                ->badge($counts['month']),
 
             'all' => Tab::make('All')
-                ->badge($resource::getEloquentQuery()->count()),
+                ->badge($counts['all']),
         ];
     }
 

@@ -103,6 +103,22 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $this->assertCacheForgotten($keys);
     }
 
+    public function test_tab_count_keys_are_forgotten_on_the_array_store(): void
+    {
+        $gym = Gym::factory()->create();
+        $member = GymMember::factory()->create(['gym_id' => $gym->id]);
+        $keys = [
+            ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, GymMember::class),
+            ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, Trainer::class),
+        ];
+
+        $this->seedStaleFlexibleCache($keys);
+
+        DB::transaction(fn () => Attendances::query()->create($this->attendanceAttributes($gym, $member)));
+
+        $this->assertCacheForgotten($keys);
+    }
+
     public function test_an_attendance_write_leaves_another_gyms_cache_entries_intact(): void
     {
         $gym = Gym::factory()->create(['id' => 1]);
@@ -167,6 +183,8 @@ final class AttendanceCacheInvalidationTest extends TestCase
             'widget:attendance_heatmap:gym:' . $gymId . ':' . $filterHash,
             'widget:attendance_stats:gym:' . $gymId . ':' . md5(GymMember::class),
             'widget:attendance_stats:gym:' . $gymId . ':' . md5(Trainer::class),
+            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
+            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
         ];
     }
 
@@ -182,6 +200,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
             'widget:attendance_trend:gym:' . $gymId . ':*',
             'widget:attendance_heatmap:gym:' . $gymId . ':*',
             'widget:attendance_stats:gym:' . $gymId . ':*',
+            ReportCacheService::ATTENDANCE_TAB_COUNTS . $gymId . ':*',
         ];
     }
 

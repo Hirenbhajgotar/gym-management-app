@@ -1818,8 +1818,8 @@
     "semantic_hash": ""
   },
   "app/Filament/Admin/Clusters/Attendances/Resources/GymMemberAttendanceResource/Pages/ListGymMemberAttendances.php": {
-    "mtime": 1795781770.302573,
-    "seen": 1795782091.4324539,
+    "mtime": 1795784610.7437532,
+    "seen": 1795787408.172651,
     "ast_hash": "b39726cde05af25b59ae76505f25b2c6",
     "semantic_hash": ""
   },
@@ -2862,8 +2862,8 @@
     "semantic_hash": ""
   },
   "app/Filament/BaseResources/BaseAttendanceResource.php": {
-    "mtime": 1795524997.6889448,
-    "seen": 1795526102.1453202,
+    "mtime": 1795787503.1517198,
+    "seen": 1795788830.630876,
     "ast_hash": "dd460842fe64d776adce22eafa99e06b",
     "semantic_hash": ""
   },
@@ -9342,9 +9342,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795518714.3835778,
-    "seen": 1795519093.7878656,
-    "ast_hash": "24dcf18864f5f4bf6e433a2de8bf678b",
+    "mtime": 1795786489.3850372,
+    "seen": 1795787408.1772625,
+    "ast_hash": "ff8472e4c9eddb5941402070fdcaa48c",
     "semantic_hash": ""
   },
   "b088550e725c81031b1409b0f3bc7317.html": {
@@ -9354,9 +9354,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795266167.894395,
-    "seen": 1795266182.385886,
-    "ast_hash": "410f34b91612475515be7dc7aeb8a06e",
+    "mtime": 1795788387.0623555,
+    "seen": 1795788830.6352224,
+    "ast_hash": "839b9698a8198f7298977c08638f1afc",
     "semantic_hash": ""
   },
   "docker-compose.yml": {
@@ -9366,9 +9366,9 @@
     "semantic_hash": ""
   },
   "FEATURES.md": {
-    "mtime": 1792423682.495377,
-    "seen": 1792424766.1169586,
-    "ast_hash": "1770245ca69c85c5a58a8ea9f90932a6",
+    "mtime": 1795788397.0361407,
+    "seen": 1795788830.6352246,
+    "ast_hash": "fa868086a522334defe22340f0458fe5",
     "semantic_hash": ""
   },
   "GEMINI.md": {
@@ -12636,9 +12636,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/lint.yml": {
-    "mtime": 1795518714.3825417,
-    "seen": 1795519093.7806697,
-    "ast_hash": "9f5e25c6242f4b146fa350444d32fd5f",
+    "mtime": 1795787160.2822843,
+    "seen": 1795787408.1720514,
+    "ast_hash": "80c2086fe167416e68d073b8de384cbf",
     "semantic_hash": ""
   },
   ".github/workflows/tests.yml": {
@@ -16518,9 +16518,9 @@
     "semantic_hash": ""
   },
   "docs/agents/worktrees.md": {
-    "mtime": 1795518714.4832163,
-    "seen": 1795519930.896876,
-    "ast_hash": "1956232610ee00eee3a310b4fbda21fd",
+    "mtime": 1795785313.4758718,
+    "seen": 1795787408.1773274,
+    "ast_hash": "6ebdf5f2d9024afbda26970522a26514",
     "semantic_hash": ""
   },
   "tests/Feature/AttendanceTodayStatsTest.php": {
@@ -16551,6 +16551,48 @@
     "mtime": 1795526601.1061602,
     "seen": 1795527131.6583788,
     "ast_hash": "a21271a9c238f34ab9b1fc3409e822c0",
+    "semantic_hash": ""
+  },
+  "app/Traits/ListensToAttendanceStatsUpdates.php": {
+    "mtime": 1795784661.9506843,
+    "seen": 1795787408.1739419,
+    "ast_hash": "d23a44f5303ddd7ffd26a9f5abe6651e",
+    "semantic_hash": ""
+  },
+  "tests/Concerns/MocksFlexibleAttendanceCache.php": {
+    "mtime": 1795781770.3171868,
+    "seen": 1795787408.1750672,
+    "ast_hash": "eb5160acd03ea6474e12a7008c953ef4",
+    "semantic_hash": ""
+  },
+  "tests/Feature/AttendanceCacheInvalidationTest.php": {
+    "mtime": 1795781770.3185406,
+    "seen": 1795787408.1751165,
+    "ast_hash": "3b67bf6e72e0d17afe671f2339601f23",
+    "semantic_hash": ""
+  },
+  "tests/Feature/Filament/Admin/Clusters/Attendances/AttendanceListTableRealtimeTest.php": {
+    "mtime": 1795781770.3210547,
+    "seen": 1795787408.1752753,
+    "ast_hash": "036f2d20589dd0c5a9cd268823280449",
+    "semantic_hash": ""
+  },
+  "tests/Feature/Filament/Admin/Clusters/Reports/Widgets/AttendanceChartsRealtimeTest.php": {
+    "mtime": 1795781770.3210547,
+    "seen": 1795787408.1752815,
+    "ast_hash": "20b69a3be4224aa4b1051426475836cc",
+    "semantic_hash": ""
+  },
+  "tests/Feature/Filament/RealtimeAttendanceWidgetTest.php": {
+    "mtime": 1795781770.3235996,
+    "seen": 1795787408.1753342,
+    "ast_hash": "1f60e95b6ec6a46436aeccf0eb731e28",
+    "semantic_hash": ""
+  },
+  "docs/adr/adr-0018-attendance-cache-write-path-invalidation-and-gym-private-refresh.md": {
+    "mtime": 1795781770.314188,
+    "seen": 1795787408.1773195,
+    "ast_hash": "74665da134c63594902a807794df30f2",
     "semantic_hash": ""
   }
 }

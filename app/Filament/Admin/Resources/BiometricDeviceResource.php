@@ -89,10 +89,10 @@ class BiometricDeviceResource extends BaseResource
             return null;
         }
 
-        $tenantId = $tenant->getKey();
-        $tenantKey = is_scalar($tenantId) ? (string) $tenantId : '';
+        /** @var string $tenantKey */
+        $tenantKey = $tenant->getKey();
 
-        return Cache::flexible(BiometricDevice::NAVIGATION_BADGE_CACHE_KEY . $tenantKey, [1800, 3600], function () use ($tenantKey): string {
+        return Cache::flexible(BiometricDevice::NAVIGATION_BADGE_CACHE_KEY . $tenantKey, [21600, 604800], function () use ($tenantKey): string {
             return (string) BiometricDevice::query()->where('gym_id', $tenantKey)->count();
         }) ?: null;
     }

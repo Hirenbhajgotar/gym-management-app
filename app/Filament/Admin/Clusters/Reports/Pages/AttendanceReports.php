@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Clusters\Reports\Pages;
 
+use App\Enums\AttendanceStatus;
 use App\Filament\Admin\Clusters\Reports;
 use App\Filament\Admin\Clusters\Reports\Widgets\AttendanceHeatmapChart;
 use App\Filament\Admin\Clusters\Reports\Widgets\AttendanceTrendChart;
@@ -117,7 +118,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
 
             $currentlyIn = Attendances::query()->where('gym_id', $gymId)
                 ->whereDate('check_in_time', today())
-                ->where('status', 'checked_in')
+                ->where('status', AttendanceStatus::Present)
                 ->count();
 
             // Peak hour (most common check-in hour)

@@ -111,6 +111,8 @@ class ReportCacheService
 
     public const WIDGET_ATTENDANCE_STATS = 'widget:attendance_stats:gym:';
 
+    public const ATTENDANCE_TAB_COUNTS = 'attendance:tab_counts:gym:';
+
     // Cache key for gym health score
     public const GYM_HEALTH_SCORE = 'gym:health_score:';
 
@@ -149,6 +151,14 @@ class ReportCacheService
     public static function getAttendanceStatsCacheKey(?int $gymId, string $attendanceableType): string
     {
         return self::WIDGET_ATTENDANCE_STATS . $gymId . ':' . md5($attendanceableType);
+    }
+
+    /**
+     * Build the cache key holding all four tab badge counts for an attendance list.
+     */
+    public static function getAttendanceTabCountsCacheKey(?int $gymId, string $attendanceableType): string
+    {
+        return self::ATTENDANCE_TAB_COUNTS . $gymId . ':' . md5($attendanceableType);
     }
 
     /**
@@ -237,8 +247,11 @@ class ReportCacheService
             self::WIDGET_ATTENDANCE_TREND . $gymId . ':*',
             self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':*',
             self::WIDGET_ATTENDANCE_STATS . $gymId . ':*',
+            self::ATTENDANCE_TAB_COUNTS . $gymId . ':*',
             self::getAttendanceStatsCacheKey($gymId, GymMember::class),
             self::getAttendanceStatsCacheKey($gymId, Trainer::class),
+            self::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
+            self::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
         ];
 
         $this->clearCachePatterns($patterns);

@@ -65,6 +65,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Demoted empty poll logging in `AdmsController::getRequest()` from `Log::info()` to `Log::debug()`, eliminating 10,000–30,000 lines/day of log noise per terminal in production.
 
 ### Fixed
+- **Attendance tab badges now refresh after new attendance writes and no longer run four count queries on every render.**
+  - The member and trainer attendance lists read their Today, This Week, This Month, and All counts from one gym-scoped cache per attendee type. Attendance create, update, and delete writes invalidate that cache after the database commit.
+  - When the gym-private `AttendanceStatsUpdated` event arrives, both lists rebuild their tab badges in place and keep the active tab, filters, and pagination.
+  - Known issue: with no attendance write, a badge can show the previous period's count for up to 15 minutes after a day, week, or month boundary.
 - **Filament admin and staff logins now open the panel Dashboard.** Filament 3.3.48 derived the post-login URL from the first navigation item, and both tenanted panels place `Lead Kanban Board` first under CRM. `App\Http\Responses\Auth\DashboardLoginResponse`, bound in `AppServiceProvider::boot()`, now resolves the Dashboard URL explicitly for `admin` and `staff` with the active tenant and preserves pre-login intended URLs. A tenant-scoped `canAccess()` check sends roles that cannot view the Dashboard, such as a manager in the admin panel, to an accessible page instead of a 403. `super-admin` and other panels keep their existing destination. See [ADR-0015](docs/adr/adr-0015-explicit-per-panel-dashboard-redirect-after-filament-login.md).
 - **Biometric ADMS USERINFO Clean Wire Format & Name Persistence**:
   - Corrected `AdmsDeviceCommand::userCommandString()` to emit the canonical ZKTeco Push SDK / BioTime standard wire format: `C:{id}:DATA UPDATE USERINFO PIN={pin}\tName={name}\tPrivilege={privilege}`.

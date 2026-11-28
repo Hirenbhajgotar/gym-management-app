@@ -9,6 +9,7 @@ use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Services\ReportCacheService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Section;
@@ -29,6 +30,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 
 abstract class BaseAttendanceResource extends BaseResource
 {
@@ -76,6 +79,25 @@ abstract class BaseAttendanceResource extends BaseResource
     {
         return parent::getEloquentQuery()
             ->where('attendanceable_type', static::getAttendanceableType());
+    }
+
+    /**
+     * @return array{today: int, week: int, month: int, all: int}
+     */
+    public static function getCachedTabCounts(): array
+    {
+        $gymId = (int) Filament::getTenant()?->id;
+
+        return Cache::flexible(
+            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, static::getAttendanceableType()),
+            ReportCacheService::getAttendanceStatsCacheTtl(),
+            fn (): array => [
+                'today' => static::getEloquentQuery()->where('gym_id', $gymId)->whereDate('created_at', Date::today())->count(),
+                'week' => static::getEloquentQuery()->where('gym_id', $gymId)->whereBetween('created_at', [Date::now()->startOfWeek(), Date::now()->endOfWeek()])->count(),
+                'month' => static::getEloquentQuery()->where('gym_id', $gymId)->whereBetween('created_at', [Date::now()->startOfMonth(), Date::now()->endOfMonth()])->count(),
+                'all' => static::getEloquentQuery()->where('gym_id', $gymId)->count(),
+            ]
+        );
     }
 
     abstract protected static function getAttendanceableType(): string;
@@ -154,6 +176,7 @@ abstract class BaseAttendanceResource extends BaseResource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('attendanceable.name')
                     ->label('Name')
