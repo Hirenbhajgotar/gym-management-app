@@ -669,14 +669,32 @@ class UserRoleAssignmentSeeder extends Seeder
      */
     private function createTrainerProfile(User $user, array $profileData, int $gymId): void
     {
-        if (class_exists(Trainer::class)) {
-            Trainer::query()->firstOrCreate(['user_id' => $user->id, 'gym_id' => $gymId], array_merge([
+        if (! class_exists(Trainer::class)) {
+            return;
+        }
+
+        // Match an existing roster row by gym and email (or by an already staged
+        // link) before creating one, so seeding cannot duplicate an identity.
+        $trainer = Trainer::query()->where('gym_id', $gymId)
+            ->where(function (Builder $query) use ($user): void {
+                $query->where('user_id', $user->id)
+                    ->orWhereRaw('LOWER(email) = ?', [strtolower($user->email)]);
+            })
+            ->first();
+
+        if ($trainer === null) {
+            Trainer::query()->create(array_merge([
                 'user_id' => $user->id,
                 'gym_id' => $gymId,
                 'name' => $user->name,
                 'email' => $user->email,
-                'status' => 'active',
             ], $profileData));
+
+            return;
+        }
+
+        if ($trainer->user_id === null) {
+            $trainer->update(['user_id' => $user->id]);
         }
     }
 

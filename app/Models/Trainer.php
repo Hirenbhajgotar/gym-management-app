@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $gym_id
+ * @property int|null $user_id
  * @property string|null $name
  * @property string|null $email
  * @property string|null $phone
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property-read Gym $gym
  * @property-read Collection<int, GymMember> $members
  * @property-read int|null $members_count
+ * @property-read User|null $user
  *
  * @method static Builder<static>|Trainer available()
  * @method static TrainerFactory factory($count = null, $state = [])
@@ -63,6 +65,7 @@ use Illuminate\Support\Carbon;
  * @method static Builder<static>|Trainer wherePtSalaryPerMember($value)
  * @method static Builder<static>|Trainer whereSpecialization($value)
  * @method static Builder<static>|Trainer whereUpdatedAt($value)
+ * @method static Builder<static>|Trainer whereUserId($value)
  *
  * @mixin \Eloquent
  */
@@ -76,6 +79,7 @@ class Trainer extends Model
 
     protected $fillable = [
         'gym_id',
+        'user_id',
         'name',
         'email',
         'phone',
@@ -93,6 +97,7 @@ class Trainer extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
             'is_available' => 'boolean',
             'basic_salary' => 'decimal:2',
             'pt_salary_per_member' => 'decimal:2',
@@ -105,6 +110,16 @@ class Trainer extends Model
     public function gym(): BelongsTo
     {
         return $this->belongsTo(Gym::class);
+    }
+
+    /**
+     * The staged user identity this roster row has been folded into.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**

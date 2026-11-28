@@ -169,6 +169,16 @@ class User extends Authenticatable implements FilamentUser, HasName, HasTenants,
     }
 
     /**
+     * Trainer roster rows folded into this user identity (one per gym).
+     *
+     * @return HasMany<Trainer, $this>
+     */
+    public function trainers(): HasMany
+    {
+        return $this->hasMany(Trainer::class, 'user_id');
+    }
+
+    /**
      * @return HasOne<EmployeeDetail, $this>
      */
     public function employeeDetails(): HasOne
