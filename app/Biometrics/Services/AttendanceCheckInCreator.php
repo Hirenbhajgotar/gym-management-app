@@ -21,12 +21,24 @@ use Throwable;
  * member or trainer the one-check-in-per-subject-per-gym-per-day rule (ADR-0017)
  * is enforced with an application-level row lock, so no schema change or unique
  * index is needed. A staff subject (User) instead opens an attendance session
- * under ADR-0019: the per-day rule does not apply and sessions are closed on
- * check-out. Denial audit rows are written here too (outside the dedupe) so no
- * path creates attendance rows inline.
+ * under ADR-0019: the per-day rule does not apply, break punches attach to the
+ * open session, a same-status punch from the same device inside thirty seconds
+ * is a replay, a session keeps its opening date across midnight and a session
+ * older than twelve hours is closed and flagged for review. Denial audit rows
+ * are written here too (outside the dedupe) so no path creates attendance rows
+ * inline.
  */
 class AttendanceCheckInCreator
 {
+    /** ADMS ATTLOG statuses 2-5 are break punches (ADR-0019 DEC-004). */
+    private const BREAK_PUNCH_STATUSES = [2, 3, 4, 5];
+
+    /** A repeated punch from the same subject and device inside this window is a replay (ADR-0019 DEC-005). */
+    private const REPLAY_WINDOW_SECONDS = 30;
+
+    /** An open staff session older than this is closed and flagged for review (ADR-0019 DEC-007). */
+    private const SESSION_LIMIT_HOURS = 12;
+
     public function create(AttendanceCheckInData $data): AttendanceCheckInResult
     {
         if (! $data->shouldCreateAttendance) {
@@ -104,9 +116,11 @@ class AttendanceCheckInCreator
      *
      * Staff are not subject to the one-check-in-per-day rule; the per-day dedupe
      * above applies only to member and trainer subjects. Denial audits still
-     * write their closed row and never open a session. An explicit check-out,
-     * or a further verified punch while a session is open, closes that session;
-     * the next verified punch after a close opens a new one.
+     * write their closed row and never open a session. Break punches attach to
+     * the open session without extending it; a stray check-out or break with no
+     * open session is ignored. An explicit check-out or a further verified punch
+     * closes the session, the next punch opens a new one, and the twelve-hour
+     * guard closes and flags a stale one.
      */
     private function createStaffSession(AttendanceCheckInData $data): AttendanceCheckInResult
     {
@@ -123,6 +137,15 @@ class AttendanceCheckInCreator
             );
         }
 
+        $statusKey = $this->punchStatusKey($data);
+
+        // A network retry repeats a punch before the receipt is consumed. It is
+        // not a new session, close or break: compare the last accepted punch of
+        // this staff member on this device inside the replay window.
+        if ($this->isReplay($data, $statusKey)) {
+            return AttendanceCheckInResult::ignored('replayed_punch');
+        }
+
         /** @var Attendances|null $openSession */
         $openSession = Attendances::query()
             ->where('gym_id', $data->gymId)
@@ -133,6 +156,46 @@ class AttendanceCheckInCreator
             ->latest('check_in_time')
             ->first();
 
+        // Twelve hours on site without a close is an exception, not an ordinary
+        // session: close it at this punch, keep the hours and flag it for review.
+        if ($openSession !== null
+            && $data->punchTime->greaterThan(
+                $openSession->check_in_time->copy()->addHours(self::SESSION_LIMIT_HOURS)
+            )) {
+            $openSession->update([
+                'check_out_time' => $data->punchTime,
+                'status' => AttendanceStatus::Completed,
+                'needs_review' => true,
+                'note' => $this->noteWithReview($openSession->note),
+                'last_punch_at' => $data->punchTime,
+                'last_punch_status' => $statusKey,
+                'last_punch_device_id' => $data->device->id,
+            ]);
+            $openSession = null;
+        }
+
+        if ($this->isBreakPunch($data)) {
+            if ($openSession === null) {
+                return AttendanceCheckInResult::ignored('no_open_staff_session');
+            }
+
+            $breaks = $openSession->break_punches ?? [];
+            $breaks[] = [
+                'status' => $data->punchStatus,
+                'at' => $data->punchTime->toIso8601String(),
+                'device_id' => $data->device->id,
+            ];
+            $openSession->update([
+                'break_punches' => $breaks,
+                'last_punch_at' => $data->punchTime,
+                'last_punch_status' => $statusKey,
+                'last_punch_device_id' => $data->device->id,
+            ]);
+            $openSession->load('attendanceable');
+
+            return AttendanceCheckInResult::breakRecorded($openSession);
+        }
+
         if ($data->isCheckOut || $openSession !== null) {
             if ($openSession === null) {
                 return AttendanceCheckInResult::ignored('no_open_staff_session');
@@ -141,6 +204,9 @@ class AttendanceCheckInCreator
             $openSession->update([
                 'check_out_time' => $data->punchTime,
                 'status' => AttendanceStatus::Completed,
+                'last_punch_at' => $data->punchTime,
+                'last_punch_status' => $statusKey,
+                'last_punch_device_id' => $data->device->id,
             ]);
             $openSession->load('attendanceable');
 
@@ -148,18 +214,55 @@ class AttendanceCheckInCreator
         }
 
         /** @var Attendances $attendance */
-        $attendance = $subject->attendances()->create($this->attributesFor($data));
+        $attendance = $subject->attendances()->create($this->attributesFor($data, $statusKey));
         $attendance->load('attendanceable');
 
         return AttendanceCheckInResult::created($attendance);
     }
 
+    private function isBreakPunch(AttendanceCheckInData $data): bool
+    {
+        return $data->punchStatus !== null
+            && in_array($data->punchStatus, self::BREAK_PUNCH_STATUSES, true);
+    }
+
+    /**
+     * Legacy callers without an ATTLOG status are classified by their intent.
+     */
+    private function punchStatusKey(AttendanceCheckInData $data): string
+    {
+        return (string) ($data->punchStatus ?? ($data->isCheckOut ? '1' : '0'));
+    }
+
+    private function isReplay(AttendanceCheckInData $data, string $statusKey): bool
+    {
+        return Attendances::query()
+            ->where('gym_id', $data->gymId)
+            ->where('attendanceable_id', $data->subject->getKey())
+            ->where('attendanceable_type', get_class($data->subject))
+            ->whereNotNull('last_punch_at')
+            ->whereBetween('last_punch_at', [
+                $data->punchTime->copy()->subSeconds(self::REPLAY_WINDOW_SECONDS),
+                $data->punchTime->copy()->addSeconds(self::REPLAY_WINDOW_SECONDS),
+            ])
+            ->where('last_punch_status', $statusKey)
+            ->where('last_punch_device_id', $data->device->id)
+            ->exists();
+    }
+
+    private function noteWithReview(?string $existingNote): string
+    {
+        $message = 'Auto closed by the twelve-hour safety guard; needs review.';
+
+        return ($existingNote ? $existingNote . "\n" : '') . $message;
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function attributesFor(AttendanceCheckInData $data): array
+    private function attributesFor(AttendanceCheckInData $data, ?string $punchStatusKey = null): array
     {
-        return [
+        $attributes = [
             'gym_id' => $data->gymId,
             'check_in_time' => $data->punchTime,
             'check_out_time' => $data->isDenialAudit ? now() : null,
@@ -180,5 +283,17 @@ class AttendanceCheckInCreator
             'denial_reason' => $data->denialReason,
             'door_denial_reason' => $data->doorDenialReason,
         ];
+
+        // Only an opening staff session owns a session date. It stays the date
+        // of the check-in that opened the session even when the close lands on
+        // the next calendar day; member and trainer rows keep their old shape.
+        if ($data->subject instanceof User && ! $data->isDenialAudit) {
+            $attributes['session_date'] = $data->punchTime->toDateString();
+            $attributes['last_punch_at'] = $data->punchTime;
+            $attributes['last_punch_status'] = $punchStatusKey ?? $this->punchStatusKey($data);
+            $attributes['last_punch_device_id'] = $data->device->id;
+        }
+
+        return $attributes;
     }
 }
