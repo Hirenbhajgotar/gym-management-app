@@ -12,7 +12,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $gym_member_id
+ * @property int|null $gym_member_id
+ * @property int|null $user_id
  * @property int $gym_id
  * @property string $ip_address
  * @property string $version
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Gym $gym
  * @property-read GymMember $gymMember
+ * @property-read User|null $staff
  *
  * @method static Builder<static>|BiometricConsent newModelQuery()
  * @method static Builder<static>|BiometricConsent newQuery()
@@ -44,6 +46,7 @@ class BiometricConsent extends Model
 
     protected $fillable = [
         'gym_member_id',
+        'user_id',
         'gym_id',
         'ip_address',
         'version',
@@ -65,6 +68,16 @@ class BiometricConsent extends Model
     public function gymMember(): BelongsTo
     {
         return $this->belongsTo(GymMember::class, 'gym_member_id');
+    }
+
+    /**
+     * The staff identity this consent belongs to, when it is not a member.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**

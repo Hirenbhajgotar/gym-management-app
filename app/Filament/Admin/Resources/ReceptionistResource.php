@@ -8,6 +8,7 @@ use App\Enums\Currency;
 use App\Enums\DefaultRole;
 use App\Filament\Actions\ExportAction;
 use App\Filament\Actions\ImportAction;
+use App\Filament\Admin\Actions\StaffBiometricActions;
 use App\Filament\Admin\Clusters\Permissions\Pages\ReceptionistPermissionsPage;
 use App\Filament\Admin\Resources\ReceptionistResource\Pages\CreateReceptionist;
 use App\Filament\Admin\Resources\ReceptionistResource\Pages\EditReceptionist;
@@ -82,6 +83,7 @@ class ReceptionistResource extends BaseEmployeeResource
             ViewAction::make(),
             EditAction::make(),
             DeleteAction::make(),
+            ...StaffBiometricActions::all(),
         ];
     }
 

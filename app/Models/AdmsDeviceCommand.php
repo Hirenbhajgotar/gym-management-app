@@ -415,8 +415,8 @@ class AdmsDeviceCommand extends Model
         }
 
         return ($this->user_table ?? AdmsUserTableEnum::resolve(config('biometrics.adms.user_table'))) === AdmsUserTableEnum::UserInfo
-            ? $this->userCommandString($pin, $name, ['USERINFO', 'PIN'])
-            : $this->userCommandString($pin, $name, ['user', 'Pin']);
+            ? $this->userCommandString($pin, $name, ['USERINFO', 'PIN'], $payload)
+            : $this->userCommandString($pin, $name, ['user', 'Pin'], $payload);
     }
 
     /**
@@ -482,14 +482,24 @@ class AdmsDeviceCommand extends Model
      * - `USERINFO` adheres to the ZKTeco Push SDK / BioTime standard wire format:
      *   `PIN={pin}\tName={name}\tPrivilege={privilege}`. Clean format without empty
      *   tokens (`Passwd=`, `Card=`) or speculative access control parameters (`Grp=1`, `TZ=...`).
-     * - `user` emits legacy lowercase tokens: `Pin={pin}\tName={name}\tPri=0`.
+     * - `user` emits legacy lowercase tokens: `Pin={pin}\tName={name}\tPri={privilege}`.
+     *
+     * The privilege is snapshotted in the command payload when it is queued, so a
+     * staff terminal-admin grant and its later revocation can be audited from the
+     * ledger and a configuration change cannot rewrite an in-flight command. A
+     * payload with no usable privilege keeps the normal-user value `0`, which is
+     * what every member and existing trainer enrollment writes (ADR-0020).
      *
      * @param  array{0: string, 1: string}  $schema  Wire table and PIN key.
+     * @param  array<string, mixed>  $payload
      */
-    private function userCommandString(string $pin, string $name, array $schema): string
+    private function userCommandString(string $pin, string $name, array $schema, array $payload = []): string
     {
         [$wireTable, $pinKey] = $schema;
-        $privilege = 0;
+        $rawPrivilege = $payload['Privilege'] ?? 0;
+        $privilege = is_numeric($rawPrivilege)
+            ? max(0, min(255, (int) $rawPrivilege))
+            : 0;
 
         if ($this->command_type === 'user_delete') {
             return sprintf('C:%d:DATA DELETE %s %s=%s', $this->id, $wireTable, $pinKey, $pin);
@@ -512,12 +522,13 @@ class AdmsDeviceCommand extends Model
         }
 
         return sprintf(
-            "C:%d:DATA UPDATE %s %s=%s\tName=%s\tPri=0",
+            "C:%d:DATA UPDATE %s %s=%s\tName=%s\tPri=%d",
             $this->id,
             $wireTable,
             $pinKey,
             $pin,
-            $name
+            $name,
+            $privilege
         );
     }
 
