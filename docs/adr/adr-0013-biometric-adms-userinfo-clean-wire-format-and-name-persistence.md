@@ -5,7 +5,7 @@ date: "2026-11-17"
 authors: "Lead Architect, Hardware Integration Engineer, DevOps Engineer"
 tags: ["architecture", "decision", "biometrics", "adms", "hardware-integration", "zkteco", "essl", "mb20", "userinfo"]
 supersedes: "docs/adr/adr-0010-biometric-adms-operlog-handling-and-clean-wire-token-standardization.md"
-superseded_by: ""
+superseded_by: "docs/adr/adr-0020-configurable-terminal-admin-privilege.md (terminal admin privilege value only; clean wire format and name persistence remain in force)"
 ---
 
 # ADR-0013: Biometric ADMS USERINFO Clean Wire Format and Name Persistence
@@ -13,6 +13,8 @@ superseded_by: ""
 ## Status
 
 **Accepted**
+
+**Superseded in part** by [ADR-0020](adr-0020-configurable-terminal-admin-privilege.md) for the **terminal admin privilege value only**: the fixed `Privilege=0` / `Pri=0` value is replaced by a per-device configurable value defaulting to 14 for staff credentials. The canonical `USERINFO` wire format, the rejection of empty and access-control tokens, and the name-persistence fix decided here remain in force, as does normal-user privilege for member and existing trainer credentials.
 
 ## Context
 
