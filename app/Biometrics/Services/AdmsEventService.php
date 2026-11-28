@@ -255,7 +255,7 @@ class AdmsEventService
         int $verifyMode = 0
     ): AdmsEventResult {
         $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
-            member: $gymMember,
+            subject: $gymMember,
             gymId: $device->gym_id,
             device: $device,
             punchTime: $timestamp,
