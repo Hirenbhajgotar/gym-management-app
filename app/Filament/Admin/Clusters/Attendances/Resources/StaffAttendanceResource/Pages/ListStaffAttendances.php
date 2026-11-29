@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages;
 
+use App\Exports\StaffAttendanceReportExport;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource;
 use App\Models\Gym;
 use App\Traits\ListensToAttendanceStatsUpdates;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
+use Maatwebsite\Excel\Excel;
+use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
 
 class ListStaffAttendances extends ListRecords
 {
@@ -34,6 +38,59 @@ class ListStaffAttendances extends ListRecords
         return $user->can('view_staff_attendance')
             || $user->can('view_any_staff_attendance')
             || $user->hasAnyRole(['super_admin', 'admin', 'gym_owner']);
+    }
+
+    /**
+     * The export uses the page's active filters and the same self-scope as the
+     * table, so a trainer can only download their own figures.
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export_staff_attendance_csv')
+                ->label('Export CSV')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->visible(fn (): bool => (bool) (auth()->user()?->can('export_staff_attendance') ?? false))
+                ->action(function () {
+                    $gym = Filament::getTenant();
+                    abort_unless($gym !== null, 404);
+
+                    return ExcelFacade::download(
+                        new StaffAttendanceReportExport(
+                            $gym,
+                            $this->csvFilters(),
+                            StaffAttendanceResource::selfScopedViewerId()
+                        ),
+                        'staff-attendance-report.csv',
+                        Excel::CSV
+                    );
+                }),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function csvFilters(): array
+    {
+        $filters = $this->tableFilters ?? [];
+
+        return [
+            'staff_user_id' => $this->filterValue($filters['staff_member'] ?? null),
+            'role' => $this->filterValue($filters['role'] ?? null),
+            'from' => $this->filterValue($filters['date_from'] ?? null, 'date'),
+            'to' => $this->filterValue($filters['date_to'] ?? null, 'date'),
+        ];
+    }
+
+    private function filterValue(mixed $filter, string $key = 'value'): mixed
+    {
+        if (is_array($filter)) {
+            return $filter[$key] ?? null;
+        }
+
+        return $filter;
     }
 
     protected function getHeaderWidgets(): array

@@ -223,7 +223,7 @@ class StaffAttendanceResource extends BaseResource
         ];
     }
 
-    private static function selfScopedViewerId(): ?int
+    public static function selfScopedViewerId(): ?int
     {
         $viewer = auth()->user();
 
