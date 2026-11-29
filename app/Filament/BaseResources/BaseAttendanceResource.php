@@ -9,6 +9,7 @@ use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Services\AttendanceCorrectionService;
 use App\Services\ReportCacheService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
@@ -62,8 +63,10 @@ abstract class BaseAttendanceResource extends BaseResource
                 'replicate',
                 'approve',
             ],
-            DefaultRole::RECEPTIONIST->value => ['view', 'view_any', 'create', 'update', 'export'],
-            DefaultRole::TRAINER->value => ['view', 'view_any', 'create', 'update', 'export'],
+            // Receptionists may record punches but must never edit history.
+            DefaultRole::RECEPTIONIST->value => ['view', 'view_any', 'create', 'export'],
+            // Trainers may view attendance but never edit it.
+            DefaultRole::TRAINER->value => ['view', 'view_any', 'create', 'export'],
         ];
     }
 
@@ -104,6 +107,27 @@ abstract class BaseAttendanceResource extends BaseResource
 
     public static function form(Form $form): Form
     {
+        return $form->schema([
+            ...static::attendanceFormFields(),
+
+            // On the edit page a reason is mandatory: no attendance history may
+            // be changed without leaving an explanation behind.
+            Textarea::make('reason')
+                ->label('Correction reason')
+                ->helperText('Required for every correction and permanently recorded in the audit trail.')
+                ->required(fn (string $operation): bool => $operation === 'edit')
+                ->minLength(3)
+                ->maxLength(500)
+                ->columnSpanFull()
+                ->hiddenOn('create'),
+        ]);
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public static function attendanceFormFields(): array
+    {
         /**
          * @var Gym $currentGym
          */
@@ -133,44 +157,43 @@ abstract class BaseAttendanceResource extends BaseResource
                 });
         }
 
-        return $form
-            ->schema([
-                Section::make('Attendance Details')
-                    ->schema([
-                        $select,
+        return [
+            Section::make('Attendance Details')
+                ->schema([
+                    $select,
 
-                        ToggleButtons::make('status')
-                            ->inline()
-                            ->options(AttendanceStatus::class)
-                            ->afterStateUpdated(function (Get $get, Set $set) {
-                                if ($get('status') === AttendanceStatus::Absent->value) {
-                                    $set('check_in_time', null);
-                                    $set('check_out_time', null);
-                                }
-                            })
-                            ->reactive()
-                            ->required(),
+                    ToggleButtons::make('status')
+                        ->inline()
+                        ->options(AttendanceStatus::class)
+                        ->afterStateUpdated(function (Get $get, Set $set) {
+                            if ($get('status') === AttendanceStatus::Absent->value) {
+                                $set('check_in_time', null);
+                                $set('check_out_time', null);
+                            }
+                        })
+                        ->reactive()
+                        ->required(),
 
-                        DateTimePicker::make('check_in_time')
-                            ->label('Check-In Time')
-                            ->native(false)
-                            ->closeOnDateSelection(true)
-                            ->required(fn (Get $get) => $get('status') !== AttendanceStatus::Absent->value)
-                            ->default(now()),
+                    DateTimePicker::make('check_in_time')
+                        ->label('Check-In Time')
+                        ->native(false)
+                        ->closeOnDateSelection(true)
+                        ->required(fn (Get $get) => $get('status') !== AttendanceStatus::Absent->value)
+                        ->default(now()),
 
-                        DateTimePicker::make('check_out_time')
-                            ->label('Check-Out Time')
-                            ->native(false)
-                            ->closeOnDateSelection(true)
-                            ->nullable(),
+                    DateTimePicker::make('check_out_time')
+                        ->label('Check-Out Time')
+                        ->native(false)
+                        ->closeOnDateSelection(true)
+                        ->nullable(),
 
-                        Textarea::make('note')
-                            ->label('Note')
-                            ->rows(3)
-                            ->nullable()
-                            ->columnSpanFull(),
-                    ])->columns(2),
-            ]);
+                    Textarea::make('note')
+                        ->label('Note')
+                        ->rows(3)
+                        ->nullable()
+                        ->columnSpanFull(),
+                ])->columns(2),
+        ];
     }
 
     public static function table(Table $table): Table
@@ -284,7 +307,34 @@ abstract class BaseAttendanceResource extends BaseResource
                     ->modalDescription('Are you sure you want to mark this ' . static::getEntityType() . ' as absent?')
                     ->modalSubmitActionLabel('Yes, Mark Absent')
                     ->visible(fn (Attendances $record) => ! $record->check_in_time && ! $record->check_out_time),
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (): bool => static::canEditAttendance())
+                    ->authorize(fn (): bool => static::canEditAttendance())
+                    ->form([
+                        ...static::attendanceFormFields(),
+                        Textarea::make('reason')
+                            ->label('Correction reason')
+                            ->helperText('Required for every correction and permanently recorded in the audit trail.')
+                            ->required()
+                            ->minLength(3)
+                            ->maxLength(500)
+                            ->columnSpanFull(),
+                    ])
+                    ->action(function (Attendances $record, array $data): void {
+                        $reason = $data['reason'] ?? null;
+                        unset($data['reason']);
+
+                        resolve(AttendanceCorrectionService::class)->correct(
+                            $record,
+                            [...$data, 'reason' => $reason],
+                            auth()->user()
+                        );
+
+                        Notification::make()
+                            ->title('Attendance corrected')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->bulkActions([
                 BulkActionGroup::make([
@@ -308,6 +358,39 @@ abstract class BaseAttendanceResource extends BaseResource
                         ->requiresConfirmation(),
                 ]),
             ]);
+    }
+
+    /**
+     * Only managers and owners/administrators may rewrite attendance history.
+     * Receptionists and trainers are never shown the edit action, even if a
+     * stale permission grant exists on their role.
+     */
+    public static function canEditAttendance(): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->hasAnyRole([
+            DefaultRole::SUPER_ADMIN->value,
+            DefaultRole::ADMIN->value,
+            DefaultRole::GYM_OWNER->value,
+        ])) {
+            return true;
+        }
+
+        // The attendance resources share the Attendances model, so both the
+        // policy permission and the resource-specific permission are accepted.
+        foreach (['update_attendance', 'update_' . (new static())->getPermissionSlug()] as $permission) {
+            if ($user->can($permission)) {
+                return true;
+            }
+        }
+
+        return $user->can('update_gym_member_attendance')
+            || $user->can('update_trainer_attendance');
     }
 
     abstract protected static function getLabelForSelect(): string;

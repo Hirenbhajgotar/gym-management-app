@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource\Pages;
 
 use App\Filament\Admin\Clusters\Attendances\Resources\TrainerAttendanceResource;
+use App\Services\AttendanceCorrectionService;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditTrainerAttendance extends EditRecord
 {
@@ -17,6 +19,18 @@ class EditTrainerAttendance extends EditRecord
         return [
             DeleteAction::make(),
         ];
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        $reason = $data['reason'] ?? null;
+        unset($data['reason']);
+
+        return resolve(AttendanceCorrectionService::class)->correct(
+            $record,
+            [...$data, 'reason' => $reason],
+            auth()->user()
+        );
     }
 
     protected function getRedirectUrl(): string
