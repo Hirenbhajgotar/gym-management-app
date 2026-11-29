@@ -396,6 +396,16 @@ class ReportCacheService
     }
 
     /**
+     * Refresh the staff overview after a policy change such as the present-day
+     * minimum-hours setting. The figure is cached with Cache::flexible(), so the
+     * metadata key must be forgotten together with the value.
+     */
+    public function invalidateStaffAttendanceOverview(int $gymId): void
+    {
+        $this->forgetFlexibleCache(self::getStaffAttendanceStatsCacheKey($gymId));
+    }
+
+    /**
      * Clear cache keys matching patterns.
      * For pattern matching (keys ending with *), uses Redis KEYS command.
      * For exact keys, uses Cache::forget directly.
