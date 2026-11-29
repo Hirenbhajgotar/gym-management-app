@@ -6,11 +6,9 @@ namespace App\Services;
 
 use App\Enums\DefaultRole;
 use App\Enums\UserStatus;
-use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\Trainer;
 use App\Models\User;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -20,9 +18,9 @@ use Spatie\Permission\PermissionRegistrar;
 /**
  * Staged trainer-to-user identity folding (ADR-0021).
  *
- * The trainer roster stays as a compatibility alias: historical attendance
- * keeps its Trainer subject and is read through the user link rather than
- * being rewritten.
+ * The backfill links the roster to users; the #392 data migration folds
+ * historical attendance onto those users, so identity reads no longer need a
+ * trainer compatibility alias.
  */
 class TrainerIdentityService
 {
@@ -57,44 +55,6 @@ class TrainerIdentityService
         });
 
         return $stats;
-    }
-
-    /**
-     * Compatibility map of trainer roster row to user identity.
-     *
-     * @return Collection<int, int> trainer id => user id
-     */
-    public function compatibilityMapping(?int $gymId = null): Collection
-    {
-        return Trainer::query()
-            ->whereNotNull('user_id')
-            ->when($gymId !== null, fn ($query) => $query->where('gym_id', $gymId))
-            ->orderBy('id')
-            ->pluck('user_id', 'id');
-    }
-
-    /**
-     * Historical trainer attendance for a user, resolved through the
-     * compatibility mapping. Rows keep their Trainer subject type.
-     *
-     * @return Collection<int, Attendances>
-     */
-    public function historicalAttendancesFor(User $user, ?int $gymId = null): Collection
-    {
-        $trainerIds = Trainer::query()->where('user_id', $user->id)
-            ->when($gymId !== null, fn ($query) => $query->where('gym_id', $gymId))
-            ->pluck('id');
-
-        if ($trainerIds->isEmpty()) {
-            return new Collection();
-        }
-
-        return Attendances::query()
-            ->where('attendanceable_type', Trainer::class)
-            ->whereIn('attendanceable_id', $trainerIds)
-            ->when($gymId !== null, fn ($query) => $query->where('gym_id', $gymId))
-            ->orderBy('check_in_time')
-            ->get();
     }
 
     /**

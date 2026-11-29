@@ -33,7 +33,7 @@ final class StaffAttendanceSummaryTest extends TestCase
         $this->service = resolve(StaffAttendanceService::class);
     }
 
-    public function test_trainer_attendance_is_included_through_the_compatibility_mapping(): void
+    public function test_historical_trainer_attendance_is_included_after_the_contract_remap(): void
     {
         $manager = $this->staff(DefaultRole::MANAGER);
         $trainerUser = $this->staff(DefaultRole::TRAINER, ['name' => 'Mapped Trainer']);
@@ -177,6 +177,20 @@ final class StaffAttendanceSummaryTest extends TestCase
             'check_in_result' => 'granted',
         ], $extra);
 
-        return $subject->attendances()->create($attributes);
+        $attendance = $subject->attendances()->create($attributes);
+
+        if ($subject instanceof Trainer) {
+            $this->remapHistoricalTrainerAttendance();
+        }
+
+        return $attendance;
+    }
+
+    private function remapHistoricalTrainerAttendance(): void
+    {
+        $migration = require database_path(
+            'migrations/2026_11_29_100000_remap_historical_trainer_attendance_to_users.php'
+        );
+        $migration->up();
     }
 }

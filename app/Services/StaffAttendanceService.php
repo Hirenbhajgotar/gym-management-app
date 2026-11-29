@@ -9,7 +9,6 @@ use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\GymSetting;
 use App\Models\StaffAttendanceSummary;
-use App\Models\Trainer;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,14 +17,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reads staff attendance through the staged trainer identity mapping (ADR-0021).
+ * Reads staff attendance through the unified staff subject (ADR-0021, #392).
  *
  * A staff member is a user with an active gym-scoped manager, receptionist or
  * trainer role. Owners and administrators are excluded, and a person holding
  * more than one staff role has one history under the primary role in the fixed
- * manager, receptionist, trainer order. Historical trainer rows keep their
- * Trainer subject type and are folded in through the trainer/user link instead
- * of being rewritten.
+ * manager, receptionist, trainer order. Historical trainer attendance was
+ * folded onto its linked user by the #392 contract migration, so readers only
+ * need the User subject type.
  */
 class StaffAttendanceService
 {
@@ -76,10 +75,9 @@ class StaffAttendanceService
     }
 
     /**
-     * Subject keys used by the staff list query: user ids for staff sessions and
-     * trainer roster ids for historical sessions mapped back to those users.
+     * Staff subject ids for the tab-count query.
      *
-     * @return array{user_ids: array<int, int>, trainer_ids: array<int, int>}
+     * @return array<int, int>
      */
     public function staffSubjectIds(Gym $gym, ?int $viewerUserId = null): array
     {
@@ -89,23 +87,13 @@ class StaffAttendanceService
             $staffUsers = $staffUsers->where('id', $viewerUserId);
         }
 
-        $userIds = $staffUsers->keys()->map(fn (mixed $id): int => (int) $id)->all();
-
-        $trainerIds = Trainer::query()
-            ->where('gym_id', $gym->id)
-            ->whereNotNull('user_id')
-            ->whereIn('user_id', $userIds)
-            ->pluck('id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
-
-        return ['user_ids' => $userIds, 'trainer_ids' => $trainerIds];
+        return $staffUsers->keys()->map(fn (mixed $id): int => (int) $id)->all();
     }
 
     /**
      * Scope a staff-summary query so the table can filter, sort and paginate
-     * the same figures as summaries(). Historical trainer rows are joined
-     * through the compatibility mapping, never rewritten to a User subject.
+     * the same figures as summaries(). Every session uses the unified User
+     * subject after the #392 contract migration.
      *
      * @param  Builder<StaffAttendanceSummary>  $query
      * @return Builder<StaffAttendanceSummary>
@@ -126,23 +114,16 @@ class StaffAttendanceService
         $completedByDate = DB::query()
             ->from('attendances as staff_day_session')
             ->selectRaw(
-                'CASE WHEN staff_day_session.attendanceable_type = ? '
-                . 'THEN staff_day_session.attendanceable_id ELSE trainer_link.user_id END as staff_user_id, '
+                'staff_day_session.attendanceable_id as staff_user_id, '
                 . 'COALESCE(staff_day_session.session_date, DATE(staff_day_session.check_in_time)) as present_date, '
                 . 'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
-                . 'staff_day_session.check_out_time)) as completed_minutes',
-                [User::class]
+                . 'staff_day_session.check_out_time)) as completed_minutes'
             )
-            ->leftJoin('trainers as trainer_link', function (JoinClause $join) use ($gym): void {
-                $join->on('trainer_link.id', '=', 'staff_day_session.attendanceable_id')
-                    ->where('trainer_link.gym_id', $gym->id)
-                    ->where('staff_day_session.attendanceable_type', Trainer::class);
-            })
             ->where('staff_day_session.gym_id', $gym->id)
+            ->where('staff_day_session.attendanceable_type', User::class)
             ->whereNotNull('staff_day_session.check_in_time')
             ->whereNotNull('staff_day_session.check_out_time')
             ->whereIn('staff_day_session.check_in_result', ['granted', 'suspicious', 'pending_review'])
-            ->whereIn('staff_day_session.attendanceable_type', [User::class, Trainer::class])
             ->groupBy('staff_user_id', 'present_date')
             ->havingRaw(
                 'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
@@ -159,18 +140,13 @@ class StaffAttendanceService
             ->where('gym_user.gym_id', $gym->id)
             ->where('gym_user.active', true)
             ->whereIn('gym_user.role', $staffRoles)
-            ->leftJoin('trainers', function (JoinClause $join) use ($gym): void {
-                $join->on('trainers.user_id', '=', 'users.id')
-                    ->where('trainers.gym_id', $gym->id);
-            })
             ->leftJoin('attendances', function (JoinClause $join) use ($gym): void {
                 $join->whereRaw('attendances.gym_id = ?', [$gym->id])
                     ->whereRaw('attendances.check_in_time IS NOT NULL')
                     ->whereRaw("attendances.check_in_result IN ('granted', 'suspicious', 'pending_review')")
                     ->whereRaw(
-                        '((attendances.attendanceable_type = ? AND attendances.attendanceable_id = users.id)'
-                        . ' OR (attendances.attendanceable_type = ? AND attendances.attendanceable_id = trainers.id))',
-                        [User::class, Trainer::class]
+                        'attendances.attendanceable_type = ? AND attendances.attendanceable_id = users.id',
+                        [User::class]
                     );
             })
             ->leftJoinSub($presentDayCounts, 'present_day_counts', function (JoinClause $join): void {
@@ -195,8 +171,8 @@ class StaffAttendanceService
     }
 
     /**
-     * One row per staff member with worked-hours figures across both subject
-     * types. An open session contributes tentative hours for display only and
+     * One row per staff member with worked-hours figures from the unified staff
+     * subject. An open session contributes tentative hours for display only and
      * never counts as a present day. A calendar date is present only when its
      * completed sessions reach the gym's configured minimum hours; the setting
      * is read on every call so a changed threshold is reflected immediately.
@@ -228,33 +204,15 @@ class StaffAttendanceService
             );
         }
 
-        /** @var Collection<int, int> $trainerToUser trainer id => user id */
-        $trainerToUser = Trainer::query()
-            ->where('gym_id', $gym->id)
-            ->whereNotNull('user_id')
-            ->pluck('user_id', 'id')
-            ->map(fn (mixed $id): int => (int) $id);
-
         $userIds = $staffUsers->keys()->map(fn (mixed $id): int => (int) $id)->all();
-        $trainerIds = $trainerToUser->keys()->map(fn (mixed $id): int => (int) $id)->all();
 
         $sessions = Attendances::query()
             ->where('gym_id', $gym->id)
+            ->where('attendanceable_type', User::class)
+            ->whereIn('attendanceable_id', $userIds)
             ->whereNotNull('check_in_time')
             ->whereIn('check_in_result', ['granted', 'suspicious', 'pending_review'])
-            ->where(function ($query) use ($userIds, $trainerIds): void {
-                $query->where(function ($query) use ($userIds): void {
-                    $query->where('attendanceable_type', User::class)
-                        ->whereIn('attendanceable_id', $userIds);
-                })->orWhere(function ($query) use ($trainerIds): void {
-                    $query->where('attendanceable_type', Trainer::class)
-                        ->whereIn('attendanceable_id', $trainerIds);
-                });
-            })
-            ->get()
-            ->filter(function (Attendances $attendance) use ($trainerToUser): bool {
-                return $this->resolveUserId($attendance, $trainerToUser) !== null;
-            });
+            ->get();
 
         if ($from !== null || $to !== null) {
             $sessions = $sessions->filter(function (Attendances $attendance) use ($from, $to): bool {
@@ -266,7 +224,7 @@ class StaffAttendanceService
         }
 
         $byUser = $sessions->groupBy(
-            fn (Attendances $attendance): int => (int) $this->resolveUserId($attendance, $trainerToUser)
+            fn (Attendances $attendance): int => (int) $attendance->attendanceable_id
         );
 
         return $staffUsers->values()->sortBy(
@@ -372,22 +330,6 @@ class StaffAttendanceService
         }
 
         return $attendance->check_in_time->toDateString();
-    }
-
-    /**
-     * @param  Collection<int, int>  $trainerToUser
-     */
-    private function resolveUserId(Attendances $attendance, Collection $trainerToUser): ?int
-    {
-        if ($attendance->attendanceable_type === User::class) {
-            return (int) $attendance->attendanceable_id;
-        }
-
-        if ($attendance->attendanceable_type === Trainer::class) {
-            return $trainerToUser->get($attendance->attendanceable_id);
-        }
-
-        return null;
     }
 
     private function primaryRole(User $user): ?DefaultRole

@@ -9,7 +9,6 @@ use App\Events\Reports\AttendanceStatsUpdated;
 use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\GymMember;
-use App\Models\Trainer;
 use App\Models\User;
 use App\Services\DashboardCacheService;
 use App\Services\ReportCacheService;
@@ -94,7 +93,6 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = [
             'widget:attendance_stats:gym:' . $gym->id . ':' . md5(GymMember::class),
-            'widget:attendance_stats:gym:' . $gym->id . ':' . md5(Trainer::class),
             'widget:attendance_stats:gym:' . $gym->id . ':' . md5(User::class),
             ReportCacheService::getStaffAttendanceStatsCacheKey($gym->id),
         ];
@@ -112,7 +110,6 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = [
             ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, GymMember::class),
-            ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, Trainer::class),
             ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, User::class),
         ];
 
@@ -186,10 +183,8 @@ final class AttendanceCacheInvalidationTest extends TestCase
             'widget:attendance_trend:gym:' . $gymId . ':' . $filterHash,
             'widget:attendance_heatmap:gym:' . $gymId . ':' . $filterHash,
             'widget:attendance_stats:gym:' . $gymId . ':' . md5(GymMember::class),
-            'widget:attendance_stats:gym:' . $gymId . ':' . md5(Trainer::class),
             'widget:attendance_stats:gym:' . $gymId . ':' . md5(User::class),
             ReportCacheService::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
-            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
             ReportCacheService::getAttendanceTabCountsCacheKey($gymId, User::class),
             ReportCacheService::getStaffAttendanceStatsCacheKey($gymId),
         ];

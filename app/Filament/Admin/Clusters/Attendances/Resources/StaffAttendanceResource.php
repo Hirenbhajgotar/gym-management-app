@@ -288,15 +288,8 @@ class StaffAttendanceResource extends BaseResource
 
         $query = \App\Models\Attendances::query()
             ->where('gym_id', $gymId)
-            ->where(function (Builder $query) use ($subjects): void {
-                $query->where(function (Builder $query) use ($subjects): void {
-                    $query->where('attendanceable_type', \App\Models\User::class)
-                        ->whereIn('attendanceable_id', $subjects['user_ids']);
-                })->orWhere(function (Builder $query) use ($subjects): void {
-                    $query->where('attendanceable_type', \App\Models\Trainer::class)
-                        ->whereIn('attendanceable_id', $subjects['trainer_ids']);
-                });
-            });
+            ->where('attendanceable_type', \App\Models\User::class)
+            ->whereIn('attendanceable_id', $subjects);
 
         if ($between !== null) {
             $query->whereBetween('created_at', $between);

@@ -9,7 +9,6 @@ use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\Trainer;
 use App\Models\User;
-use App\Services\TrainerIdentityService;
 use Database\Seeders\UserRoleAssignmentSeeder;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionMethod;
@@ -167,13 +166,11 @@ class TrainerIdentityBackfillTest extends TestCase
         $this->artisan('identity:backfill-trainer-users', ['--gym-id' => (string) $gymB->id])
             ->assertSuccessful();
         $this->assertSame($userB->id, (int) $trainerB->fresh()->user_id);
-
-        $mapping = $this->app->make(TrainerIdentityService::class)->compatibilityMapping($gymA->id);
-        $this->assertSame([$trainerA->id => $userA->id], $mapping->all());
+        $this->assertSame(0, $userB->fresh()->gyms()->whereKey($gymA->id)->count());
     }
 
     #[Test]
-    public function historical_trainer_attendance_stays_readable_through_the_compatibility_mapping(): void
+    public function historical_trainer_attendance_is_folded_onto_the_linked_user_by_the_contract(): void
     {
         $gymA = Gym::factory()->create();
         $gymB = Gym::factory()->create();
@@ -208,19 +205,25 @@ class TrainerIdentityBackfillTest extends TestCase
 
         $this->artisan('identity:backfill-trainer-users')->assertSuccessful();
 
-        $service = $this->app->make(TrainerIdentityService::class);
-        $userA = User::query()->where('email', 'history.a@example.com')->firstOrFail();
-
-        $this->assertSame(
-            [$trainerA->id => $userA->id],
-            $service->compatibilityMapping($gymA->id)->all()
+        $migration = require database_path(
+            'migrations/2026_11_29_100000_remap_historical_trainer_attendance_to_users.php'
         );
+        $migration->up();
 
-        $historical = $service->historicalAttendancesFor($userA, $gymA->id);
+        $userA = User::query()->where('email', 'history.a@example.com')->firstOrFail();
+        $historical = Attendances::query()
+            ->where('gym_id', $gymA->id)
+            ->where('attendanceable_type', User::class)
+            ->where('attendanceable_id', $userA->id)
+            ->get();
+
         $this->assertCount(1, $historical);
         $this->assertTrue($historical->first()->check_in_time->equalTo($firstCheckIn));
         $this->assertSame(AttendanceStatus::Present, $historical->first()->status);
-        $this->assertCount(1, $service->historicalAttendancesFor($userA));
+        $this->assertSame(
+            0,
+            Attendances::query()->where('attendanceable_type', \App\Models\Trainer::class)->count()
+        );
     }
 
     #[Test]
