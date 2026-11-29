@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Clusters\Attendances\Resources;
 
+use App\Biometrics\Services\ManualAttendancePunchService;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages\ListStaffAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Widgets\StaffAttendanceStats;
 use App\Filament\BaseResources\BaseResource;
 use App\Models\StaffAttendanceSummary;
+use App\Models\User;
 use App\Services\ReportCacheService;
 use App\Services\StaffAttendanceService;
+use Carbon\Carbon;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -163,6 +168,43 @@ class StaffAttendanceResource extends BaseResource
                     ->label('Break count')
                     ->sortable(),
             ])
+            ->actions([
+                Action::make('record_check_in')
+                    ->label('Check in')
+                    ->color('success')
+                    ->icon('heroicon-o-arrow-right-on-rectangle')
+                    ->form([static::punchTimeFormComponent()])
+                    ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
+                        $record,
+                        'in',
+                        $data['punch_time'] ?? null
+                    ))
+                    ->visible(fn (): bool => static::canRecordPunches()),
+
+                Action::make('record_break')
+                    ->label('Record break')
+                    ->color('warning')
+                    ->icon('heroicon-o-pause')
+                    ->form([static::punchTimeFormComponent()])
+                    ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
+                        $record,
+                        'break',
+                        $data['punch_time'] ?? null
+                    ))
+                    ->visible(fn (): bool => static::canRecordPunches()),
+
+                Action::make('record_check_out')
+                    ->label('Check out')
+                    ->color('info')
+                    ->icon('heroicon-o-arrow-left-on-rectangle')
+                    ->form([static::punchTimeFormComponent()])
+                    ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
+                        $record,
+                        'out',
+                        $data['punch_time'] ?? null
+                    ))
+                    ->visible(fn (): bool => static::canRecordPunches()),
+            ])
             ->filters([
                 SelectFilter::make('staff_member')
                     ->label('Staff member')
@@ -261,5 +303,38 @@ class StaffAttendanceResource extends BaseResource
         }
 
         return $query->count();
+    }
+
+    private static function punchTimeFormComponent(): DateTimePicker
+    {
+        return DateTimePicker::make('punch_time')
+            ->label('Punch time')
+            ->native(false)
+            ->seconds(false)
+            ->default(now())
+            ->required();
+    }
+
+    private static function canRecordPunches(): bool
+    {
+        return auth()->user()?->can('create_staff_attendance') === true;
+    }
+
+    /**
+     * Resolve the projected summary row back to a real User before handing the
+     * punch to the shared creator: the session subject type must be User, not
+     * the read-only StaffAttendanceSummary projection.
+     */
+    private static function manualPunch(StaffAttendanceSummary $record, string $direction, mixed $punchTime): void
+    {
+        $staff = User::query()->findOrFail($record->getKey());
+        $gymId = (int) Filament::getTenant()?->id;
+
+        resolve(ManualAttendancePunchService::class)->punch(
+            subject: $staff,
+            gymId: $gymId,
+            direction: $direction,
+            punchTime: $punchTime === null ? now() : Carbon::parse((string) $punchTime),
+        );
     }
 }

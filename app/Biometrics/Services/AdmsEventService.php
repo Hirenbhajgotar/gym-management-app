@@ -7,14 +7,17 @@ namespace App\Biometrics\Services;
 use App\Biometrics\DTOs\AdmsEventResult;
 use App\Biometrics\DTOs\AttendanceCheckInData;
 use App\Biometrics\DTOs\DoorControlResult;
+use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricTypeEnum;
 use App\Events\AdmsAccessDenied;
 use App\Events\MemberCheckedOut;
 use App\Models\Attendances;
+use App\Models\BiometricConsent;
 use App\Models\BiometricDevice;
 use App\Models\BiometricTemplate;
 use App\Models\GymMember;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -51,10 +54,10 @@ class AdmsEventService
         // share one interpretation of the firmware's normal-punch status.
         $status = $this->normalizeStatus($status);
 
-        // ── Step 1: Resolve member ──────────────────────
-        $gymMember = $this->resolveMember($device, $userId);
+        // ── Step 1: Resolve the punch subject ──────────
+        $subject = $this->resolveSubject($device, $userId);
 
-        if (! $gymMember) {
+        if (! $subject) {
             Log::warning('ADMS: Unknown user PIN', [
                 'device_id' => $device->id,
                 'user_id_hash' => hash('sha256', $userId),
@@ -63,6 +66,15 @@ class AdmsEventService
 
             return AdmsEventResult::denied('unknown_member');
         }
+
+        // A staff punch never enters the member check-in/check-out state
+        // machine: the shared creator owns session opens, closes, breaks and
+        // replay suppression for User subjects (ADR-0019 DEC-009).
+        if ($subject instanceof User) {
+            return $this->processStaffEvent($subject, $device, $timestamp, $status, $verifyMode);
+        }
+
+        $gymMember = $subject;
 
         // ── Step 2: Determine check-in vs check-out ────
         $isCheckOut = $this->shouldCheckOut($status, $gymMember, $device, $timestamp);
@@ -139,6 +151,86 @@ class AdmsEventService
 
             throw $e;
         }
+    }
+
+    /**
+     * Resolve the owner of an ADMS user PIN. Staff credentials are prefixed and
+     * point at a User; every other PIN keeps the existing GymMember resolution
+     * path so member and trainer behavior cannot drift (ADR-0019 DEC-002).
+     */
+    private function resolveSubject(BiometricDevice $device, string $userId): GymMember|User|null
+    {
+        $template = BiometricTemplate::query()
+            ->where(function (Builder $q) use ($device): void {
+                $q->where('enrolled_by_device_id', $device->id)
+                    ->orWhere(function (Builder $unbound): void {
+                        $unbound->whereNull('enrolled_by_device_id')->cloudBacked();
+                    });
+            })
+            ->where('template_ref', $userId)
+            ->where('gym_id', $device->gym_id)
+            ->where('is_active', true)
+            ->first();
+
+        if (! $template) {
+            $template = BiometricTemplate::findByTemplateRef($device->gym_id, $userId, $device->id);
+        }
+
+        if ($template?->user_id !== null) {
+            // The template lookup eager loads only the member relation; explicit
+            // loading keeps strict-lazy-loading environments (tests) working.
+            $template->loadMissing('staff');
+            $staff = $template->staff;
+
+            return $staff !== null && $this->staffMayPunch($staff, $device, $userId) ? $staff : null;
+        }
+
+        if (str_starts_with($userId, StaffCredentialPolicy::PIN_PREFIX)) {
+            $numericId = substr($userId, strlen(StaffCredentialPolicy::PIN_PREFIX));
+
+            if (! ctype_digit($numericId) || (int) $numericId <= 0) {
+                return null;
+            }
+
+            $staff = User::query()->find((int) $numericId);
+
+            return $staff !== null && $this->staffMayPunch($staff, $device, $userId) ? $staff : null;
+        }
+
+        return $this->resolveMember($device, $userId);
+    }
+
+    /**
+     * A staff credential only authenticates an active staff member who still
+     * has consent on record; withdrawal and offboarding both revoke it.
+     */
+    private function staffMayPunch(User $staff, BiometricDevice $device, string $userId): bool
+    {
+        if (! StaffCredentialPolicy::isStaffAt($staff, $device->gym_id)) {
+            Log::info('ADMS: PIN is not an active staff member of this gym', BiometricLogRedactor::redact([
+                'gym_id' => $device->gym_id,
+                'user_id' => $userId,
+                'staff_user_id' => $staff->id,
+            ]));
+
+            return false;
+        }
+
+        if (! BiometricConsent::query()
+            ->where('gym_id', $device->gym_id)
+            ->where('user_id', $staff->id)
+            ->whereNull('revoked_at')
+            ->exists()) {
+            Log::info('ADMS: Staff lacks active biometric consent', BiometricLogRedactor::redact([
+                'gym_id' => $device->gym_id,
+                'user_id' => $userId,
+                'staff_user_id' => $staff->id,
+            ]));
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -245,6 +337,58 @@ class AdmsEventService
             2 => BiometricTypeEnum::Card,
             15 => BiometricTypeEnum::Face,
             default => $device->device_type,
+        };
+    }
+
+    /**
+     * Route a staff punch through the shared creator with its raw ATTLOG status.
+     *
+     * Members and trainers keep the old normalize/auto-checkout path; staff
+     * sessions are opened, closed, broken or replayed by the creator itself so
+     * ADMS and manual punches follow one set of rules (ADR-0019 DEC-009).
+     */
+    private function processStaffEvent(
+        User $staff,
+        BiometricDevice $device,
+        Carbon $timestamp,
+        int $status,
+        int $verifyMode
+    ): AdmsEventResult {
+        if (! in_array($status, [0, 1, 2, 3, 4, 5], true)) {
+            return AdmsEventResult::ignored('status_' . $status);
+        }
+
+        $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
+            subject: $staff,
+            gymId: $device->gym_id,
+            device: $device,
+            punchTime: $timestamp,
+            biometricType: $this->resolveBiometricType($verifyMode, $device),
+            providerType: 'adms',
+            confidenceScore: 1.0,
+            livenessScore: 1.0,
+            checkInResult: 'granted',
+            doorStatus: $device->isDoorAccess() ? 'skipped' : 'not_applicable',
+            sourceIp: request()->ip(),
+            shouldCreateAttendance: $device->shouldCreateAttendance(),
+            isCheckOut: $status === 1,
+            punchStatus: $status,
+        ));
+
+        // Receipt semantics are deliberately unchanged: an opened or closed
+        // session is processed, a stray/replayed/break punch is acknowledged
+        // without an attendance-bearing receipt, and a failed write stays
+        // fail-open instead of turning into a denial or a terminal retry.
+        return match ($creation->outcome) {
+            'created' => $creation->attendance !== null
+                ? AdmsEventResult::checkedIn($creation->attendance)
+                : AdmsEventResult::ignored($creation->reason ?? 'ignored'),
+            'closed' => $creation->attendance !== null
+                ? AdmsEventResult::checkedOut($creation->attendance)
+                : AdmsEventResult::ignored($creation->reason ?? 'ignored'),
+            'break_recorded' => AdmsEventResult::ignored('break_recorded'),
+            'ignored', 'failed' => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
+            default => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
         };
     }
 
