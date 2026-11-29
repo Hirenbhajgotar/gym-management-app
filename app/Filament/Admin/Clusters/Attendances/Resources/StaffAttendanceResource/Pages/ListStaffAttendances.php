@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages;
 
+use App\Enums\DefaultRole;
 use App\Exports\StaffAttendanceReportExport;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource;
 use App\Models\Gym;
 use App\Traits\ListensToAttendanceStatsUpdates;
+use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Components\Tab;
@@ -37,7 +39,28 @@ class ListStaffAttendances extends ListRecords
 
         return $user->can('view_staff_attendance')
             || $user->can('view_any_staff_attendance')
-            || $user->hasAnyRole(['super_admin', 'admin', 'gym_owner']);
+            || $user->hasAnyRole(DefaultRole::elevatedRoleValues());
+    }
+
+    /**
+     * The date filters are applied before the summary subqueries are built, so
+     * days-present follows the same window as hours, sessions and breaks.
+     */
+    protected function getTableQuery(): ?Builder
+    {
+        $filters = $this->tableFilters ?? [];
+
+        return StaffAttendanceResource::getEloquentQuery(
+            $this->filterDate($filters['date_from'] ?? null),
+            $this->filterDate($filters['date_to'] ?? null),
+        );
+    }
+
+    private function filterDate(mixed $filter): ?Carbon
+    {
+        $value = $this->filterValue($filter, 'date');
+
+        return blank($value) ? null : Carbon::parse((string) $value);
     }
 
     /**

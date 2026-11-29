@@ -12,6 +12,7 @@ use App\Models\Attendances;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\Trainer;
 use App\Models\User;
 use App\Services\AttendanceService;
 use Carbon\Carbon;
@@ -365,6 +366,38 @@ class StaffAttendanceSessionRulesTest extends TestCase
         $this->assertSame($breaks, $this->staffSessions($staff)->get()->sum(function (Attendances $session): int {
             return is_array($session->break_punches) ? count($session->break_punches) : 0;
         }));
+    }
+
+    public function test_scheduled_auto_checkout_leaves_member_and_trainer_notes_untouched(): void
+    {
+        $gym = Gym::factory()->create();
+        $checkIn = now()->subHours(13)->setSeconds(0);
+
+        $member = GymMember::factory()->create(['gym_id' => $gym->id]);
+        $memberRow = $member->attendances()->create([
+            'gym_id' => $gym->id,
+            'check_in_time' => $checkIn,
+            'note' => 'Existing member note',
+            'check_in_result' => 'granted',
+        ]);
+
+        $trainer = Trainer::factory()->create(['gym_id' => $gym->id]);
+        $trainerRow = $trainer->attendances()->create([
+            'gym_id' => $gym->id,
+            'check_in_time' => $checkIn,
+            'note' => 'Existing trainer note',
+            'check_in_result' => 'granted',
+        ]);
+
+        $this->assertSame(2, AttendanceService::autoCheckOut($gym->id));
+
+        $memberRow->refresh();
+        $trainerRow->refresh();
+
+        // The note fix belongs to staff sessions only: member and trainer rows
+        // must keep exactly their prior payload (no auto-checkout note written).
+        $this->assertSame('Existing member note', $memberRow->note);
+        $this->assertSame('Existing trainer note', $trainerRow->note);
     }
 
     private function staffMember(Gym $gym): User

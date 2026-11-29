@@ -12,7 +12,6 @@ use App\Models\Gym;
 use App\Models\Trainer;
 use App\Models\User;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -30,6 +29,8 @@ use Throwable;
  * These are deliberately separate from EnrollBiometricAction, which keeps
  * serving gym members with unchanged behavior. A trainer row is resolved to
  * its staged user identity (ADR-0021) before any credential work is done.
+ * Consent itself is never recorded here: staff give it themselves in their
+ * panel (#382 US30), and operators only honor an existing consent record.
  */
 class StaffBiometricActions
 {
@@ -52,27 +53,11 @@ class StaffBiometricActions
             ->modalSubmitActionLabel('Initiate Enrollment')
             ->form(self::enrollmentForm())
             ->action(function (mixed $record, array $data): void {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
-
-                if ($staff === null || $gymId === null) {
-                    self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
-
-                    return;
-                }
-
-                /** @var StaffBiometricEnrollmentService $service */
-                $service = app(StaffBiometricEnrollmentService::class);
-
-                try {
+                self::forStaff($record, function (User $staff, int $gymId, StaffBiometricEnrollmentService $service) use ($data): void {
                     if (! $service->hasActiveConsent($staff, $gymId)) {
-                        if (! (bool) ($data['consent_confirmed'] ?? false)) {
-                            self::notify('Biometric Consent Required', 'Record the staff member\'s consent before enrollment.', false);
+                        self::notify('Biometric Consent Required', 'The staff member must give their own consent before enrollment.', false);
 
-                            return;
-                        }
-
-                        $service->recordConsent($staff, $gymId, Auth::user());
+                        return;
                     }
 
                     $device = self::resolveDevice($data['device_id'] ?? null, $gymId);
@@ -83,28 +68,30 @@ class StaffBiometricActions
                         return;
                     }
 
-                    $service->enroll(
-                        $staff,
-                        $device,
-                        $gymId,
-                        (string) ($data['biometric_type'] ?? BiometricTypeEnum::Fingerprint->value),
-                        Auth::user()
-                    );
-                } catch (BiometricConsentRequiredException) {
-                    self::notify('Biometric Consent Required', 'Consent was withdrawn before enrollment could be queued.', false);
+                    try {
+                        $service->enroll(
+                            $staff,
+                            $device,
+                            $gymId,
+                            (string) ($data['biometric_type'] ?? BiometricTypeEnum::Fingerprint->value),
+                            Auth::user()
+                        );
+                    } catch (BiometricConsentRequiredException) {
+                        self::notify('Biometric Consent Required', 'Consent was withdrawn before enrollment could be queued.', false);
 
-                    return;
-                } catch (AuthorizationException $e) {
-                    self::notify('Enrollment Refused', $e->getMessage(), false);
+                        return;
+                    } catch (AuthorizationException $e) {
+                        self::notify('Enrollment Refused', $e->getMessage(), false);
 
-                    return;
-                } catch (Throwable) {
-                    self::notify('Enrollment Initiation Failed', 'Failed to queue the enrollment command. Please try again.', false);
+                        return;
+                    } catch (Throwable) {
+                        self::notify('Enrollment Initiation Failed', 'Failed to queue the enrollment command. Please try again.', false);
 
-                    return;
-                }
+                        return;
+                    }
 
-                self::notify('Biometric Enrollment Initiated', 'A privileged terminal profile is queued for this staff member.', true);
+                    self::notify('Biometric Enrollment Initiated', 'A privileged terminal profile is queued for this staff member.', true);
+                });
             });
     }
 
@@ -117,16 +104,13 @@ class StaffBiometricActions
                 Placeholder::make('credential_status')
                     ->label('')
                     ->content(function (mixed $record): HtmlString {
-                        $staff = self::resolveStaff($record);
-                        $gymId = self::resolveGymId($record, $staff);
+                        [$staff, $gymId] = self::resolveStaffAndGym($record);
 
                         if ($staff === null || $gymId === null) {
                             return new HtmlString('No linked staff identity.');
                         }
 
-                        /** @var StaffBiometricEnrollmentService $service */
-                        $service = app(StaffBiometricEnrollmentService::class);
-                        $status = $service->credentialStatus($staff, $gymId);
+                        $status = app(StaffBiometricEnrollmentService::class)->credentialStatus($staff, $gymId);
 
                         $lines = [
                             'Credential: ' . ($status['enrolled'] ? 'Enrolled' : 'Not enrolled'),
@@ -147,34 +131,24 @@ class StaffBiometricActions
             ->modalSubmitActionLabel('Re-enroll')
             ->form(self::enrollmentForm())
             ->action(function (mixed $record, array $data): void {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
+                self::forStaff($record, function (User $staff, int $gymId, StaffBiometricEnrollmentService $service) use ($data): void {
+                    if (! $service->hasActiveConsent($staff, $gymId)) {
+                        self::notify('Biometric Consent Required', 'Re-enrollment requires active staff consent.', false);
 
-                if ($staff === null || $gymId === null) {
-                    self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
+                        return;
+                    }
 
-                    return;
-                }
+                    $device = self::resolveDevice($data['device_id'] ?? null, $gymId);
 
-                /** @var StaffBiometricEnrollmentService $service */
-                $service = app(StaffBiometricEnrollmentService::class);
+                    if ($device === null) {
+                        self::notify('Device Not Available', 'The selected device is not active or ADMS-enabled.', false);
 
-                if (! $service->hasActiveConsent($staff, $gymId)) {
-                    self::notify('Biometric Consent Required', 'Re-enrollment requires active staff consent.', false);
+                        return;
+                    }
 
-                    return;
-                }
-
-                $device = self::resolveDevice($data['device_id'] ?? null, $gymId);
-
-                if ($device === null) {
-                    self::notify('Device Not Available', 'The selected device is not active or ADMS-enabled.', false);
-
-                    return;
-                }
-
-                $service->enroll($staff, $device, $gymId, (string) ($data['biometric_type'] ?? BiometricTypeEnum::Fingerprint->value), Auth::user());
-                self::notify('Biometric Re-enrollment Initiated', 'The previous credential was superseded and a new privileged profile is queued.', true);
+                    $service->enroll($staff, $device, $gymId, (string) ($data['biometric_type'] ?? BiometricTypeEnum::Fingerprint->value), Auth::user());
+                    self::notify('Biometric Re-enrollment Initiated', 'The previous credential was superseded and a new privileged profile is queued.', true);
+                });
             });
     }
 
@@ -185,24 +159,15 @@ class StaffBiometricActions
             ->requiresConfirmation()
             ->modalHeading('De-enroll staff biometric credential')
             ->action(function (mixed $record): void {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
+                self::forStaff($record, function (User $staff, int $gymId, StaffBiometricEnrollmentService $service): void {
+                    $commands = $service->revokeCredential($staff, $gymId, 'de_enrolled', Auth::user());
 
-                if ($staff === null || $gymId === null) {
-                    self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
-
-                    return;
-                }
-
-                /** @var StaffBiometricEnrollmentService $service */
-                $service = app(StaffBiometricEnrollmentService::class);
-                $commands = $service->revokeCredential($staff, $gymId, 'de_enrolled', Auth::user());
-
-                self::notify(
-                    'Biometric Credential Revoked',
-                    count($commands) > 0 ? 'The credential and terminal admin privilege are being removed.' : 'No live credential was found.',
-                    true
-                );
+                    self::notify(
+                        'Biometric Credential Revoked',
+                        count($commands) > 0 ? 'The credential and terminal admin privilege are being removed.' : 'No live credential was found.',
+                        true
+                    );
+                });
             });
     }
 
@@ -213,20 +178,11 @@ class StaffBiometricActions
             ->requiresConfirmation()
             ->modalHeading('Withdraw staff biometric consent')
             ->action(function (mixed $record): void {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
+                self::forStaff($record, function (User $staff, int $gymId, StaffBiometricEnrollmentService $service): void {
+                    $service->withdrawConsent($staff, $gymId, Auth::user());
 
-                if ($staff === null || $gymId === null) {
-                    self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
-
-                    return;
-                }
-
-                /** @var StaffBiometricEnrollmentService $service */
-                $service = app(StaffBiometricEnrollmentService::class);
-                $service->withdrawConsent($staff, $gymId, Auth::user());
-
-                self::notify('Consent Withdrawn', 'The credential and terminal admin privilege have been revoked.', true);
+                    self::notify('Consent Withdrawn', 'The credential and terminal admin privilege have been revoked.', true);
+                });
             });
     }
 
@@ -237,20 +193,11 @@ class StaffBiometricActions
             ->requiresConfirmation()
             ->modalHeading('Offboard staff member')
             ->action(function (mixed $record): void {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
+                self::forStaff($record, function (User $staff, int $gymId, StaffBiometricEnrollmentService $service): void {
+                    $service->offboard($staff, $gymId, Auth::user());
 
-                if ($staff === null || $gymId === null) {
-                    self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
-
-                    return;
-                }
-
-                /** @var StaffBiometricEnrollmentService $service */
-                $service = app(StaffBiometricEnrollmentService::class);
-                $service->offboard($staff, $gymId, Auth::user());
-
-                self::notify('Staff Offboarded', 'Credentials and terminal privilege were revoked; attendance history was preserved.', true);
+                    self::notify('Staff Offboarded', 'Credentials and terminal privilege were revoked; attendance history was preserved.', true);
+                });
             });
     }
 
@@ -275,8 +222,7 @@ class StaffBiometricActions
             ->label($label)
             ->icon($icon)
             ->visible(function (mixed $record = null): bool {
-                $staff = self::resolveStaff($record);
-                $gymId = self::resolveGymId($record, $staff);
+                [$staff, $gymId] = self::resolveStaffAndGym($record);
 
                 return $staff !== null && $gymId !== null && self::gymHasAdmsDevices($gymId);
             })
@@ -288,6 +234,36 @@ class StaffBiometricActions
     }
 
     /**
+     * One shared shape for every mutating action: resolve the staff identity and
+     * gym once, report a missing identity through the same notification, then
+     * hand the resolved collaborators to the action-specific rule.
+     *
+     * @param  callable(User, int, StaffBiometricEnrollmentService): void  $callback
+     */
+    private static function forStaff(mixed $record, callable $callback): void
+    {
+        [$staff, $gymId] = self::resolveStaffAndGym($record);
+
+        if ($staff === null || $gymId === null) {
+            self::notify('Staff Identity Missing', 'This staff member has no linked user account.', false);
+
+            return;
+        }
+
+        $callback($staff, $gymId, app(StaffBiometricEnrollmentService::class));
+    }
+
+    /**
+     * @return array{0: User|null, 1: int|null}
+     */
+    private static function resolveStaffAndGym(mixed $record): array
+    {
+        $staff = self::resolveStaff($record);
+
+        return [$staff, self::resolveGymId($record, $staff)];
+    }
+
+    /**
      * @return array<int, Component>
      */
     private static function enrollmentForm(): array
@@ -296,33 +272,20 @@ class StaffBiometricActions
             Placeholder::make('consent_notice')
                 ->label('')
                 ->visible(function (mixed $record = null): bool {
-                    $staff = self::resolveStaff($record);
-                    $gymId = self::resolveGymId($record, $staff);
+                    [$staff, $gymId] = self::resolveStaffAndGym($record);
 
                     return $staff !== null && $gymId !== null
                         && ! app(StaffBiometricEnrollmentService::class)->hasActiveConsent($staff, $gymId);
                 })
                 ->content(new HtmlString(
-                    '<div class="p-3 text-sm text-amber-800 bg-amber-50 rounded-lg">No active staff consent is on file. Confirm it below before enrollment can proceed.</div>'
+                    '<div class="p-3 text-sm text-amber-800 bg-amber-50 rounded-lg">No active staff consent is on file. The staff member must give consent from their own panel before enrollment can proceed.</div>'
                 )),
-
-            Checkbox::make('consent_confirmed')
-                ->label('Staff consent has been recorded')
-                ->helperText('Required only when no active consent is on file. The consent is stored before the terminal command is queued.')
-                ->visible(function (mixed $record = null): bool {
-                    $staff = self::resolveStaff($record);
-                    $gymId = self::resolveGymId($record, $staff);
-
-                    return $staff !== null && $gymId !== null
-                        && ! app(StaffBiometricEnrollmentService::class)->hasActiveConsent($staff, $gymId);
-                }),
 
             Select::make('device_id')
                 ->label('Biometric Device')
                 ->placeholder('Select target device...')
                 ->options(function (mixed $record = null): array {
-                    $staff = self::resolveStaff($record);
-                    $gymId = self::resolveGymId($record, $staff);
+                    [, $gymId] = self::resolveStaffAndGym($record);
 
                     if ($gymId === null) {
                         return [];

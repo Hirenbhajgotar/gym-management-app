@@ -8,6 +8,8 @@ use App\Biometrics\DTOs\AdmsEventResult;
 use App\Biometrics\DTOs\AttendanceCheckInData;
 use App\Biometrics\DTOs\DoorControlResult;
 use App\Biometrics\Support\StaffCredentialPolicy;
+use App\Enums\AttendanceOutcome;
+use App\Enums\AttendancePunchStatus;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricTypeEnum;
 use App\Events\AdmsAccessDenied;
@@ -26,9 +28,6 @@ use Throwable;
 
 class AdmsEventService
 {
-    /** eSSL/ZKTeco firmware reports an ordinary, directionless punch as 255. */
-    private const NORMAL_PUNCH_STATUS = 255;
-
     public function __construct(
         protected MembershipGuard $membershipGuard,
         protected RedisBiometricCacheService $biometricCache,
@@ -85,7 +84,7 @@ class AdmsEventService
 
         // Status codes 2-5 are break-out, break-in, OT-in, OT-out.
         // A punch event outside check-in/check-out is acknowledged without an attendance record.
-        if (! in_array($status, [0, 1], true)) {
+        if (! AttendancePunchStatus::isDirectionStatus($status)) {
             Log::info('ADMS: Non-attendance punch status ignored', BiometricLogRedactor::redact([
                 'device_id' => $device->id,
                 'user_id' => $userId,
@@ -298,7 +297,7 @@ class AdmsEventService
      */
     private function normalizeStatus(int $status): int
     {
-        return $status === self::NORMAL_PUNCH_STATUS ? 0 : $status;
+        return AttendancePunchStatus::normalize($status);
     }
 
     /**
@@ -354,7 +353,7 @@ class AdmsEventService
         int $status,
         int $verifyMode
     ): AdmsEventResult {
-        if (! in_array($status, [0, 1, 2, 3, 4, 5], true)) {
+        if (! AttendancePunchStatus::acceptsStaffStatus($status)) {
             return AdmsEventResult::ignored('status_' . $status);
         }
 
@@ -371,7 +370,7 @@ class AdmsEventService
             doorStatus: $device->isDoorAccess() ? 'skipped' : 'not_applicable',
             sourceIp: request()->ip(),
             shouldCreateAttendance: $device->shouldCreateAttendance(),
-            isCheckOut: $status === 1,
+            isCheckOut: $status === AttendancePunchStatus::CheckOut->value,
             punchStatus: $status,
         ));
 
@@ -379,15 +378,14 @@ class AdmsEventService
         // session is processed, a stray/replayed/break punch is acknowledged
         // without an attendance-bearing receipt, and a failed write stays
         // fail-open instead of turning into a denial or a terminal retry.
-        return match ($creation->outcome) {
-            'created' => $creation->attendance !== null
+        return match (AttendanceOutcome::fromOutcome($creation->outcome)) {
+            AttendanceOutcome::Created => $creation->attendance !== null
                 ? AdmsEventResult::checkedIn($creation->attendance)
                 : AdmsEventResult::ignored($creation->reason ?? 'ignored'),
-            'closed' => $creation->attendance !== null
+            AttendanceOutcome::Closed => $creation->attendance !== null
                 ? AdmsEventResult::checkedOut($creation->attendance)
                 : AdmsEventResult::ignored($creation->reason ?? 'ignored'),
-            'break_recorded' => AdmsEventResult::ignored('break_recorded'),
-            'ignored', 'failed' => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
+            AttendanceOutcome::BreakRecorded => AdmsEventResult::ignored('break_recorded'),
             default => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
         };
     }
@@ -426,9 +424,9 @@ class AdmsEventService
             );
         }
 
-        return match ($creation->outcome) {
-            'created' => AdmsEventResult::checkedIn($attendance),
-            'failed' => AdmsEventResult::ignored($creation->reason ?? 'attendance_write_failed'),
+        return match (AttendanceOutcome::fromOutcome($creation->outcome)) {
+            AttendanceOutcome::Created => AdmsEventResult::checkedIn($attendance),
+            AttendanceOutcome::Failed => AdmsEventResult::ignored($creation->reason ?? 'attendance_write_failed'),
             default => AdmsEventResult::ignored($creation->reason ?? 'ignored'),
         };
     }

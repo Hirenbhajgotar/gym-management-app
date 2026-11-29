@@ -60,13 +60,16 @@ final class StaffCredentialPolicy
      */
     public static function isStaffAt(User $staff, int $gymId): bool
     {
+        // Owners and administrators are never staff, even when their gym_user
+        // pivot happens to carry a staff role. This matches the attendance read
+        // side (StaffAttendanceService::staffUsers()).
+        if ($staff->hasAnyRole(DefaultRole::elevatedRoleValues())) {
+            return false;
+        }
+
         if ($staff->gyms()->where('gym_id', $gymId)
             ->where('active', true)
-            ->whereIn('gym_user.role', [
-                DefaultRole::MANAGER->value,
-                DefaultRole::RECEPTIONIST->value,
-                DefaultRole::TRAINER->value,
-            ])->exists()) {
+            ->whereIn('gym_user.role', DefaultRole::staffRoleValues())->exists()) {
             return true;
         }
 

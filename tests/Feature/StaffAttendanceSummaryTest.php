@@ -8,6 +8,7 @@ use App\Enums\AttendanceStatus;
 use App\Enums\DefaultRole;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Models\StaffAttendanceSummary;
 use App\Models\Trainer;
 use App\Models\User;
 use App\Services\StaffAttendanceService;
@@ -138,6 +139,34 @@ final class StaffAttendanceSummaryTest extends TestCase
 
         $this->assertSame(1, $filtered->firstWhere('user_id', $manager->id)['session_count']);
         $this->assertSame(1.0, $filtered->firstWhere('user_id', $manager->id)['worked_hours']);
+    }
+
+    public function test_sql_backed_summary_applies_the_date_filter_to_present_days_too(): void
+    {
+        $manager = $this->staff(DefaultRole::MANAGER);
+
+        $this->attendance($manager, '2026-11-27 09:00:00', '2026-11-27 14:00:00', [
+            'session_date' => '2026-11-27',
+        ]);
+        $this->attendance($manager, '2026-11-28 09:00:00', '2026-11-28 14:00:00', [
+            'session_date' => '2026-11-28',
+        ]);
+
+        $row = fn (?Carbon $from, ?Carbon $to): StaffAttendanceSummary => $this->service
+            ->scopeSummaryQuery(StaffAttendanceSummary::query(), $this->gym, null, $from, $to)
+            ->where('users.id', $manager->id)
+            ->firstOrFail();
+
+        $all = $row(null, null);
+        $filtered = $row(Carbon::parse('2026-11-28 00:00:00'), Carbon::parse('2026-11-28 23:59:59'));
+
+        // Both qualifying dates count without a filter, but the table must not
+        // keep counting the out-of-range date once the same filter is applied to
+        // hours, sessions and breaks.
+        $this->assertSame(2, (int) $all->days_present);
+        $this->assertSame(1, (int) $filtered->days_present);
+        $this->assertSame(5.0, (float) $filtered->worked_hours);
+        $this->assertSame(1, (int) $filtered->session_count);
     }
 
     /**

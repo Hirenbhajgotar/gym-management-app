@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Biometrics\DTOs;
 
+use App\Enums\AttendanceOutcome;
 use App\Models\Attendances;
 
 /**
@@ -29,31 +30,31 @@ readonly class AttendanceCheckInResult
 
     public static function created(Attendances $attendance): self
     {
-        return new self(outcome: 'created', attendance: $attendance);
+        return new self(outcome: AttendanceOutcome::Created->value, attendance: $attendance);
     }
 
     public static function closed(Attendances $attendance): self
     {
-        return new self(outcome: 'closed', attendance: $attendance);
+        return new self(outcome: AttendanceOutcome::Closed->value, attendance: $attendance);
     }
 
     public static function breakRecorded(Attendances $attendance): self
     {
-        return new self(outcome: 'break_recorded', attendance: $attendance);
+        return new self(outcome: AttendanceOutcome::BreakRecorded->value, attendance: $attendance);
     }
 
     public static function ignored(string $reason): self
     {
-        return new self(outcome: 'ignored', attendance: null, reason: $reason);
+        return new self(outcome: AttendanceOutcome::Ignored->value, attendance: null, reason: $reason);
     }
 
     public static function denied(string $reason, ?Attendances $attendance = null): self
     {
-        return new self(outcome: 'denied', attendance: $attendance, reason: $reason);
+        return new self(outcome: AttendanceOutcome::Denied->value, attendance: $attendance, reason: $reason);
     }
 
     public static function failed(string $reason): self
     {
-        return new self(outcome: 'failed', attendance: null, reason: $reason);
+        return new self(outcome: AttendanceOutcome::Failed->value, attendance: null, reason: $reason);
     }
 }
