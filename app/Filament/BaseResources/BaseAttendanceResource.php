@@ -223,7 +223,7 @@ abstract class BaseAttendanceResource extends BaseResource
                     ->options(AttendanceStatus::class),
 
                 SelectFilter::make('attendanceable_id')
-                    ->label('Member')
+                    ->label(static::getLabelForSelect())
                     ->options(function () {
                         /** @var Gym $currentGym */
                         $currentGym = Filament::getTenant();
