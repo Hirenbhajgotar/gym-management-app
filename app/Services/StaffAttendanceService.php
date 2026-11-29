@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\DefaultRole;
 use App\Models\Attendances;
 use App\Models\Gym;
+use App\Models\GymSetting;
 use App\Models\StaffAttendanceSummary;
 use App\Models\Trainer;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reads staff attendance through the staged trainer identity mapping (ADR-0021).
@@ -27,6 +29,12 @@ use Illuminate\Support\Collection;
  */
 class StaffAttendanceService
 {
+    /** The gym setting key holding the minimum completed hours for a present day. */
+    public const PRESENT_DAY_MIN_HOURS_KEY = 'staff_present_day_min_hours';
+
+    /** Used whenever a gym has not configured its own threshold. */
+    public const DEFAULT_PRESENT_DAY_MIN_HOURS = 4.0;
+
     /** @var array<int, DefaultRole> */
     private const PRIMARY_ROLE_ORDER = [
         DefaultRole::MANAGER,
@@ -110,6 +118,42 @@ class StaffAttendanceService
         );
 
         $workedMinutes = 'TIMESTAMPDIFF(MINUTE, attendances.check_in_time, COALESCE(attendances.check_out_time, NOW()))';
+        $minimumMinutes = $this->presentDayMinimumHours($gym) * 60;
+
+        // A present day is a calendar date whose *completed* sessions reach the
+        // gym's minimum. Aggregate qualifying dates before joining them back so
+        // the attendance aggregates below are not multiplied by extra join rows.
+        $completedByDate = DB::query()
+            ->from('attendances as staff_day_session')
+            ->selectRaw(
+                'CASE WHEN staff_day_session.attendanceable_type = ? '
+                . 'THEN staff_day_session.attendanceable_id ELSE trainer_link.user_id END as staff_user_id, '
+                . 'COALESCE(staff_day_session.session_date, DATE(staff_day_session.check_in_time)) as present_date, '
+                . 'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
+                . 'staff_day_session.check_out_time)) as completed_minutes',
+                [User::class]
+            )
+            ->leftJoin('trainers as trainer_link', function (JoinClause $join) use ($gym): void {
+                $join->on('trainer_link.id', '=', 'staff_day_session.attendanceable_id')
+                    ->where('trainer_link.gym_id', $gym->id)
+                    ->where('staff_day_session.attendanceable_type', Trainer::class);
+            })
+            ->where('staff_day_session.gym_id', $gym->id)
+            ->whereNotNull('staff_day_session.check_in_time')
+            ->whereNotNull('staff_day_session.check_out_time')
+            ->whereIn('staff_day_session.check_in_result', ['granted', 'suspicious', 'pending_review'])
+            ->whereIn('staff_day_session.attendanceable_type', [User::class, Trainer::class])
+            ->groupBy('staff_user_id', 'present_date')
+            ->havingRaw(
+                'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
+                . 'staff_day_session.check_out_time)) >= ?',
+                [$minimumMinutes]
+            );
+
+        $presentDayCounts = DB::query()
+            ->fromSub($completedByDate, 'completed_staff_days')
+            ->selectRaw('staff_user_id, COUNT(*) as days_present')
+            ->groupBy('staff_user_id');
 
         $query->join('gym_user', 'gym_user.user_id', '=', 'users.id')
             ->where('gym_user.gym_id', $gym->id)
@@ -129,6 +173,9 @@ class StaffAttendanceService
                         [User::class, Trainer::class]
                     );
             })
+            ->leftJoinSub($presentDayCounts, 'present_day_counts', function (JoinClause $join): void {
+                $join->on('present_day_counts.staff_user_id', '=', 'users.id');
+            })
             ->selectRaw(
                 'users.*, gym_user.role as staff_role, '
                 . 'COUNT(DISTINCT attendances.id) as session_count, '
@@ -136,8 +183,7 @@ class StaffAttendanceService
                 . 'ROUND(COALESCE(SUM(' . $workedMinutes . '), 0) / 60 '
                 . '/ NULLIF(COUNT(DISTINCT attendances.id), 0), 2) as average_hours_per_session, '
                 . 'COALESCE(SUM(JSON_LENGTH(COALESCE(attendances.break_punches, JSON_ARRAY()))), 0) as break_count, '
-                . 'COUNT(DISTINCT CASE WHEN attendances.check_out_time IS NOT NULL '
-                . 'THEN COALESCE(attendances.session_date, DATE(attendances.check_in_time)) END) as days_present'
+                . 'COALESCE(MAX(present_day_counts.days_present), 0) as days_present'
             )
             ->groupBy('users.id', 'gym_user.role');
 
@@ -151,10 +197,9 @@ class StaffAttendanceService
     /**
      * One row per staff member with worked-hours figures across both subject
      * types. An open session contributes tentative hours for display only and
-     * never counts as a present day. A present day here means a calendar date
-     * with at least one completed session; the gym-configurable minimum-hours
-     * threshold is deliberately left to the reporting ticket so this page stays
-     * a read-only attendance surface.
+     * never counts as a present day. A calendar date is present only when its
+     * completed sessions reach the gym's configured minimum hours; the setting
+     * is read on every call so a changed threshold is reflected immediately.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -167,6 +212,7 @@ class StaffAttendanceService
         ?int $viewerUserId = null
     ): Collection {
         $staffUsers = $this->staffUsers($gym);
+        $minimumMinutes = $this->presentDayMinimumHours($gym) * 60;
 
         if ($viewerUserId !== null) {
             $staffUsers = $staffUsers->where('id', $viewerUserId);
@@ -229,7 +275,7 @@ class StaffAttendanceService
                 strtolower((string) $user->name),
                 $user->id,
             ]
-        )->map(function (User $user) use ($byUser): array {
+        )->map(function (User $user) use ($byUser, $minimumMinutes): array {
             /** @var Collection<int, Attendances> $rows */
             $rows = $byUser->get($user->id, new Collection());
 
@@ -248,13 +294,16 @@ class StaffAttendanceService
 
             $workedHours = round($workedMinutes / 60, 2);
             $sessionCount = $rows->count();
+            $daysPresent = collect($completedByDate)
+                ->filter(fn (float $minutes): bool => $minutes >= $minimumMinutes)
+                ->count();
 
             return [
                 'user_id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $this->primaryRole($user)?->value,
-                'days_present' => count($completedByDate),
+                'days_present' => $daysPresent,
                 'worked_hours' => $workedHours,
                 'average_hours_per_session' => $sessionCount > 0
                     ? round($workedHours / $sessionCount, 2)
@@ -284,6 +333,25 @@ class StaffAttendanceService
             'break_count' => (int) $rows->sum('break_count'),
             'staff_count' => $rows->count(),
         ];
+    }
+
+    /**
+     * Hours of completed sessions a calendar date must reach to count as a
+     * present day. The row is read fresh so changing the setting immediately
+     * changes both the PHP summaries and the SQL-backed Filament table.
+     */
+    public function presentDayMinimumHours(Gym $gym): float
+    {
+        $setting = GymSetting::query()
+            ->where('gym_id', $gym->id)
+            ->where('key', self::PRESENT_DAY_MIN_HOURS_KEY)
+            ->first();
+
+        if ($setting === null) {
+            return self::DEFAULT_PRESENT_DAY_MIN_HOURS;
+        }
+
+        return max(0.0, (float) $setting->value);
     }
 
     private function workedMinutes(Attendances $attendance): float
