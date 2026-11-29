@@ -22,6 +22,8 @@ use Carbon\Carbon;
  * by ADR-0019. `punchStatus` carries the terminal's ATTLOG status so the shared
  * creator can tell a break punch (2-5) from an in/out punch and apply replay
  * protection; legacy callers leave it null and are classified by `isCheckOut`.
+ * A manual Filament punch has no terminal behind it, so `device` is nullable
+ * and `checkInMethod` records the manual provenance.
  */
 readonly class AttendanceCheckInData
 {
@@ -31,7 +33,7 @@ readonly class AttendanceCheckInData
     public function __construct(
         public GymMember|Trainer|User $subject,
         public int $gymId,
-        public BiometricDevice $device,
+        public ?BiometricDevice $device,
         public Carbon $punchTime,
         public BiometricTypeEnum|string|null $biometricType = null,
         public ?string $providerType = null,
@@ -50,5 +52,6 @@ readonly class AttendanceCheckInData
         public ?string $doorDenialReason = null,
         public bool $isCheckOut = false,
         public ?int $punchStatus = null,
+        public string $checkInMethod = 'biometric',
     ) {}
 }

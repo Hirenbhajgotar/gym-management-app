@@ -89,7 +89,12 @@ class AttendanceCheckInCreator
                     );
                 }
 
-                event(new MemberCheckedIn($attendance, $data->device));
+                // A manual Filament punch has no terminal to name in the
+                // member-facing broadcast; the attendance observer still
+                // invalidates caches and refreshes the gym-private reports.
+                if ($data->device !== null) {
+                    event(new MemberCheckedIn($attendance, $data->device));
+                }
 
                 return AttendanceCheckInResult::created($attendance);
             });
@@ -100,7 +105,7 @@ class AttendanceCheckInCreator
             // reconciliation; never surface a denial or a retry to the device.
             Log::error('Biometric attendance write failed after access was granted', BiometricLogRedactor::redact([
                 'gym_id' => $data->gymId,
-                'device_id' => $data->device->id,
+                'device_id' => $data->device?->id,
                 'member_id' => $data->subject->getKey(),
                 'subject_type' => get_class($data->subject),
                 'is_denial_audit' => $data->isDenialAudit,
@@ -169,7 +174,7 @@ class AttendanceCheckInCreator
                 'note' => $this->noteWithReview($openSession->note),
                 'last_punch_at' => $data->punchTime,
                 'last_punch_status' => $statusKey,
-                'last_punch_device_id' => $data->device->id,
+                'last_punch_device_id' => $data->device?->id,
             ]);
             $openSession = null;
         }
@@ -183,13 +188,13 @@ class AttendanceCheckInCreator
             $breaks[] = [
                 'status' => $data->punchStatus,
                 'at' => $data->punchTime->toIso8601String(),
-                'device_id' => $data->device->id,
+                'device_id' => $data->device?->id,
             ];
             $openSession->update([
                 'break_punches' => $breaks,
                 'last_punch_at' => $data->punchTime,
                 'last_punch_status' => $statusKey,
-                'last_punch_device_id' => $data->device->id,
+                'last_punch_device_id' => $data->device?->id,
             ]);
             $openSession->load('attendanceable');
 
@@ -206,7 +211,7 @@ class AttendanceCheckInCreator
                 'status' => AttendanceStatus::Completed,
                 'last_punch_at' => $data->punchTime,
                 'last_punch_status' => $statusKey,
-                'last_punch_device_id' => $data->device->id,
+                'last_punch_device_id' => $data->device?->id,
             ]);
             $openSession->load('attendanceable');
 
@@ -246,7 +251,7 @@ class AttendanceCheckInCreator
                 $data->punchTime->copy()->addSeconds(self::REPLAY_WINDOW_SECONDS),
             ])
             ->where('last_punch_status', $statusKey)
-            ->where('last_punch_device_id', $data->device->id)
+            ->where('last_punch_device_id', $data->device?->id)
             ->exists();
     }
 
@@ -267,8 +272,8 @@ class AttendanceCheckInCreator
             'check_in_time' => $data->punchTime,
             'check_out_time' => $data->isDenialAudit ? now() : null,
             'status' => $data->isDenialAudit ? AttendanceStatus::Absent : AttendanceStatus::Present,
-            'check_in_method' => 'biometric',
-            'device_id' => $data->device->id,
+            'check_in_method' => $data->checkInMethod,
+            'device_id' => $data->device?->id,
             'biometric_type' => $data->biometricType,
             'provider_type' => $data->providerType,
             'confidence_score' => $data->confidenceScore,
@@ -291,7 +296,7 @@ class AttendanceCheckInCreator
             $attributes['session_date'] = $data->punchTime->toDateString();
             $attributes['last_punch_at'] = $data->punchTime;
             $attributes['last_punch_status'] = $punchStatusKey ?? $this->punchStatusKey($data);
-            $attributes['last_punch_device_id'] = $data->device->id;
+            $attributes['last_punch_device_id'] = $data->device?->id;
         }
 
         return $attributes;
