@@ -148,10 +148,14 @@ class AttendanceListTableRealtimeTest extends TestCase
 
     public function test_member_attendance_list_keeps_filters_and_pagination_when_refreshed(): void
     {
+        // created_at is stored with second precision; pin the rows so the
+        // refreshed row stays on page 2 instead of drifting on to page 1.
+        Date::setTestNow('2026-11-27 12:00:00');
+
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
-        $this->createAttendance($member, 90);
-        $this->createAttendance($member, 60);
-        $third = $this->createAttendance($member, 30);
+        $this->createAttendanceWithCreatedAt($member, '2026-11-27 11:30:00');
+        $this->createAttendanceWithCreatedAt($member, '2026-11-27 11:00:00');
+        $third = $this->createAttendanceWithCreatedAt($member, '2026-11-27 10:30:00');
 
         $component = Livewire::test(ListGymMemberAttendances::class)
             ->filterTable('status', AttendanceStatus::Present->value)
@@ -162,7 +166,7 @@ class AttendanceListTableRealtimeTest extends TestCase
             ->assertSet('paginators.page', 2)
             ->assertCanSeeTableRecords([$third]);
 
-        $newCheckIn = $this->createAttendance($member);
+        $newCheckIn = $this->createAttendanceWithCreatedAt($member, '2026-11-27 10:00:00');
 
         $component->call('resetAttendanceTable')
             ->assertSet('activeTab', 'all')
@@ -173,10 +177,14 @@ class AttendanceListTableRealtimeTest extends TestCase
 
     public function test_trainer_attendance_list_keeps_filters_and_pagination_when_refreshed(): void
     {
+        // created_at is stored with second precision; pin the rows so the
+        // refreshed row stays on page 2 instead of drifting on to page 1.
+        Date::setTestNow('2026-11-27 12:00:00');
+
         $trainer = Trainer::factory()->create(['gym_id' => $this->gym->id]);
-        $this->createAttendance($trainer, 90);
-        $this->createAttendance($trainer, 60);
-        $third = $this->createAttendance($trainer, 30);
+        $this->createAttendanceWithCreatedAt($trainer, '2026-11-27 11:30:00');
+        $this->createAttendanceWithCreatedAt($trainer, '2026-11-27 11:00:00');
+        $third = $this->createAttendanceWithCreatedAt($trainer, '2026-11-27 10:30:00');
 
         $component = Livewire::test(ListTrainerAttendances::class)
             ->filterTable('status', AttendanceStatus::Present->value)
@@ -186,7 +194,7 @@ class AttendanceListTableRealtimeTest extends TestCase
             ->assertSet('paginators.page', 2)
             ->assertCanSeeTableRecords([$third]);
 
-        $newCheckIn = $this->createAttendance($trainer);
+        $newCheckIn = $this->createAttendanceWithCreatedAt($trainer, '2026-11-27 10:00:00');
 
         $component->call('resetAttendanceTable')
             ->assertSet('tableFilters.status.value', AttendanceStatus::Present->value)

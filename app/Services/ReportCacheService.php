@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\GymMember;
 use App\Models\Trainer;
+use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Support\Facades\Cache;
@@ -113,6 +114,12 @@ class ReportCacheService
 
     public const ATTENDANCE_TAB_COUNTS = 'attendance:tab_counts:gym:';
 
+    /**
+     * Staff attendance overview. Kept here (not in the widget) so the
+     * attendance observer is the single invalidation seam for staff figures.
+     */
+    public const STAFF_ATTENDANCE_STATS = 'staff_attendance:stats:gym:';
+
     // Cache key for gym health score
     public const GYM_HEALTH_SCORE = 'gym:health_score:';
 
@@ -151,6 +158,14 @@ class ReportCacheService
     public static function getAttendanceStatsCacheKey(?int $gymId, string $attendanceableType): string
     {
         return self::WIDGET_ATTENDANCE_STATS . $gymId . ':' . md5($attendanceableType);
+    }
+
+    /**
+     * Build the gym-scoped cache key for the staff attendance overview figures.
+     */
+    public static function getStaffAttendanceStatsCacheKey(?int $gymId): string
+    {
+        return self::STAFF_ATTENDANCE_STATS . $gymId;
     }
 
     /**
@@ -250,8 +265,12 @@ class ReportCacheService
             self::ATTENDANCE_TAB_COUNTS . $gymId . ':*',
             self::getAttendanceStatsCacheKey($gymId, GymMember::class),
             self::getAttendanceStatsCacheKey($gymId, Trainer::class),
+            self::getAttendanceStatsCacheKey($gymId, User::class),
             self::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
             self::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
+            self::getAttendanceTabCountsCacheKey($gymId, User::class),
+            self::STAFF_ATTENDANCE_STATS . $gymId . ':*',
+            self::getStaffAttendanceStatsCacheKey($gymId),
         ];
 
         $this->clearCachePatterns($patterns);
