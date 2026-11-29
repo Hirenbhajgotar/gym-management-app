@@ -10,14 +10,20 @@ use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages\ListStaffAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Widgets\StaffAttendanceStats;
 use App\Filament\BaseResources\BaseResource;
+use App\Models\Attendances;
 use App\Models\StaffAttendanceSummary;
 use App\Models\User;
+use App\Services\AttendanceCorrectionService;
 use App\Services\ReportCacheService;
 use App\Services\StaffAttendanceService;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Set;
+use Filament\Notifications\Notification;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -204,6 +210,58 @@ class StaffAttendanceResource extends BaseResource
                         $data['punch_time'] ?? null
                     ))
                     ->visible(fn (): bool => static::canRecordPunches()),
+
+                Action::make('correct_session')
+                    ->label('Correct times')
+                    ->icon('heroicon-o-pencil-square')
+                    ->color('warning')
+                    ->visible(fn (): bool => static::canCorrectAttendance())
+                    ->form([
+                        Select::make('session_id')
+                            ->label('Attendance session')
+                            ->required()
+                            ->searchable()
+                            ->options(fn (StaffAttendanceSummary $record): array => static::sessionOptions($record))
+                            ->reactive()
+                            ->afterStateUpdated(function (Set $set, mixed $state): void {
+                                $session = $state === null ? null : Attendances::query()->find($state);
+
+                                $set('check_in_time', $session?->check_in_time?->format('Y-m-d H:i:s'));
+                                $set('check_out_time', $session?->check_out_time?->format('Y-m-d H:i:s'));
+                            }),
+                        DateTimePicker::make('check_in_time')
+                            ->label('Check-In Time')
+                            ->native(false)
+                            ->seconds(false)
+                            ->required(),
+                        DateTimePicker::make('check_out_time')
+                            ->label('Check-Out Time')
+                            ->native(false)
+                            ->seconds(false)
+                            ->nullable()
+                            ->after('check_in_time'),
+                        Textarea::make('reason')
+                            ->label('Correction reason')
+                            ->helperText('Required for every correction and permanently recorded in the audit trail.')
+                            ->required()
+                            ->minLength(3)
+                            ->maxLength(500)
+                            ->columnSpanFull(),
+                    ])
+                    ->action(function (StaffAttendanceSummary $record, array $data): void {
+                        $session = Attendances::query()->findOrFail($data['session_id']);
+
+                        resolve(AttendanceCorrectionService::class)->correct($session, [
+                            'check_in_time' => $data['check_in_time'] ?? null,
+                            'check_out_time' => $data['check_out_time'] ?? null,
+                            'reason' => $data['reason'],
+                        ], auth()->user());
+
+                        Notification::make()
+                            ->title('Attendance corrected')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->filters([
                 SelectFilter::make('staff_member')
@@ -311,6 +369,58 @@ class StaffAttendanceResource extends BaseResource
     private static function canRecordPunches(): bool
     {
         return auth()->user()?->can('create_staff_attendance') === true;
+    }
+
+    /**
+     * Only managers (and owners/administrators) may rewrite attendance history.
+     * Receptionists can record punches but cannot correct them, and trainers
+     * have no correction permission at all.
+     */
+    private static function canCorrectAttendance(): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->hasAnyRole([
+            DefaultRole::SUPER_ADMIN->value,
+            DefaultRole::ADMIN->value,
+            DefaultRole::GYM_OWNER->value,
+        ])) {
+            return true;
+        }
+
+        return $user->can('update_staff_attendance');
+    }
+
+    /**
+     * Sessions of this staff identity. Historical trainer sessions were folded
+     * onto the linked user by the #392 contract migration.
+     *
+     * @return array<int|string, string>
+     */
+    private static function sessionOptions(StaffAttendanceSummary $record): array
+    {
+        $gym = Filament::getTenant();
+
+        if ($gym === null) {
+            return [];
+        }
+
+        return Attendances::query()
+            ->where('gym_id', $gym->id)
+            ->where('attendanceable_type', User::class)
+            ->where('attendanceable_id', $record->getKey())
+            ->orderByDesc('check_in_time')
+            ->get()
+            ->mapWithKeys(fn (Attendances $session): array => [
+                $session->id => ($session->check_in_time?->format('M d, Y H:i') ?? 'Unknown check-in')
+                    . ' → '
+                    . ($session->check_out_time?->format('H:i') ?? 'open'),
+            ])
+            ->all();
     }
 
     /**
