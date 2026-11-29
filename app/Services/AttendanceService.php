@@ -270,12 +270,24 @@ class AttendanceService
             // A staff session closed by the safety guard keeps its hours but is
             // flagged for manager review (ADR-0019 DEC-007). Member and trainer
             // check-ins keep their existing auto-checkout behavior.
-            $attendance->update([
+            $updates = [
                 'check_out_time' => $checkOutTime,
                 'status' => AttendanceStatus::Completed,
-                'needs_review' => $isStaffSession,
-                'note' => ($attendance->note ? $attendance->note . "\n" : '') . 'Auto checked out after ' . $hoursThreshold . ' hours',
-            ]);
+            ];
+
+            if ($isStaffSession) {
+                // Only staff sessions are flagged and annotated by the feature.
+                // Member and trainer rows keep their prior payload ('notes' was
+                // never a fillable attendance column, so no note was written).
+                $updates['needs_review'] = true;
+                $updates['note'] = ($attendance->note ? $attendance->note . "\n" : '')
+                    . 'Auto checked out after ' . $hoursThreshold . ' hours';
+            } else {
+                $updates['notes'] = ($attendance->note ? $attendance->note . "\n" : '')
+                    . 'Auto checked out after ' . $hoursThreshold . ' hours';
+            }
+
+            $attendance->update($updates);
         }
 
         return $attendances->count();

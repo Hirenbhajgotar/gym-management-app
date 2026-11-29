@@ -34,20 +34,10 @@ class StaffAttendanceService
     /** Used whenever a gym has not configured its own threshold. */
     public const DEFAULT_PRESENT_DAY_MIN_HOURS = 4.0;
 
-    /** @var array<int, DefaultRole> */
-    private const PRIMARY_ROLE_ORDER = [
-        DefaultRole::MANAGER,
-        DefaultRole::RECEPTIONIST,
-        DefaultRole::TRAINER,
-    ];
-
     /** @return Collection<int, User> keyed by user id */
     public function staffUsers(Gym $gym): Collection
     {
-        $staffRoles = array_map(
-            fn (DefaultRole $role): string => $role->value,
-            self::PRIMARY_ROLE_ORDER
-        );
+        $staffRoles = DefaultRole::staffRoleValues();
 
         $users = User::query()
             ->whereHas('gyms', function ($query) use ($gym, $staffRoles): void {
@@ -62,11 +52,7 @@ class StaffAttendanceService
             ->get();
 
         return $users->filter(function (User $user): bool {
-            if ($user->hasAnyRole([
-                DefaultRole::SUPER_ADMIN->value,
-                DefaultRole::ADMIN->value,
-                DefaultRole::GYM_OWNER->value,
-            ])) {
+            if ($user->hasAnyRole(DefaultRole::elevatedRoleValues())) {
                 return false;
             }
 
@@ -98,15 +84,17 @@ class StaffAttendanceService
      * @param  Builder<StaffAttendanceSummary>  $query
      * @return Builder<StaffAttendanceSummary>
      */
-    public function scopeSummaryQuery(Builder $query, Gym $gym, ?int $viewerUserId = null): Builder
-    {
-        $staffRoles = array_map(
-            fn (DefaultRole $role): string => $role->value,
-            self::PRIMARY_ROLE_ORDER
-        );
+    public function scopeSummaryQuery(
+        Builder $query,
+        Gym $gym,
+        ?int $viewerUserId = null,
+        ?Carbon $from = null,
+        ?Carbon $to = null
+    ): Builder {
+        $staffRoles = DefaultRole::staffRoleValues();
 
         $workedMinutes = 'TIMESTAMPDIFF(MINUTE, attendances.check_in_time, COALESCE(attendances.check_out_time, NOW()))';
-        $minimumMinutes = $this->presentDayMinimumHours($gym) * 60;
+        $minimumMinutes = $this->presentDayMinimumMinutes($gym);
 
         // A present day is a calendar date whose *completed* sessions reach the
         // gym's minimum. Aggregate qualifying dates before joining them back so
@@ -115,9 +103,8 @@ class StaffAttendanceService
             ->from('attendances as staff_day_session')
             ->selectRaw(
                 'staff_day_session.attendanceable_id as staff_user_id, '
-                . 'COALESCE(staff_day_session.session_date, DATE(staff_day_session.check_in_time)) as present_date, '
-                . 'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
-                . 'staff_day_session.check_out_time)) as completed_minutes'
+                . self::sessionDateSql('staff_day_session') . ' as present_date, '
+                . self::completedMinutesSql('staff_day_session') . ' as completed_minutes'
             )
             ->where('staff_day_session.gym_id', $gym->id)
             ->where('staff_day_session.attendanceable_type', User::class)
@@ -125,11 +112,18 @@ class StaffAttendanceService
             ->whereNotNull('staff_day_session.check_out_time')
             ->whereIn('staff_day_session.check_in_result', ['granted', 'suspicious', 'pending_review'])
             ->groupBy('staff_user_id', 'present_date')
-            ->havingRaw(
-                'SUM(TIMESTAMPDIFF(MINUTE, staff_day_session.check_in_time, '
-                . 'staff_day_session.check_out_time)) >= ?',
-                [$minimumMinutes]
-            );
+            ->havingRaw(self::completedMinutesSql('staff_day_session') . ' >= ?', [$minimumMinutes]);
+
+        // The same date window used by the left join and the table filters must
+        // also constrain the qualifying dates, otherwise days outside the
+        // selected range keep inflating the days-present figure (#382 US13).
+        if ($from !== null) {
+            $completedByDate->whereRaw(self::sessionDateSql('staff_day_session') . ' >= ?', [$from->toDateString()]);
+        }
+
+        if ($to !== null) {
+            $completedByDate->whereRaw(self::sessionDateSql('staff_day_session') . ' <= ?', [$to->toDateString()]);
+        }
 
         $presentDayCounts = DB::query()
             ->fromSub($completedByDate, 'completed_staff_days')
@@ -140,7 +134,7 @@ class StaffAttendanceService
             ->where('gym_user.gym_id', $gym->id)
             ->where('gym_user.active', true)
             ->whereIn('gym_user.role', $staffRoles)
-            ->leftJoin('attendances', function (JoinClause $join) use ($gym): void {
+            ->leftJoin('attendances', function (JoinClause $join) use ($gym, $from, $to): void {
                 $join->whereRaw('attendances.gym_id = ?', [$gym->id])
                     ->whereRaw('attendances.check_in_time IS NOT NULL')
                     ->whereRaw("attendances.check_in_result IN ('granted', 'suspicious', 'pending_review')")
@@ -148,6 +142,14 @@ class StaffAttendanceService
                         'attendances.attendanceable_type = ? AND attendances.attendanceable_id = users.id',
                         [User::class]
                     );
+
+                if ($from !== null) {
+                    $join->whereRaw(self::sessionDateSql('attendances') . ' >= ?', [$from->toDateString()]);
+                }
+
+                if ($to !== null) {
+                    $join->whereRaw(self::sessionDateSql('attendances') . ' <= ?', [$to->toDateString()]);
+                }
             })
             ->leftJoinSub($presentDayCounts, 'present_day_counts', function (JoinClause $join): void {
                 $join->on('present_day_counts.staff_user_id', '=', 'users.id');
@@ -159,6 +161,7 @@ class StaffAttendanceService
                 . 'ROUND(COALESCE(SUM(' . $workedMinutes . '), 0) / 60 '
                 . '/ NULLIF(COUNT(DISTINCT attendances.id), 0), 2) as average_hours_per_session, '
                 . 'COALESCE(SUM(JSON_LENGTH(COALESCE(attendances.break_punches, JSON_ARRAY()))), 0) as break_count, '
+                . 'COALESCE(SUM(attendances.needs_review), 0) as review_count, '
                 . 'COALESCE(MAX(present_day_counts.days_present), 0) as days_present'
             )
             ->groupBy('users.id', 'gym_user.role');
@@ -188,7 +191,7 @@ class StaffAttendanceService
         ?int $viewerUserId = null
     ): Collection {
         $staffUsers = $this->staffUsers($gym);
-        $minimumMinutes = $this->presentDayMinimumHours($gym) * 60;
+        $minimumMinutes = $this->presentDayMinimumMinutes($gym);
 
         if ($viewerUserId !== null) {
             $staffUsers = $staffUsers->where('id', $viewerUserId);
@@ -229,7 +232,7 @@ class StaffAttendanceService
 
         return $staffUsers->values()->sortBy(
             fn (User $user): array => [
-                array_search($this->primaryRole($user), self::PRIMARY_ROLE_ORDER, true),
+                array_search($this->primaryRole($user), DefaultRole::staffRoles(), true),
                 strtolower((string) $user->name),
                 $user->id,
             ]
@@ -253,7 +256,7 @@ class StaffAttendanceService
             $workedHours = round($workedMinutes / 60, 2);
             $sessionCount = $rows->count();
             $daysPresent = collect($completedByDate)
-                ->filter(fn (float $minutes): bool => $minutes >= $minimumMinutes)
+                ->filter(fn (float $minutes): bool => self::meetsPresentDayMinimum($minutes, $minimumMinutes))
                 ->count();
 
             return [
@@ -312,6 +315,32 @@ class StaffAttendanceService
         return max(0.0, (float) $setting->value);
     }
 
+    /**
+     * One threshold rule for both readers: the SQL-backed table uses the same
+     * minutes cutoff as the PHP summaries, so they cannot drift apart.
+     */
+    private static function meetsPresentDayMinimum(float $minutes, float $minimumMinutes): bool
+    {
+        return $minutes >= $minimumMinutes;
+    }
+
+    private function presentDayMinimumMinutes(Gym $gym): float
+    {
+        return $this->presentDayMinimumHours($gym) * 60;
+    }
+
+    private static function completedMinutesSql(string $alias): string
+    {
+        return 'SUM(TIMESTAMPDIFF(MINUTE, '
+            . $alias . '.check_in_time, '
+            . $alias . '.check_out_time))';
+    }
+
+    private static function sessionDateSql(string $alias): string
+    {
+        return 'COALESCE(' . $alias . '.session_date, DATE(' . $alias . '.check_in_time))';
+    }
+
     private function workedMinutes(Attendances $attendance): float
     {
         if ($attendance->check_in_time === null) {
@@ -344,7 +373,7 @@ class StaffAttendanceService
             }
         }
 
-        foreach (self::PRIMARY_ROLE_ORDER as $role) {
+        foreach (DefaultRole::staffRoles() as $role) {
             if (in_array($role->value, $roles, true)) {
                 return $role;
             }

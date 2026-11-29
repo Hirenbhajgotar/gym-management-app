@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Clusters\Attendances\Resources;
 
 use App\Biometrics\Services\ManualAttendancePunchService;
+use App\Enums\AttendancePunchStatus;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages\ListStaffAttendances;
@@ -28,6 +29,7 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -67,11 +69,7 @@ class StaffAttendanceResource extends BaseResource
 
         return $user->can('view_any_staff_attendance')
             || $user->can('view_staff_attendance')
-            || $user->hasAnyRole([
-                DefaultRole::SUPER_ADMIN->value,
-                DefaultRole::ADMIN->value,
-                DefaultRole::GYM_OWNER->value,
-            ]);
+            || $user->hasAnyRole(DefaultRole::elevatedRoleValues());
     }
 
     public function defaultRolePermissions(): array
@@ -91,7 +89,7 @@ class StaffAttendanceResource extends BaseResource
     /**
      * @return Builder<StaffAttendanceSummary>
      */
-    public static function getEloquentQuery(): Builder
+    public static function getEloquentQuery(?Carbon $from = null, ?Carbon $to = null): Builder
     {
         $query = parent::getEloquentQuery();
 
@@ -104,7 +102,9 @@ class StaffAttendanceResource extends BaseResource
         return resolve(StaffAttendanceService::class)->scopeSummaryQuery(
             $query,
             $gym,
-            static::selfScopedViewerId()
+            static::selfScopedViewerId(),
+            $from,
+            $to
         );
     }
 
@@ -173,6 +173,11 @@ class StaffAttendanceResource extends BaseResource
                 TextColumn::make('break_count')
                     ->label('Break count')
                     ->sortable(),
+                TextColumn::make('review_count')
+                    ->label('Needs review')
+                    ->badge()
+                    ->color(fn (mixed $state): string => (int) $state > 0 ? 'warning' : 'gray')
+                    ->sortable(),
             ])
             ->actions([
                 Action::make('record_check_in')
@@ -182,7 +187,7 @@ class StaffAttendanceResource extends BaseResource
                     ->form([static::punchTimeFormComponent()])
                     ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
                         $record,
-                        'in',
+                        AttendancePunchStatus::CheckIn,
                         $data['punch_time'] ?? null
                     ))
                     ->visible(fn (): bool => static::canRecordPunches()),
@@ -194,7 +199,7 @@ class StaffAttendanceResource extends BaseResource
                     ->form([static::punchTimeFormComponent()])
                     ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
                         $record,
-                        'break',
+                        AttendancePunchStatus::BreakOut,
                         $data['punch_time'] ?? null
                     ))
                     ->visible(fn (): bool => static::canRecordPunches()),
@@ -206,7 +211,7 @@ class StaffAttendanceResource extends BaseResource
                     ->form([static::punchTimeFormComponent()])
                     ->action(fn (StaffAttendanceSummary $record, array $data) => static::manualPunch(
                         $record,
-                        'out',
+                        AttendancePunchStatus::CheckOut,
                         $data['punch_time'] ?? null
                     ))
                     ->visible(fn (): bool => static::canRecordPunches()),
@@ -262,6 +267,35 @@ class StaffAttendanceResource extends BaseResource
                             ->success()
                             ->send();
                     }),
+
+                Action::make('mark_reviewed')
+                    ->label('Mark reviewed')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn (): bool => static::canCorrectAttendance())
+                    ->action(function (StaffAttendanceSummary $record): void {
+                        $gym = Filament::getTenant();
+
+                        Attendances::query()
+                            ->where('gym_id', $gym?->id)
+                            ->where('attendanceable_type', User::class)
+                            ->where('attendanceable_id', $record->getKey())
+                            ->where('needs_review', true)
+                            ->get()
+                            ->each(function (Attendances $session): void {
+                                $session->update([
+                                    'needs_review' => false,
+                                    'note' => ($session->note ? $session->note . "\n" : '')
+                                        . 'Reviewed by ' . (string) auth()->user()?->name,
+                                ]);
+                            });
+
+                        Notification::make()
+                            ->title('Sessions marked reviewed')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->filters([
                 SelectFilter::make('staff_member')
@@ -275,11 +309,9 @@ class StaffAttendanceResource extends BaseResource
                 SelectFilter::make('role')
                     ->label('Role')
                     ->attribute('gym_user.role')
-                    ->options([
-                        DefaultRole::MANAGER->value => DefaultRole::MANAGER->getLabel(),
-                        DefaultRole::RECEPTIONIST->value => DefaultRole::RECEPTIONIST->getLabel(),
-                        DefaultRole::TRAINER->value => DefaultRole::TRAINER->getLabel(),
-                    ]),
+                    ->options(collect(DefaultRole::staffRoles())->mapWithKeys(
+                        fn (DefaultRole $role): array => [$role->value => $role->getLabel()]
+                    )->all()),
                 Filter::make('date_from')
                     ->label('From date')
                     ->form([DatePicker::make('date')->native(false)])
@@ -306,6 +338,15 @@ class StaffAttendanceResource extends BaseResource
                             [(string) $data['date']]
                         );
                     }),
+                TernaryFilter::make('needs_review')
+                    ->label('Needs review')
+                    ->placeholder('All sessions')
+                    ->trueLabel('Needs review')
+                    ->falseLabel('Reviewed')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->where('attendances.needs_review', true),
+                        false: fn (Builder $query): Builder => $query->where('attendances.needs_review', false),
+                    ),
             ]);
     }
 
@@ -384,11 +425,7 @@ class StaffAttendanceResource extends BaseResource
             return false;
         }
 
-        if ($user->hasAnyRole([
-            DefaultRole::SUPER_ADMIN->value,
-            DefaultRole::ADMIN->value,
-            DefaultRole::GYM_OWNER->value,
-        ])) {
+        if ($user->hasAnyRole(DefaultRole::elevatedRoleValues())) {
             return true;
         }
 
@@ -428,7 +465,7 @@ class StaffAttendanceResource extends BaseResource
      * punch to the shared creator: the session subject type must be User, not
      * the read-only StaffAttendanceSummary projection.
      */
-    private static function manualPunch(StaffAttendanceSummary $record, string $direction, mixed $punchTime): void
+    private static function manualPunch(StaffAttendanceSummary $record, AttendancePunchStatus $status, mixed $punchTime): void
     {
         $staff = User::query()->findOrFail($record->getKey());
         $gymId = (int) Filament::getTenant()?->id;
@@ -436,7 +473,7 @@ class StaffAttendanceResource extends BaseResource
         resolve(ManualAttendancePunchService::class)->punch(
             subject: $staff,
             gymId: $gymId,
-            direction: $direction,
+            status: $status,
             punchTime: $punchTime === null ? now() : Carbon::parse((string) $punchTime),
         );
     }

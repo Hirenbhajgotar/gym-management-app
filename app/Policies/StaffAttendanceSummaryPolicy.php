@@ -22,11 +22,7 @@ class StaffAttendanceSummaryPolicy extends BasePolicy
      */
     public function before(User $user, string $ability): ?bool
     {
-        if ($user->hasAnyRole([
-            DefaultRole::SUPER_ADMIN->value,
-            DefaultRole::ADMIN->value,
-            DefaultRole::GYM_OWNER->value,
-        ])) {
+        if ($user->hasAnyRole(DefaultRole::elevatedRoleValues())) {
             return true;
         }
 
@@ -36,10 +32,6 @@ class StaffAttendanceSummaryPolicy extends BasePolicy
     public function viewAny(User $user): bool
     {
         return $user->can(static::getPermissionName('view_any'))
-            || $user->hasAnyRole([
-                DefaultRole::SUPER_ADMIN->value,
-                DefaultRole::ADMIN->value,
-                DefaultRole::GYM_OWNER->value,
-            ]);
+            || $user->hasAnyRole(DefaultRole::elevatedRoleValues());
     }
 }

@@ -297,7 +297,7 @@ class StaffBiometricEnrollmentTest extends TestCase
     }
 
     #[Test]
-    public function the_enrollment_row_action_records_consent_before_queuing_a_staff_grant(): void
+    public function an_operator_cannot_fabricate_consent_from_the_enrollment_form(): void
     {
         $this->actingAs($this->owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -310,10 +310,10 @@ class StaffBiometricEnrollmentTest extends TestCase
                 'consent_confirmed' => true,
             ]);
 
-        $this->assertDatabaseHas('biometric_consents', ['gym_id' => $this->gym->id, 'user_id' => $this->manager->id, 'revoked_at' => null]);
-        $this->assertDatabaseHas('biometric_templates', ['gym_id' => $this->gym->id, 'user_id' => $this->manager->id]);
-        $command = AdmsDeviceCommand::query()->where('device_id', $this->device->id)->where('command_type', 'user_add')->firstOrFail();
-        $this->assertSame(14, $command->command_payload['Privilege']);
+        // Consent is personal: an operator ticking a box must never record it.
+        $this->assertDatabaseMissing('biometric_consents', ['gym_id' => $this->gym->id, 'user_id' => $this->manager->id]);
+        $this->assertDatabaseMissing('biometric_templates', ['gym_id' => $this->gym->id, 'user_id' => $this->manager->id]);
+        $this->assertDatabaseMissing('adms_device_commands', ['device_id' => $this->device->id, 'command_type' => 'user_add']);
     }
 
     #[Test]

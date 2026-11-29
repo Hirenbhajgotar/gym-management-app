@@ -26,11 +26,8 @@ class UserPolicy extends BasePolicy
         }
 
         if (! $user->hasAnyRole([
-            DefaultRole::SUPER_ADMIN->value,
-            DefaultRole::ADMIN->value,
-            DefaultRole::GYM_OWNER->value,
-            DefaultRole::MANAGER->value,
-            DefaultRole::RECEPTIONIST->value,
+            ...DefaultRole::elevatedRoleValues(),
+            ...DefaultRole::staffRoleValues(),
         ])) {
             return false;
         }
