@@ -12,7 +12,6 @@ use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Wi
 use App\Filament\BaseResources\BaseResource;
 use App\Models\Attendances;
 use App\Models\StaffAttendanceSummary;
-use App\Models\Trainer;
 use App\Models\User;
 use App\Services\AttendanceCorrectionService;
 use App\Services\ReportCacheService;
@@ -347,15 +346,8 @@ class StaffAttendanceResource extends BaseResource
 
         $query = \App\Models\Attendances::query()
             ->where('gym_id', $gymId)
-            ->where(function (Builder $query) use ($subjects): void {
-                $query->where(function (Builder $query) use ($subjects): void {
-                    $query->where('attendanceable_type', \App\Models\User::class)
-                        ->whereIn('attendanceable_id', $subjects['user_ids']);
-                })->orWhere(function (Builder $query) use ($subjects): void {
-                    $query->where('attendanceable_type', \App\Models\Trainer::class)
-                        ->whereIn('attendanceable_id', $subjects['trainer_ids']);
-                });
-            });
+            ->where('attendanceable_type', \App\Models\User::class)
+            ->whereIn('attendanceable_id', $subjects);
 
         if ($between !== null) {
             $query->whereBetween('created_at', $between);
@@ -404,8 +396,8 @@ class StaffAttendanceResource extends BaseResource
     }
 
     /**
-     * Sessions of this staff identity, including historical trainer-subject
-     * rows folded in through the staged trainer/user link.
+     * Sessions of this staff identity. Historical trainer sessions were folded
+     * onto the linked user by the #392 contract migration.
      *
      * @return array<int|string, string>
      */
@@ -417,26 +409,10 @@ class StaffAttendanceResource extends BaseResource
             return [];
         }
 
-        $trainerIds = Trainer::query()
-            ->where('gym_id', $gym->id)
-            ->whereNotNull('user_id')
-            ->where('user_id', $record->getKey())
-            ->pluck('id')
-            ->all();
-
         return Attendances::query()
             ->where('gym_id', $gym->id)
-            ->where(function (Builder $query) use ($record, $trainerIds): void {
-                $query->where('attendanceable_type', User::class)
-                    ->where('attendanceable_id', $record->getKey());
-
-                if ($trainerIds !== []) {
-                    $query->orWhere(function (Builder $query) use ($trainerIds): void {
-                        $query->where('attendanceable_type', Trainer::class)
-                            ->whereIn('attendanceable_id', $trainerIds);
-                    });
-                }
-            })
+            ->where('attendanceable_type', User::class)
+            ->where('attendanceable_id', $record->getKey())
             ->orderByDesc('check_in_time')
             ->get()
             ->mapWithKeys(fn (Attendances $session): array => [

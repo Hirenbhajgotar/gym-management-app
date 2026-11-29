@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\GymMember;
-use App\Models\Trainer;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Cache\RedisStore;
@@ -264,10 +263,8 @@ class ReportCacheService
             self::WIDGET_ATTENDANCE_STATS . $gymId . ':*',
             self::ATTENDANCE_TAB_COUNTS . $gymId . ':*',
             self::getAttendanceStatsCacheKey($gymId, GymMember::class),
-            self::getAttendanceStatsCacheKey($gymId, Trainer::class),
             self::getAttendanceStatsCacheKey($gymId, User::class),
             self::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
-            self::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
             self::getAttendanceTabCountsCacheKey($gymId, User::class),
             self::STAFF_ATTENDANCE_STATS . $gymId . ':*',
             self::getStaffAttendanceStatsCacheKey($gymId),

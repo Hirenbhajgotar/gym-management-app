@@ -72,7 +72,7 @@ final class StaffAttendancePageTest extends TestCase
         $this->assertContains('role', array_keys($component->instance()->getTable()->getFilters()));
     }
 
-    public function test_trainer_attendance_appears_on_the_staff_page_through_the_mapping(): void
+    public function test_historical_trainer_attendance_appears_on_the_staff_page_after_the_contract_remap(): void
     {
         $this->actingAs($this->actor(DefaultRole::MANAGER, [
             'view_any_attendance', 'view_any_staff_attendance',
@@ -253,7 +253,7 @@ final class StaffAttendancePageTest extends TestCase
 
     private function createSession(User|Trainer $subject, string $from, string $to): Attendances
     {
-        return $subject->attendances()->create([
+        $attendance = $subject->attendances()->create([
             'gym_id' => $this->gym->id,
             'check_in_time' => Date::parse($from),
             'check_out_time' => Date::parse($to),
@@ -261,5 +261,14 @@ final class StaffAttendancePageTest extends TestCase
             'check_in_result' => 'granted',
             ...($subject instanceof User ? ['session_date' => Date::parse($from)->toDateString()] : []),
         ]);
+
+        if ($subject instanceof Trainer) {
+            $migration = require database_path(
+                'migrations/2026_11_29_100000_remap_historical_trainer_attendance_to_users.php'
+            );
+            $migration->up();
+        }
+
+        return $attendance;
     }
 }
