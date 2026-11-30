@@ -32,7 +32,7 @@
     <h1>Biometric Data Consent</h1>
     <p class="gym-name">{{ $gym->name }}</p>
 
-    <p>Dear <span class="member-name">{{ $gymMember->name }}</span>,</p>
+    <p>Dear <span class="member-name">{{ $gymMember->name ?? ($staff->name ?? '') }}</span>,</p>
 
     <div class="section">
         <h2>Why we collect biometric data</h2>
@@ -71,8 +71,13 @@
     <form method="POST" action="{{ route('biometric.consent.store', request()->query()) }}">
         @csrf
 
-        <input type="hidden" name="gym_member_id" value="{{ $gymMember->id }}">
-        <input type="hidden" name="gym_id" value="{{ $gymMember->gym_id }}">
+        @if (($staff ?? null) !== null)
+            <input type="hidden" name="staff_user_id" value="{{ $staff->id }}">
+            <input type="hidden" name="gym_id" value="{{ $gym->id }}">
+        @else
+            <input type="hidden" name="gym_member_id" value="{{ $gymMember->id }}">
+            <input type="hidden" name="gym_id" value="{{ $gymMember->gym_id }}">
+        @endif
 
         <div class="consent-box">
             <label>

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource\Pages;
 
 use App\Enums\DefaultRole;
-use App\Exports\StaffAttendanceReportExport;
 use App\Filament\Admin\Clusters\Attendances\Resources\StaffAttendanceResource;
 use App\Models\Gym;
+use App\Services\StaffAttendanceExportService;
+use App\Services\StaffAttendanceService;
 use App\Traits\ListensToAttendanceStatsUpdates;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -16,8 +17,6 @@ use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
-use Maatwebsite\Excel\Excel;
-use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
 
 class ListStaffAttendances extends ListRecords
 {
@@ -56,6 +55,15 @@ class ListStaffAttendances extends ListRecords
         );
     }
 
+    private function canExport(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null
+            && ($user->hasAnyRole(DefaultRole::elevatedRoleValues())
+                || $user->can('export_staff_attendance'));
+    }
+
     private function filterDate(mixed $filter): ?Carbon
     {
         $value = $this->filterValue($filter, 'date');
@@ -74,20 +82,38 @@ class ListStaffAttendances extends ListRecords
                 ->label('Export CSV')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->visible(fn (): bool => (bool) (auth()->user()?->can('export_staff_attendance') ?? false))
+                ->visible(fn (): bool => $this->canExport())
                 ->action(function () {
                     $gym = Filament::getTenant();
                     abort_unless($gym !== null, 404);
 
-                    return ExcelFacade::download(
-                        new StaffAttendanceReportExport(
-                            $gym,
-                            $this->csvFilters(),
-                            StaffAttendanceResource::selfScopedViewerId()
-                        ),
-                        'staff-attendance-report.csv',
-                        Excel::CSV
+                    resolve(StaffAttendanceExportService::class)->sendCsv(
+                        $gym,
+                        $this->csvFilters(),
+                        StaffAttendanceResource::selfScopedViewerId()
                     );
+                }),
+
+            Action::make('export_staff_attendance_pdf')
+                ->label('Export PDF')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('gray')
+                ->visible(fn (): bool => $this->canExport())
+                ->action(function () {
+                    $gym = Filament::getTenant();
+                    abort_unless($gym !== null, 404);
+
+                    $filters = $this->csvFilters();
+                    $rows = resolve(StaffAttendanceService::class)->summaries(
+                        $gym,
+                        $filters['staff_user_id'] !== null ? (int) $filters['staff_user_id'] : null,
+                        $filters['role'],
+                        $filters['from'] !== null ? Carbon::parse((string) $filters['from']) : null,
+                        $filters['to'] !== null ? Carbon::parse((string) $filters['to']) : null,
+                        StaffAttendanceResource::selfScopedViewerId()
+                    );
+
+                    resolve(StaffAttendanceExportService::class)->sendPdf($gym, $rows->all(), $filters);
                 }),
         ];
     }
@@ -141,23 +167,23 @@ class ListStaffAttendances extends ListRecords
 
         return [
             'today' => Tab::make('Today')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween(
-                    'attendances.created_at',
-                    [Date::today(), Date::today()->copy()->endOfDay()]
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereRaw(
+                    StaffAttendanceService::sessionDateSql('attendances') . ' = ?',
+                    [Date::today()->toDateString()]
                 ))
                 ->badge($counts['today']),
 
             'week' => Tab::make('This Week')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween(
-                    'attendances.created_at',
-                    [Date::now()->startOfWeek(), Date::now()->endOfWeek()]
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereRaw(
+                    StaffAttendanceService::sessionDateSql('attendances') . ' BETWEEN ? AND ?',
+                    [Date::now()->startOfWeek()->toDateString(), Date::now()->endOfWeek()->toDateString()]
                 ))
                 ->badge($counts['week']),
 
             'month' => Tab::make('This Month')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereBetween(
-                    'attendances.created_at',
-                    [Date::now()->startOfMonth(), Date::now()->endOfMonth()]
+                ->modifyQueryUsing(fn (Builder $query) => $query->whereRaw(
+                    StaffAttendanceService::sessionDateSql('attendances') . ' BETWEEN ? AND ?',
+                    [Date::now()->startOfMonth()->toDateString(), Date::now()->endOfMonth()->toDateString()]
                 ))
                 ->badge($counts['month']),
 

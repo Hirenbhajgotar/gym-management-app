@@ -91,7 +91,9 @@ class StaffAttendanceResource extends BaseResource
      */
     public static function getEloquentQuery(?Carbon $from = null, ?Carbon $to = null): Builder
     {
-        $query = parent::getEloquentQuery();
+        // Tenant scope is applied inside StaffAttendanceService so a trainer
+        // linked through the roster (without a gym_user pivot) is included too.
+        $query = StaffAttendanceSummary::query();
 
         $gym = Filament::getTenant();
 
@@ -368,7 +370,9 @@ class StaffAttendanceResource extends BaseResource
     {
         $viewer = auth()->user();
 
-        if ($viewer === null || $viewer->can('view_any_staff_attendance')) {
+        if ($viewer === null
+            || $viewer->can('view_any_staff_attendance')
+            || $viewer->hasAnyRole(DefaultRole::elevatedRoleValues())) {
             return null;
         }
 
@@ -391,7 +395,10 @@ class StaffAttendanceResource extends BaseResource
             ->whereIn('attendanceable_id', $subjects);
 
         if ($between !== null) {
-            $query->whereBetween('created_at', $between);
+            $query->whereRaw(
+                StaffAttendanceService::sessionDateSql('attendances') . ' BETWEEN ? AND ?',
+                [$between[0]->toDateString(), $between[1]->toDateString()]
+            );
         }
 
         return $query->count();

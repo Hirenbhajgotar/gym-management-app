@@ -9,6 +9,7 @@ use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\GymSetting;
 use App\Models\StaffAttendanceSummary;
+use App\Models\Trainer;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,10 +41,12 @@ class StaffAttendanceService
         $staffRoles = DefaultRole::staffRoleValues();
 
         $users = User::query()
-            ->whereHas('gyms', function ($query) use ($gym, $staffRoles): void {
-                $query->where('gyms.id', $gym->id)
-                    ->where('gym_user.active', true)
-                    ->whereIn('gym_user.role', $staffRoles);
+            ->where(function ($query) use ($gym, $staffRoles): void {
+                $query->whereHas('gyms', function ($query) use ($gym, $staffRoles): void {
+                    $query->where('gyms.id', $gym->id)
+                        ->where('gym_user.active', true)
+                        ->whereIn('gym_user.role', $staffRoles);
+                })->orWhereHas('trainers', fn ($query) => $query->where('gym_id', $gym->id));
             })
             ->with([
                 'gyms' => fn ($query) => $query->where('gyms.id', $gym->id),
@@ -51,12 +54,19 @@ class StaffAttendanceService
             ])
             ->get();
 
-        return $users->filter(function (User $user): bool {
+        return $users->filter(function (User $user) use ($gym): bool {
             if ($user->hasAnyRole(DefaultRole::elevatedRoleValues())) {
                 return false;
             }
 
-            return $this->primaryRole($user) !== null;
+            if ($this->primaryRole($user) !== null) {
+                return true;
+            }
+
+            return Trainer::query()
+                ->where('gym_id', $gym->id)
+                ->where('user_id', $user->id)
+                ->exists();
         })->keyBy('id');
     }
 
@@ -130,10 +140,21 @@ class StaffAttendanceService
             ->selectRaw('staff_user_id, COUNT(*) as days_present')
             ->groupBy('staff_user_id');
 
-        $query->join('gym_user', 'gym_user.user_id', '=', 'users.id')
-            ->where('gym_user.gym_id', $gym->id)
-            ->where('gym_user.active', true)
-            ->whereIn('gym_user.role', $staffRoles)
+        $query->leftJoin('gym_user', function (JoinClause $join) use ($gym, $staffRoles): void {
+            $join->on('gym_user.user_id', '=', 'users.id')
+                ->where('gym_user.gym_id', $gym->id)
+                ->where('gym_user.active', true)
+                ->whereIn('gym_user.role', $staffRoles);
+        })
+            ->where(function ($query) use ($gym, $staffRoles): void {
+                $query->whereIn('gym_user.role', $staffRoles)
+                    ->orWhereExists(function ($query) use ($gym): void {
+                        $query->selectRaw('1')
+                            ->from('trainers')
+                            ->whereColumn('trainers.user_id', 'users.id')
+                            ->where('trainers.gym_id', $gym->id);
+                    });
+            })
             ->leftJoin('attendances', function (JoinClause $join) use ($gym, $from, $to): void {
                 $join->whereRaw('attendances.gym_id = ?', [$gym->id])
                     ->whereRaw('attendances.check_in_time IS NOT NULL')
@@ -155,7 +176,7 @@ class StaffAttendanceService
                 $join->on('present_day_counts.staff_user_id', '=', 'users.id');
             })
             ->selectRaw(
-                'users.*, gym_user.role as staff_role, '
+                "users.*, COALESCE(gym_user.role, '" . DefaultRole::TRAINER->value . "') as staff_role, "
                 . 'COUNT(DISTINCT attendances.id) as session_count, '
                 . 'ROUND(COALESCE(SUM(' . $workedMinutes . '), 0) / 60, 2) as worked_hours, '
                 . 'ROUND(COALESCE(SUM(' . $workedMinutes . '), 0) / 60 '
@@ -236,7 +257,7 @@ class StaffAttendanceService
                 strtolower((string) $user->name),
                 $user->id,
             ]
-        )->map(function (User $user) use ($byUser, $minimumMinutes): array {
+        )->map(function (User $user) use ($byUser, $minimumMinutes, $from, $to): array {
             /** @var Collection<int, Attendances> $rows */
             $rows = $byUser->get($user->id, new Collection());
 
@@ -259,12 +280,27 @@ class StaffAttendanceService
                 ->filter(fn (float $minutes): bool => self::meetsPresentDayMinimum($minutes, $minimumMinutes))
                 ->count();
 
+            $absentDays = 0;
+            if ($from !== null && $to !== null) {
+                for ($date = $from->copy()->startOfDay(); $date->lte($to); $date->addDay()) {
+                    if ($date->dayOfWeek === Carbon::SUNDAY) {
+                        continue;
+                    }
+
+                    $dateString = $date->toDateString();
+                    if (! array_key_exists($dateString, $completedByDate)) {
+                        $absentDays++;
+                    }
+                }
+            }
+
             return [
                 'user_id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $this->primaryRole($user)?->value,
                 'days_present' => $daysPresent,
+                'absent_days' => $absentDays,
                 'worked_hours' => $workedHours,
                 'average_hours_per_session' => $sessionCount > 0
                     ? round($workedHours / $sessionCount, 2)
@@ -336,7 +372,7 @@ class StaffAttendanceService
             . $alias . '.check_out_time))';
     }
 
-    private static function sessionDateSql(string $alias): string
+    public static function sessionDateSql(string $alias): string
     {
         return 'COALESCE(' . $alias . '.session_date, DATE(' . $alias . '.check_in_time))';
     }

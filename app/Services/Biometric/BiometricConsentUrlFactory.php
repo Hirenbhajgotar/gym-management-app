@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Biometric;
 
+use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 
@@ -66,6 +68,23 @@ final class BiometricConsentUrlFactory
             [
                 'gym_member_id' => $member->id,
                 'gym_id' => $member->gym_id,
+                'minted_at' => now()->timestamp,
+            ]
+        );
+    }
+
+    /**
+     * Mint a signed consent URL for a staff member. The gym is read from the
+     * staff identity's active tenant rather than from a caller-supplied value.
+     */
+    public static function makeForStaff(User $staff, Gym $gym): string
+    {
+        return URL::temporarySignedRoute(
+            'biometric.consent.show',
+            self::expiresAt(),
+            [
+                'staff_user_id' => $staff->id,
+                'gym_id' => $gym->id,
                 'minted_at' => now()->timestamp,
             ]
         );

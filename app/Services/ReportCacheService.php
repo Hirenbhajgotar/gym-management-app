@@ -138,7 +138,7 @@ class ReportCacheService
      */
     public static function getAttendanceTrendCacheKey(?int $gymId, ?array $filters = null): string
     {
-        return self::WIDGET_ATTENDANCE_TREND . $gymId . ':' . self::filterHash($filters);
+        return self::WIDGET_ATTENDANCE_TREND . $gymId . ':member:' . self::filterHash($filters);
     }
 
     /**
@@ -148,7 +148,7 @@ class ReportCacheService
      */
     public static function getAttendanceHeatmapCacheKey(?int $gymId, ?array $filters = null): string
     {
-        return self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':' . self::filterHash($filters);
+        return self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':member:' . self::filterHash($filters);
     }
 
     /**
@@ -257,6 +257,7 @@ class ReportCacheService
         $patterns = [
             self::ATTENDANCE_STATS . $gymId . ':*',
             self::ATTENDANCE_SUMMARY . $gymId . ':*',
+            'reports:member_attendance_summary:gym:' . $gymId . ':*',
             self::HOURLY_DISTRIBUTION . $gymId . ':*',
             self::WIDGET_ATTENDANCE_TREND . $gymId . ':*',
             self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':*',

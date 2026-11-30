@@ -16,7 +16,7 @@
     <div class="icon">✓</div>
     <h1>Consent Recorded</h1>
     <p>
-        Thank you, <strong>{{ $gymMember->name }}</strong>.<br>
+        Thank you, <strong>{{ $gymMember->name ?? ($staff->name ?? '') }}</strong>.<br>
         Your biometric consent has been recorded for {{ $gym->name }}.
     </p>
     <p>

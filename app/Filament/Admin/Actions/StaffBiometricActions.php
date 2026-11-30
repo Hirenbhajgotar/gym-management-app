@@ -315,6 +315,7 @@ class StaffBiometricActions
         }
 
         if ($record instanceof Trainer) {
+            $record->loadMissing('user');
             $user = $record->user;
 
             return $user instanceof User ? $user : null;

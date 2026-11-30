@@ -58,6 +58,33 @@ class TrainerIdentityService
     }
 
     /**
+     * Link one trainer roster row to a user identity. Used when a new trainer
+     * is created so its credential actions are available immediately, without
+     * waiting for the manual backfill command. Idempotent for linked trainers.
+     */
+    public function linkTrainer(Trainer $trainer): bool
+    {
+        if ($trainer->user_id !== null) {
+            return true;
+        }
+
+        $trainer->loadMissing('gym');
+
+        $stats = [
+            'linked_existing' => 0,
+            'reused_existing' => 0,
+            'users_created' => 0,
+            'roles_assigned' => 0,
+            'skipped_no_email' => 0,
+            'already_linked' => 0,
+        ];
+
+        DB::transaction(fn () => $this->backfillTrainer($trainer, false, $stats));
+
+        return $trainer->fresh()->user_id !== null;
+    }
+
+    /**
      * @param  array{linked_existing: int, reused_existing: int, users_created: int, roles_assigned: int, skipped_no_email: int, already_linked: int}  $stats
      */
     private function backfillTrainer(Trainer $trainer, bool $dryRun, array &$stats): void

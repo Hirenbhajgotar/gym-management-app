@@ -286,6 +286,19 @@ class Attendances extends Model
     }
 
     /**
+     * Restrict a query to gym-member attendance only. Staff attendance shares
+     * the same records under a User subject, so member reports must filter on
+     * the polymorphic type explicitly.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function memberSubject(Builder $query): void
+    {
+        $query->where('attendanceable_type', GymMember::class);
+    }
+
+    /**
      * @param  Builder<self>  $query
      */
     // Scope for active attendance (checked in but not checked out)

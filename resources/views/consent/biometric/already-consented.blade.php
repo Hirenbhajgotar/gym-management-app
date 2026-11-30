@@ -14,7 +14,7 @@
 <body>
     <h1>Consent Already Recorded</h1>
     <p>
-        <strong>{{ $gymMember->name }}</strong>, your biometric consent
+        <strong>{{ $gymMember->name ?? ($staff->name ?? '') }}</strong>, your biometric consent
         for {{ $gym->name }} has already been recorded.
     </p>
     <p>
