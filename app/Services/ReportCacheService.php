@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\GymMember;
-use App\Models\Trainer;
+use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Cache\RedisStore;
 use Illuminate\Support\Facades\Cache;
@@ -113,6 +113,12 @@ class ReportCacheService
 
     public const ATTENDANCE_TAB_COUNTS = 'attendance:tab_counts:gym:';
 
+    /**
+     * Staff attendance overview. Kept here (not in the widget) so the
+     * attendance observer is the single invalidation seam for staff figures.
+     */
+    public const STAFF_ATTENDANCE_STATS = 'staff_attendance:stats:gym:';
+
     // Cache key for gym health score
     public const GYM_HEALTH_SCORE = 'gym:health_score:';
 
@@ -132,7 +138,7 @@ class ReportCacheService
      */
     public static function getAttendanceTrendCacheKey(?int $gymId, ?array $filters = null): string
     {
-        return self::WIDGET_ATTENDANCE_TREND . $gymId . ':' . self::filterHash($filters);
+        return self::WIDGET_ATTENDANCE_TREND . $gymId . ':member:' . self::filterHash($filters);
     }
 
     /**
@@ -142,7 +148,7 @@ class ReportCacheService
      */
     public static function getAttendanceHeatmapCacheKey(?int $gymId, ?array $filters = null): string
     {
-        return self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':' . self::filterHash($filters);
+        return self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':member:' . self::filterHash($filters);
     }
 
     /**
@@ -151,6 +157,14 @@ class ReportCacheService
     public static function getAttendanceStatsCacheKey(?int $gymId, string $attendanceableType): string
     {
         return self::WIDGET_ATTENDANCE_STATS . $gymId . ':' . md5($attendanceableType);
+    }
+
+    /**
+     * Build the gym-scoped cache key for the staff attendance overview figures.
+     */
+    public static function getStaffAttendanceStatsCacheKey(?int $gymId): string
+    {
+        return self::STAFF_ATTENDANCE_STATS . $gymId;
     }
 
     /**
@@ -243,15 +257,18 @@ class ReportCacheService
         $patterns = [
             self::ATTENDANCE_STATS . $gymId . ':*',
             self::ATTENDANCE_SUMMARY . $gymId . ':*',
+            'reports:member_attendance_summary:gym:' . $gymId . ':*',
             self::HOURLY_DISTRIBUTION . $gymId . ':*',
             self::WIDGET_ATTENDANCE_TREND . $gymId . ':*',
             self::WIDGET_ATTENDANCE_HEATMAP . $gymId . ':*',
             self::WIDGET_ATTENDANCE_STATS . $gymId . ':*',
             self::ATTENDANCE_TAB_COUNTS . $gymId . ':*',
             self::getAttendanceStatsCacheKey($gymId, GymMember::class),
-            self::getAttendanceStatsCacheKey($gymId, Trainer::class),
+            self::getAttendanceStatsCacheKey($gymId, User::class),
             self::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
-            self::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
+            self::getAttendanceTabCountsCacheKey($gymId, User::class),
+            self::STAFF_ATTENDANCE_STATS . $gymId . ':*',
+            self::getStaffAttendanceStatsCacheKey($gymId),
         ];
 
         $this->clearCachePatterns($patterns);
@@ -374,6 +391,16 @@ class ReportCacheService
         $this->invalidateInsights($gymId);
         $this->invalidateGymHealthScore($gymId);
         $this->invalidateCohortData($gymId);
+    }
+
+    /**
+     * Refresh the staff overview after a policy change such as the present-day
+     * minimum-hours setting. The figure is cached with Cache::flexible(), so the
+     * metadata key must be forgotten together with the value.
+     */
+    public function invalidateStaffAttendanceOverview(int $gymId): void
+    {
+        $this->forgetFlexibleCache(self::getStaffAttendanceStatsCacheKey($gymId));
     }
 
     /**

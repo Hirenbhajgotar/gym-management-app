@@ -6,6 +6,8 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\Currency;
 use App\Filament\Actions\ExportBulkAction;
+use App\Filament\Admin\Actions\StaffBiometricActions;
+use App\Filament\Admin\Actions\StaffBiometricConsentActions;
 use App\Filament\Admin\Resources\TrainerResource\Pages\CreateTrainer;
 use App\Filament\Admin\Resources\TrainerResource\Pages\EditTrainer;
 use App\Filament\Admin\Resources\TrainerResource\Pages\ManageTrainers;
@@ -24,6 +26,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Form;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
@@ -51,7 +54,7 @@ class TrainerResource extends BaseResource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['members.payments'])
+            ->with(['user', 'members.payments'])
             ->withCount('members');
     }
 
@@ -229,6 +232,14 @@ class TrainerResource extends BaseResource
                     ->searchable(),
                 TextColumn::make('email')
                     ->searchable(),
+
+                TextColumn::make('consent_link')
+                    ->label('Consent Link')
+                    ->state(fn (mixed $record): ?string => StaffBiometricConsentActions::consentLinkState($record))
+                    ->visible(fn (mixed $record): bool => StaffBiometricConsentActions::canManage($record))
+                    ->copyable()
+                    ->copyMessage('Consent link copied')
+                    ->icon('heroicon-o-link'),
                 TextColumn::make('specialization'),
                 TextColumn::make('experience_years')
                     ->label('Experience (Years)'),
@@ -268,6 +279,13 @@ class TrainerResource extends BaseResource
             ->actions([
                 EditAction::make(),
                 DeleteAction::make(),
+                ActionGroup::make([
+                    ...StaffBiometricActions::all(),
+                    StaffBiometricConsentActions::request(),
+                    StaffBiometricConsentActions::copyLink(),
+                ])
+                    ->label('Staff Credentials')
+                    ->icon('heroicon-o-finger-print'),
             ])
             ->bulkActions([
                 BulkActionGroup::make([

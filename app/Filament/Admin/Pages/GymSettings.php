@@ -10,6 +10,8 @@ use App\Filament\BasePages\BasePage;
 use App\Models\GymSetting;
 use App\Models\Payment;
 use App\Services\InvoiceService;
+use App\Services\ReportCacheService;
+use App\Services\StaffAttendanceService;
 use App\Traits\HasTenantAccess;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -80,6 +82,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
             ->pluck('value', 'key')
             ->all();
 
+        // `fill()` replaces the whole state, so a field default alone does not
+        // survive when the gym has no row for the key yet.
+        $settings[StaffAttendanceService::PRESENT_DAY_MIN_HOURS_KEY] ??= StaffAttendanceService::DEFAULT_PRESENT_DAY_MIN_HOURS;
+
         $this->form->fill(
             collect($settings)
                 ->map(function ($value) {
@@ -104,6 +110,7 @@ class GymSettings extends BasePage implements HasActions, HasForms
                 ->tabs([
                     $this->getNotificationTab(),
                     $this->getMembershipTab(),
+                    $this->getAttendanceTab(),
                 ])
                 ->columnSpanFull()
                 ->persistTab()
@@ -372,6 +379,14 @@ class GymSettings extends BasePage implements HasActions, HasForms
                         Toggle::make('send_attendance_summary')
                             ->label('Send Daily Attendance Summary')
                             ->default(false),
+
+                        TextInput::make(StaffAttendanceService::PRESENT_DAY_MIN_HOURS_KEY)
+                            ->label('Minimum worked hours for a staff present day')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(24)
+                            ->default(StaffAttendanceService::DEFAULT_PRESENT_DAY_MIN_HOURS)
+                            ->helperText('Completed staff sessions must total at least these hours on a calendar date to count as a present day.'),
                     ])
                     ->columns(2),
             ]);
@@ -388,6 +403,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
         foreach ($data as $key => $value) {
             $this->saveSetting($gym->id, $key, $value);
         }
+
+        // Present-day figures are cached; a changed policy must not leave the
+        // staff overview (or the page built from it) showing the old threshold.
+        resolve(ReportCacheService::class)->invalidateStaffAttendanceOverview($gym->id);
 
         Notification::make()
             ->title('Settings saved successfully!')

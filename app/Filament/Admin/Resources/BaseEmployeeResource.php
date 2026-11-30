@@ -7,6 +7,7 @@ namespace App\Filament\Admin\Resources;
 use App\Enums\Currency;
 use App\Enums\GenderEnum;
 use App\Enums\MaritalStatusEnum;
+use App\Filament\Admin\Actions\StaffBiometricConsentActions;
 use App\Filament\BaseResources\BaseResource;
 use App\Forms\Components\AddressForm;
 use App\Models\User;
@@ -187,6 +188,14 @@ abstract class BaseEmployeeResource extends BaseResource
                     ->copyable()
                     ->copyMessage('Email copied successfully')
                     ->icon('heroicon-o-envelope'),
+
+                TextColumn::make('consent_link')
+                    ->label('Consent Link')
+                    ->state(fn (mixed $record): ?string => StaffBiometricConsentActions::consentLinkState($record))
+                    ->visible(fn (mixed $record): bool => StaffBiometricConsentActions::canManage($record))
+                    ->copyable()
+                    ->copyMessage('Consent link copied')
+                    ->icon('heroicon-o-link'),
 
                 ToggleColumn::make('email_verified_at')
                     ->label('Email Verified')

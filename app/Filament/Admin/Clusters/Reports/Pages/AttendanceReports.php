@@ -88,19 +88,19 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
     public function getSummaryStats(): array
     {
         $gymId = $this->getGymId();
-        $cacheKey = $this->getReportCacheKey('attendance_summary', $this->filters);
+        $cacheKey = $this->getReportCacheKey('member_attendance_summary', $this->filters);
 
         return Cache::flexible($cacheKey, [now()->addMinutes(5), now()->addMinutes(15)], function () use ($gymId) {
             $startDate = $this->filters['start_date'];
             $endDate = $this->filters['end_date'];
 
             // Total check-ins in period
-            $totalCheckIns = Attendances::query()->where('gym_id', $gymId)
+            $totalCheckIns = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->count();
 
             // Unique members who checked in
-            $uniqueMembers = Attendances::query()->where('gym_id', $gymId)
+            $uniqueMembers = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->distinct('attendanceable_id')
                 ->count('attendanceable_id');
@@ -112,17 +112,17 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
             $avgDaily = $daysInRange > 0 ? round($totalCheckIns / $daysInRange, 1) : 0;
 
             // Today's stats
-            $todayCheckIns = Attendances::query()->where('gym_id', $gymId)
+            $todayCheckIns = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereDate('check_in_time', today())
                 ->count();
 
-            $currentlyIn = Attendances::query()->where('gym_id', $gymId)
+            $currentlyIn = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereDate('check_in_time', today())
                 ->where('status', AttendanceStatus::Present)
                 ->count();
 
             // Peak hour (most common check-in hour)
-            $peakHour = Attendances::query()->where('gym_id', $gymId)
+            $peakHour = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->selectRaw('HOUR(check_in_time) as hour, COUNT(*) as count')
                 ->groupBy('hour')
@@ -130,7 +130,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
                 ->first();
 
             // Peak day of week
-            $peakDay = Attendances::query()->where('gym_id', $gymId)
+            $peakDay = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->selectRaw('DAYOFWEEK(check_in_time) as day, COUNT(*) as count')
                 ->groupBy('day')
@@ -138,7 +138,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
                 ->first();
 
             // Average session duration (check-in to check-out)
-            $avgDuration = Attendances::query()->where('gym_id', $gymId)
+            $avgDuration = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->whereNotNull('check_out_time')
                 ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, check_in_time, check_out_time)) as avg_minutes')
@@ -163,10 +163,10 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
     public function getHourlyDistribution(): array
     {
         $gymId = $this->getGymId();
-        $cacheKey = ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':' . today()->format('Y-m-d');
+        $cacheKey = ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':member:' . today()->format('Y-m-d');
 
         return Cache::flexible($cacheKey, [now()->addMinutes(5), now()->addMinutes(15)], function () use ($gymId) {
-            $distribution = Attendances::query()->where('gym_id', $gymId)
+            $distribution = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereDate('check_in_time', today())
                 ->selectRaw('HOUR(check_in_time) as hour, COUNT(*) as count')
                 ->groupBy('hour')
@@ -248,7 +248,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
         $endDate = $this->filters['end_date'] ?? now()->format('Y-m-d');
         $gymId = $this->getGymId();
 
-        return Attendances::query()->where('gym_id', $gymId)
+        return Attendances::query()->where('gym_id', $gymId)->memberSubject()
             ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
             ->selectRaw('DATE(check_in_time) as date, COUNT(*) as count')
             ->groupBy('date')
@@ -272,7 +272,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
         $endDate = $this->filters['end_date'] ?? now()->format('Y-m-d');
         $gymId = $this->getGymId();
 
-        $weeklyData = Attendances::query()->where('gym_id', $gymId)
+        $weeklyData = Attendances::query()->where('gym_id', $gymId)->memberSubject()
             ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
             ->selectRaw('DAYOFWEEK(check_in_time) as day, COUNT(*) as count')
             ->groupBy('day')
@@ -298,7 +298,7 @@ class AttendanceReports extends BasePage implements HasForms, ShareableReport
         $endDate = $this->filters['end_date'] ?? now()->format('Y-m-d');
         $gymId = $this->getGymId();
 
-        $monthlyData = Attendances::query()->where('gym_id', $gymId)
+        $monthlyData = Attendances::query()->where('gym_id', $gymId)->memberSubject()
             ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
             ->selectRaw("DATE_FORMAT(check_in_time, '%Y-%m') as month, COUNT(*) as total")
             ->groupBy('month')

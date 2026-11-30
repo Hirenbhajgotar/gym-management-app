@@ -8,6 +8,8 @@ use App\Enums\Currency;
 use App\Enums\DefaultRole;
 use App\Filament\Actions\ExportAction;
 use App\Filament\Actions\ImportAction;
+use App\Filament\Admin\Actions\StaffBiometricActions;
+use App\Filament\Admin\Actions\StaffBiometricConsentActions;
 use App\Filament\Admin\Clusters\Permissions\Pages\ManagerPermissionsPage;
 use App\Filament\Admin\Resources\ManagerResource\Pages\CreateManager;
 use App\Filament\Admin\Resources\ManagerResource\Pages\EditManager;
@@ -18,6 +20,7 @@ use App\Imports\ManagersImport;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\ViewAction;
@@ -94,6 +97,13 @@ class ManagerResource extends BaseEmployeeResource
             ViewAction::make(),
             EditAction::make(),
             DeleteAction::make(),
+            ActionGroup::make([
+                ...StaffBiometricActions::all(),
+                StaffBiometricConsentActions::request(),
+                StaffBiometricConsentActions::copyLink(),
+            ])
+                ->label('Staff Credentials')
+                ->icon('heroicon-o-finger-print'),
         ];
     }
 

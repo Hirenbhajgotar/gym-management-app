@@ -24,7 +24,8 @@ use RuntimeException;
 
 /**
  * @property int $id
- * @property int $gym_member_id
+ * @property int|null $gym_member_id
+ * @property int|null $user_id
  * @property int $gym_id
  * @property int|null $enrolled_by_device_id
  * @property BiometricTypeEnum $biometric_type
@@ -117,6 +118,7 @@ class BiometricTemplate extends Model
 
     protected $fillable = [
         'gym_member_id',
+        'user_id',
         'gym_id',
         'enrolled_by_device_id',
         'biometric_type',
@@ -178,6 +180,7 @@ class BiometricTemplate extends Model
             'biometric_type' => BiometricTypeEnum::class,
             'deleted_at' => 'datetime',
             'gym_id' => 'integer',
+            'user_id' => 'integer',
         ];
     }
 
@@ -187,6 +190,16 @@ class BiometricTemplate extends Model
     public function gymMember(): BelongsTo
     {
         return $this->belongsTo(GymMember::class, 'gym_member_id');
+    }
+
+    /**
+     * The staff identity this credential belongs to, when it is not a member.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**
@@ -870,14 +883,17 @@ class BiometricTemplate extends Model
 
     /**
      * Helper to resolve the hardware command PIN from a template ref and member ID.
+     *
+     * A staff template has no member id because its ref is the prefixed PIN,
+     * so the fallback accepts null as well.
      */
-    public static function resolveCommandPin(mixed $templateRef, int|string $gymMemberId): string
+    public static function resolveCommandPin(mixed $templateRef, int|string|null $gymMemberId): string
     {
         $rawRef = is_scalar($templateRef) ? (string) $templateRef : '';
 
         return (filled($rawRef) && ! str_starts_with($rawRef, '{'))
             ? $rawRef
-            : (string) $gymMemberId;
+            : (string) ($gymMemberId ?? '');
     }
 
     /**

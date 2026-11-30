@@ -43,7 +43,7 @@ class AttendanceTrendChart extends BaseChartWidget
             $startDate = $this->filters['start_date'] ?? now()->subMonth()->format('Y-m-d');
             $endDate = $this->filters['end_date'] ?? now()->format('Y-m-d');
 
-            $data = Attendances::query()->where('gym_id', $gymId)
+            $data = Attendances::query()->where('gym_id', $gymId)->memberSubject()
                 ->whereBetween('check_in_time', [$startDate, $endDate . ' 23:59:59'])
                 ->selectRaw('DATE(check_in_time) as date, COUNT(*) as count')
                 ->groupBy('date')

@@ -66,7 +66,7 @@ final class AttendanceReportsTest extends TestCase
         $page->manualGymId = $this->gym->id;
         $page->filters = $filters;
 
-        Cache::forget('reports:attendance_summary:gym:' . $this->gym->id . ':' . md5((string) json_encode($filters)));
+        Cache::forget('reports:member_attendance_summary:gym:' . $this->gym->id . ':' . md5((string) json_encode($filters)));
 
         $stats = $page->getSummaryStats();
 
@@ -86,10 +86,44 @@ final class AttendanceReportsTest extends TestCase
         $page->manualGymId = $this->gym->id;
         $page->filters = $filters;
 
-        Cache::forget('reports:attendance_summary:gym:' . $this->gym->id . ':' . md5((string) json_encode($filters)));
+        Cache::forget('reports:member_attendance_summary:gym:' . $this->gym->id . ':' . md5((string) json_encode($filters)));
 
         $stats = $page->getSummaryStats();
 
         $this->assertSame(0.0, $stats['avg_duration_minutes']);
+    }
+
+    public function test_summary_stats_count_only_member_attendance(): void
+    {
+        $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
+        $staff = User::factory()->create();
+
+        foreach ([$member, $staff] as $subject) {
+            Attendances::query()->create([
+                'gym_id' => $this->gym->id,
+                'attendanceable_type' => $subject::class,
+                'attendanceable_id' => $subject->id,
+                'check_in_time' => now()->subHour(),
+                'status' => AttendanceStatus::Present,
+            ]);
+        }
+
+        $filters = [
+            'start_date' => now()->subDays(3)->format('Y-m-d'),
+            'end_date' => now()->format('Y-m-d'),
+        ];
+
+        $page = new AttendanceReports();
+        $page->manualGymId = $this->gym->id;
+        $page->filters = $filters;
+
+        foreach (['attendance_summary', 'member_attendance_summary'] as $prefix) {
+            Cache::forget('reports:' . $prefix . ':gym:' . $this->gym->id . ':' . md5((string) json_encode($filters)));
+        }
+
+        $stats = $page->getSummaryStats();
+
+        $this->assertSame(1, $stats['total_check_ins']);
+        $this->assertSame(1, $stats['unique_members']);
     }
 }

@@ -5,7 +5,7 @@ date: "2026-11-21"
 authors: "Hiren Bhajgotar (Maintainer), Backend Engineer"
 tags: ["architecture", "decision", "biometric", "adms", "attendance", "normalization"]
 supersedes: ""
-superseded_by: ""
+superseded_by: "docs/adr/adr-0019-staff-attendance-sessions.md (staff attendance sessions only; member and trainer rules remain in force)"
 ---
 
 # ADR-0017: Normal-Punch Normalization and Shared Attendance Creator
@@ -13,6 +13,8 @@ superseded_by: ""
 ## Status
 
 **Accepted**
+
+**Superseded in part** by [ADR-0019](adr-0019-staff-attendance-sessions.md) for **staff attendance sessions only**: DEC-003 and DEC-006 no longer apply to a staff member, who may have several attendance sessions in one day. All member and trainer behavior, normal-punch normalization, the shared creator and fail-open semantics governed here remain in force.
 
 ## Context
 

@@ -9,7 +9,7 @@ use App\Events\Reports\AttendanceStatsUpdated;
 use App\Models\Attendances;
 use App\Models\Gym;
 use App\Models\GymMember;
-use App\Models\Trainer;
+use App\Models\User;
 use App\Services\DashboardCacheService;
 use App\Services\ReportCacheService;
 use Illuminate\Support\Facades\Cache;
@@ -93,7 +93,8 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = [
             'widget:attendance_stats:gym:' . $gym->id . ':' . md5(GymMember::class),
-            'widget:attendance_stats:gym:' . $gym->id . ':' . md5(Trainer::class),
+            'widget:attendance_stats:gym:' . $gym->id . ':' . md5(User::class),
+            ReportCacheService::getStaffAttendanceStatsCacheKey($gym->id),
         ];
 
         $this->seedStaleFlexibleCache($keys);
@@ -109,7 +110,7 @@ final class AttendanceCacheInvalidationTest extends TestCase
         $member = GymMember::factory()->create(['gym_id' => $gym->id]);
         $keys = [
             ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, GymMember::class),
-            ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, Trainer::class),
+            ReportCacheService::getAttendanceTabCountsCacheKey($gym->id, User::class),
         ];
 
         $this->seedStaleFlexibleCache($keys);
@@ -175,16 +176,18 @@ final class AttendanceCacheInvalidationTest extends TestCase
         return [
             ReportCacheService::ATTENDANCE_STATS . $gymId . ':2026-11-27',
             ReportCacheService::ATTENDANCE_SUMMARY . $gymId . ':' . $filterHash,
-            ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':2026-11-27',
+            'reports:member_attendance_summary:gym:' . $gymId . ':' . $filterHash,
+            ReportCacheService::HOURLY_DISTRIBUTION . $gymId . ':member:2026-11-27',
             ReportCacheService::INSIGHTS . $gymId,
             ReportCacheService::GYM_HEALTH_SCORE . $gymId,
             DashboardCacheService::ATTENDANCE_STATS . $gymId,
-            'widget:attendance_trend:gym:' . $gymId . ':' . $filterHash,
-            'widget:attendance_heatmap:gym:' . $gymId . ':' . $filterHash,
+            'widget:attendance_trend:gym:' . $gymId . ':member:' . $filterHash,
+            'widget:attendance_heatmap:gym:' . $gymId . ':member:' . $filterHash,
             'widget:attendance_stats:gym:' . $gymId . ':' . md5(GymMember::class),
-            'widget:attendance_stats:gym:' . $gymId . ':' . md5(Trainer::class),
+            'widget:attendance_stats:gym:' . $gymId . ':' . md5(User::class),
             ReportCacheService::getAttendanceTabCountsCacheKey($gymId, GymMember::class),
-            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, Trainer::class),
+            ReportCacheService::getAttendanceTabCountsCacheKey($gymId, User::class),
+            ReportCacheService::getStaffAttendanceStatsCacheKey($gymId),
         ];
     }
 
