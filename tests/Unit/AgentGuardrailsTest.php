@@ -27,6 +27,35 @@ final class AgentGuardrailsTest extends TestCase
     }
 
     #[Test]
+    public function deploy_script_refreshes_the_route_cache(): void
+    {
+        $deploy = (string) file_get_contents(base_path('.scripts/deploy.sh'));
+
+        $this->assertStringContainsString('php artisan route:clear', $deploy);
+        $this->assertStringContainsString('php artisan route:cache', $deploy);
+    }
+
+    #[Test]
+    public function route_cache_uses_fully_qualified_export_controller_actions(): void
+    {
+        \Illuminate\Support\Facades\Artisan::call('route:cache');
+
+        try {
+            $cacheFiles = glob(base_path('bootstrap/cache/routes-*.php')) ?: [];
+            $this->assertNotSame([], $cacheFiles);
+
+            $cached = (string) file_get_contents($cacheFiles[0]);
+            $this->assertStringContainsString(
+                'App\\\\Http\\\\Controllers\\\\ReportExportDownloadController@__invoke',
+                $cached
+            );
+            $this->assertStringNotContainsString("'uses' => 'ReportExportDownloadController@", $cached);
+        } finally {
+            \Illuminate\Support\Facades\Artisan::call('route:clear');
+        }
+    }
+
+    #[Test]
     public function agents_guide_points_to_permissions_navigation_doc(): void
     {
         $agents = (string) file_get_contents(base_path('AGENTS.md'));
