@@ -88,6 +88,7 @@ docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
 - **Before any commit, merge or push**: ask for explicit authorization; leave changes in the working tree until then.
 - **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
 - **Isolated worktrees and subagent batches**: see `docs/agents/worktrees.md` for bootstrap, host test commands, and the two-subagent limit.
+- **Page changes**: when a change touches any page (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` as the **last verification step**, after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. It takes several minutes, which is why it runs last. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
 
 Before Laravel/PHP work: read `.cursor/rules/laravel-boost.mdc` (source of truth for version-specific conventions) and activate the relevant domain skills.
 

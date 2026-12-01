@@ -53,6 +53,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Enables bidirectional terminal synchronization and remote user display name storage.
 
 ### Changed
+- **Page scans now catch server errors across every Filament and non-Filament page.**
+  - A new `PageScanSmokeTest` walks all three Filament panels and the non-Filament GET pages with panel-specific users, tenant context, synthetic records for parameterized routes, and faked external HTTP.
+  - Expected 403, 404, and redirect responses are ignored; an HTTP 500 or unhandled exception fails one aggregated assertion that lists every broken page and the total visited count.
+  - The scan also fails when a parameterized non-Filament GET route is neither special-cased nor explicitly excluded, so new parameterized pages cannot be skipped silently.
+  - Internal quality gate only; no runtime behavior changes.
 - **Agent documentation and CI guardrails tightened.**
   - Worktree documentation now gives the host test command and a fast Windows vendor copy, CI runs a scoped PHPStan check over attendance and report widget code, and agent instructions point to the canonical Laravel Boost rules instead of duplicating them.
 - **Per-Gym Permission Cache Lifecycle & Write-Path Invalidation**:
