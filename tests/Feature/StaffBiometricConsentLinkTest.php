@@ -40,13 +40,24 @@ class StaffBiometricConsentLinkTest extends TestCase
 
         $url = BiometricConsentUrlFactory::makeForStaff($staff, $gym);
 
-        $this->get($url)->assertOk()->assertSee('Trainer Consent');
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Staff Authorization')
+            ->assertSee('Trainer Consent');
 
         $this->post($url, [
             'staff_user_id' => $staff->id,
             'gym_id' => $gym->id,
             'consented' => '1',
-        ])->assertOk();
+        ])
+            ->assertOk()
+            ->assertSee('Consent Recorded')
+            ->assertSee('Trainer Consent');
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Consent Already Recorded')
+            ->assertSee('Trainer Consent');
 
         $this->assertDatabaseHas('biometric_consents', [
             'user_id' => $staff->id,

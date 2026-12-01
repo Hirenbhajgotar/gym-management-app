@@ -1,116 +1,307 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biometric Consent — {{ $gym->name }}</title>
-    <style>
-        body { font-family: sans-serif; max-width: 640px; margin: 40px auto; padding: 20px; color: #111; }
-        h1 { font-size: 22px; margin-bottom: 4px; }
-        .gym-name { color: #666; font-size: 15px; margin-bottom: 32px; }
-        .section { margin-bottom: 24px; }
-        .section h2 { font-size: 16px; margin-bottom: 8px; }
-        .section ul { padding-left: 20px; color: #444; line-height: 1.8; }
-        .consent-box {
-            border: 1px solid #ddd; border-radius: 8px;
-            padding: 20px; margin: 32px 0; background: #f9f9f9;
-        }
-        .consent-box label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
-        .consent-box input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; }
-        button {
-            background: #1a1a1a; color: white; border: none;
-            padding: 12px 28px; border-radius: 6px; font-size: 16px;
-            cursor: pointer; width: 100%;
-        }
-        button:disabled { background: #aaa; cursor: not-allowed; }
-        .member-name { font-weight: 500; }
-        footer { margin-top: 40px; color: #999; font-size: 13px; }
-    </style>
-</head>
-<body>
+@php
+    $isStaff = ($staff ?? null) !== null;
+    $recipientName = $gymMember->name ?? ($staff->name ?? '');
+    $generalErrors = collect($errors->getMessages())
+        ->except('consented')
+        ->flatten();
+@endphp
 
-    <h1>Biometric Data Consent</h1>
-    <p class="gym-name">{{ $gym->name }}</p>
+<x-consent.biometric-layout
+    title="Biometric Consent"
+    :gym="$gym"
+    :consent-version="$consentVersion"
+>
+    <article class="overflow-hidden rounded-2xl border border-white/[0.09] bg-[#141414] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.85)]">
+        {{-- Document Header --}}
+        <header class="border-b border-white/[0.08] px-5 py-6 sm:px-8 sm:py-7">
+            <div class="flex items-start justify-between gap-5">
+                <div class="min-w-0 space-y-2.5">
+                    <h1 class="consent-font-display text-2xl font-bold tracking-[-0.025em] text-white sm:text-[1.875rem] sm:leading-tight">
+                        Biometric Data Consent
+                    </h1>
 
-    <p>Dear <span class="member-name">{{ $gymMember->name ?? ($staff->name ?? '') }}</span>,</p>
+                    <p class="max-w-xl text-sm leading-relaxed text-[#c9c7c3] sm:text-[0.9375rem]">
+                        Hello <span class="font-semibold text-white">{{ $recipientName }}</span>,
+                        please review how <span class="font-medium text-white">{{ $gym->name }}</span> collects, encrypts, and protects your biometric credentials before confirming.
+                    </p>
 
-    <div class="section">
-        <h2>Why we collect biometric data</h2>
-        <ul>
-            <li>Gym check-in — fast and contactless</li>
-            <li>Door access control — secure entry</li>
-        </ul>
-    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-[#cafd00]/25 bg-[#cafd00]/[0.08] px-2.5 py-0.5 text-xs font-semibold text-[#cafd00]">
+                            <x-phosphor-user-check class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>{{ $isStaff ? 'Staff Authorization' : 'Member Authorization' }}</span>
+                        </span>
 
-    <div class="section">
-        <h2>What we collect</h2>
-        <ul>
-            <li>Face scan and/or fingerprint</li>
-            <li>Check-in timestamps</li>
-        </ul>
-    </div>
+                        @if (! empty($consentVersion))
+                            <span class="consent-tabular text-xs font-medium text-[#9e9c99]">
+                                Policy v{{ $consentVersion }}
+                            </span>
+                        @endif
+                    </div>
+                </div>
 
-    <div class="section">
-        <h2>How we protect your data</h2>
-        <ul>
-            <li>All biometric data is encrypted at rest</li>
-            <li>Data is never sold to third parties</li>
-            <li>Only used for gym access purposes</li>
-        </ul>
-    </div>
-
-    <div class="section">
-        <h2>Your rights</h2>
-        <ul>
-            <li>Withdraw consent at any time — contact reception</li>
-            <li>Request deletion of all biometric data</li>
-            <li>Opt out without affecting your gym membership</li>
-        </ul>
-    </div>
-
-    <form method="POST" action="{{ route('biometric.consent.store', request()->query()) }}">
-        @csrf
-
-        @if (($staff ?? null) !== null)
-            <input type="hidden" name="staff_user_id" value="{{ $staff->id }}">
-            <input type="hidden" name="gym_id" value="{{ $gym->id }}">
-        @else
-            <input type="hidden" name="gym_member_id" value="{{ $gymMember->id }}">
-            <input type="hidden" name="gym_id" value="{{ $gymMember->gym_id }}">
-        @endif
-
-        <div class="consent-box">
-            <label>
-                <input
-                    type="checkbox"
-                    name="consented"
-                    id="consent-checkbox"
-                    value="1"
-                    onchange="document.getElementById('submit-btn').disabled = !this.checked"
+                <div
+                    class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#cafd00]/25 bg-[#cafd00]/[0.08] text-[#cafd00] sm:flex"
+                    aria-hidden="true"
                 >
-                <span>
-                    I have read and understood the above information.
-                    I consent to {{ $gym->name }} collecting and processing
-                    my biometric data for gym access purposes.
-                    I understand I can withdraw this consent at any time.
-                </span>
-            </label>
-        </div>
+                    <x-phosphor-fingerprint class="h-6 w-6" />
+                </div>
+            </div>
+        </header>
 
-        @error('consented')
-            <p style="color: red; margin-bottom: 12px;">{{ $message }}</p>
-        @enderror
+        {{-- Policy Disclosure Ledger --}}
+        <section
+            aria-label="Biometric data policy overview"
+            class="grid grid-cols-1 sm:grid-cols-2"
+        >
+            {{-- Why we collect --}}
+            <div class="border-b border-white/[0.08] p-5 sm:border-r sm:p-6">
+                <div class="mb-3 flex items-center gap-2.5">
+                    <x-phosphor-door-open class="h-[18px] w-[18px] shrink-0 text-[#cafd00]" aria-hidden="true" />
+                    <h2 class="consent-font-display text-sm font-semibold tracking-[-0.01em] text-white sm:text-[0.9375rem]">
+                        Why we collect biometric data
+                    </h2>
+                </div>
+                <ul class="space-y-2 text-sm leading-relaxed text-[#c9c7c3]">
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#cafd00]" aria-hidden="true"></span>
+                        <span>Gym check-in — fast and contactless</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#cafd00]" aria-hidden="true"></span>
+                        <span>Door access control — secure entry</span>
+                    </li>
+                </ul>
+            </div>
 
-        <button type="submit" id="submit-btn" disabled>
-            Give Consent
-        </button>
-    </form>
+            {{-- What we collect --}}
+            <div class="border-b border-white/[0.08] p-5 sm:p-6">
+                <div class="mb-3 flex items-center gap-2.5">
+                    <x-phosphor-scan class="h-[18px] w-[18px] shrink-0 text-[#cafd00]" aria-hidden="true" />
+                    <h2 class="consent-font-display text-sm font-semibold tracking-[-0.01em] text-white sm:text-[0.9375rem]">
+                        What we collect
+                    </h2>
+                </div>
+                <ul class="space-y-2 text-sm leading-relaxed text-[#c9c7c3]">
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#cafd00]" aria-hidden="true"></span>
+                        <span>Face scan and/or fingerprint</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#cafd00]" aria-hidden="true"></span>
+                        <span>Check-in timestamps</span>
+                    </li>
+                </ul>
+            </div>
 
-    <footer>
-        Consent version {{ $consentVersion }} &middot;
-        {{ $gym->name }} &middot;
-        {{ now()->format('Y') }}
-    </footer>
+            {{-- How we protect --}}
+            <div class="border-b border-white/[0.08] p-5 sm:border-b-0 sm:border-r sm:p-6">
+                <div class="mb-3 flex items-center gap-2.5">
+                    <x-phosphor-shield-check class="h-[18px] w-[18px] shrink-0 text-emerald-400" aria-hidden="true" />
+                    <h2 class="consent-font-display text-sm font-semibold tracking-[-0.01em] text-white sm:text-[0.9375rem]">
+                        How we protect your data
+                    </h2>
+                </div>
+                <ul class="space-y-2 text-sm leading-relaxed text-[#c9c7c3]">
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>All biometric data is encrypted at rest</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>Data is never sold to third parties</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>Only used for gym access purposes</span>
+                    </li>
+                </ul>
+            </div>
 
-</body>
-</html>
+            {{-- Your rights --}}
+            <div class="p-5 sm:p-6">
+                <div class="mb-3 flex items-center gap-2.5">
+                    <x-phosphor-scales class="h-[18px] w-[18px] shrink-0 text-emerald-400" aria-hidden="true" />
+                    <h2 class="consent-font-display text-sm font-semibold tracking-[-0.01em] text-white sm:text-[0.9375rem]">
+                        Your rights
+                    </h2>
+                </div>
+                <ul class="space-y-2 text-sm leading-relaxed text-[#c9c7c3]">
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>Withdraw consent at any time — contact reception</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>Request deletion of all biometric data</span>
+                    </li>
+                    <li class="flex items-start gap-2.5">
+                        <span class="mt-2 h-1 w-1 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                        <span>
+                            Opt out without affecting your {{ $isStaff ? 'staff access' : 'gym membership' }}
+                        </span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        {{-- Consent Authorization & Action Footer --}}
+        <section class="border-t border-white/[0.08] bg-[#191918] px-5 py-6 sm:px-8 sm:py-7">
+            <form
+                id="biometric-consent-form"
+                method="POST"
+                action="{{ route('biometric.consent.store', request()->query()) }}"
+                class="space-y-4"
+            >
+                @csrf
+
+                @if ($isStaff)
+                    <input type="hidden" name="staff_user_id" value="{{ $staff->id }}">
+                    <input type="hidden" name="gym_id" value="{{ $gym->id }}">
+                @else
+                    <input type="hidden" name="gym_member_id" value="{{ $gymMember->id }}">
+                    <input type="hidden" name="gym_id" value="{{ $gymMember->gym_id }}">
+                @endif
+
+                @if ($generalErrors->isNotEmpty())
+                    <div
+                        role="alert"
+                        class="flex items-start gap-3 rounded-xl border border-red-400/30 bg-red-500/[0.09] px-4 py-3 text-sm text-red-100"
+                    >
+                        <x-phosphor-warning-circle class="mt-0.5 h-4.5 w-4.5 shrink-0 text-red-400" aria-hidden="true" />
+                        <div class="space-y-1">
+                            @foreach ($generalErrors as $error)
+                                <p>{{ $error }}</p>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                <div>
+                    <label
+                        for="consent-checkbox"
+                        class="group flex min-h-[48px] cursor-pointer items-start gap-3.5 rounded-xl border border-white/[0.12] bg-[#111110] p-4 transition-colors duration-150 hover:border-white/25 focus-within:border-[#cafd00]/70 focus-within:ring-2 focus-within:ring-[#cafd00]/30 has-[:checked]:border-[#cafd00]/55 has-[:checked]:bg-[#cafd00]/[0.05] @error('consented') border-red-400/50 @enderror sm:p-5"
+                    >
+                        <span class="relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                            <input
+                                type="checkbox"
+                                name="consented"
+                                id="consent-checkbox"
+                                value="1"
+                                required
+                                @checked(old('consented'))
+                                aria-describedby="consent-declaration-text consent-status-hint"
+                                class="peer h-5 w-5 cursor-pointer appearance-none rounded-[6px] border border-white/30 bg-[#0e0e0e] transition-colors duration-150 checked:border-[#cafd00] checked:bg-[#cafd00] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#cafd00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111110]"
+                            >
+                            <x-phosphor-check
+                                class="pointer-events-none absolute h-3.5 w-3.5 text-[#141a00] opacity-0 transition-opacity duration-150 peer-checked:opacity-100"
+                                aria-hidden="true"
+                            />
+                        </span>
+
+                        <span id="consent-declaration-text" class="text-sm leading-relaxed text-[#e3e2de]">
+                            I have read and understood the above information. I consent to
+                            <strong class="font-semibold text-white">{{ $gym->name }}</strong>
+                            collecting and processing my biometric data for gym access purposes.
+                            I understand I can withdraw this consent at any time.
+                        </span>
+                    </label>
+
+                    @error('consented')
+                        <p class="mt-2 flex items-center gap-1.5 text-sm font-medium text-red-300" role="alert">
+                            <x-phosphor-warning-circle class="h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                            <span>{{ $message }}</span>
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="space-y-2.5 pt-1">
+                    <button
+                        type="submit"
+                        id="submit-btn"
+                        disabled
+                        class="consent-font-display inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#cafd00] px-6 py-3.5 text-sm font-bold tracking-wide text-[#141a00] shadow-[0_8px_24px_-8px_rgba(202,253,0,0.45)] transition-all duration-150 hover:bg-[#d8ff42] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#cafd00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#191918] active:scale-[0.99] disabled:cursor-not-allowed disabled:border disabled:border-white/[0.08] disabled:bg-[#232321] disabled:text-[#9c9a96] disabled:shadow-none"
+                    >
+                        <x-phosphor-check id="submit-btn-check" class="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <svg
+                            id="submit-btn-spinner"
+                            class="consent-spinner hidden h-4.5 w-4.5 shrink-0"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
+                        </svg>
+                        <span id="submit-btn-label">Give Consent</span>
+                    </button>
+
+                    <p
+                        id="consent-status-hint"
+                        aria-live="polite"
+                        class="text-center text-xs text-[#9e9c99]"
+                    >
+                        Confirm the declaration above to enable submission.
+                    </p>
+                </div>
+            </form>
+        </section>
+    </article>
+
+    <script>
+        (function () {
+            const checkbox = document.getElementById('consent-checkbox');
+            const submitBtn = document.getElementById('submit-btn');
+            const submitLabel = document.getElementById('submit-btn-label');
+            const submitCheck = document.getElementById('submit-btn-check');
+            const submitSpinner = document.getElementById('submit-btn-spinner');
+            const statusHint = document.getElementById('consent-status-hint');
+            const form = document.getElementById('biometric-consent-form');
+
+            if (!checkbox || !submitBtn || !form) {
+                return;
+            }
+
+            const syncButtonState = () => {
+                const ready = checkbox.checked;
+                submitBtn.disabled = !ready;
+                submitBtn.removeAttribute('aria-busy');
+
+                if (submitLabel) {
+                    submitLabel.textContent = 'Give Consent';
+                }
+                if (submitCheck) {
+                    submitCheck.classList.remove('hidden');
+                }
+                if (submitSpinner) {
+                    submitSpinner.classList.add('hidden');
+                }
+                if (statusHint) {
+                    statusHint.textContent = ready
+                        ? 'Ready to record your biometric consent.'
+                        : 'Confirm the declaration above to enable submission.';
+                }
+            };
+
+            syncButtonState();
+            checkbox.addEventListener('change', syncButtonState);
+            window.addEventListener('pageshow', syncButtonState);
+
+            form.addEventListener('submit', () => {
+                if (!checkbox.checked) {
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                if (submitCheck) {
+                    submitCheck.classList.add('hidden');
+                }
+                if (submitSpinner) {
+                    submitSpinner.classList.remove('hidden');
+                }
+                if (submitLabel) {
+                    submitLabel.textContent = 'Recording Consent...';
+                }
+            });
+        })();
+    </script>
+</x-consent.biometric-layout>
