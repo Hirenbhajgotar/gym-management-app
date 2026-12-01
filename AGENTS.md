@@ -137,3 +137,7 @@ Five canonical triage roles mapped 1:1 to their default label strings. See `docs
 ### Domain docs
 
 Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Permissions
+
+Adding a Filament page/resource or debugging a hidden/403 permission surface: see `docs/agents/permissions.md`.

@@ -9,6 +9,7 @@ use App\Biometrics\Services\CommKeyReveal;
 use App\Biometrics\Services\DeviceTokenReveal;
 use App\Biometrics\Services\WebhookSecretReveal;
 use App\Biometrics\Services\WebhookSecretRotationService;
+use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\AdmsUserTableEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;

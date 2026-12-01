@@ -310,10 +310,14 @@ class MemberReports extends BasePage implements HasForms, ShareableReport
                 ->icon('phosphor-download')
                 ->color('success')
                 ->action(function () {
-                    return (new MemberReportExport(
-                        gymId: Filament::getTenant()?->id,
-                        filters: $this->filters
-                    ))->download('member-report-' . now()->format('Y-m-d') . '.xlsx');
+                    $this->sendExcelExport(
+                        new MemberReportExport(
+                            gymId: Filament::getTenant()?->id,
+                            filters: $this->filters
+                        ),
+                        'member-report-' . now()->format('Y-m-d') . '.xlsx',
+                        'Member report ready',
+                    );
                 }),
 
             Action::make('refresh')
