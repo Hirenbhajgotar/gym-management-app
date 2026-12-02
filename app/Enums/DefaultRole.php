@@ -73,6 +73,48 @@ enum DefaultRole: string implements HasLabel
     }
 
     /**
+     * The canonical staff roles for #382: one attendance history per person in
+     * this priority order (managers, then receptionists, then trainers).
+     *
+     * @return array<int, self>
+     */
+    public static function staffRoles(): array
+    {
+        return [self::MANAGER, self::RECEPTIONIST, self::TRAINER];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function staffRoleValues(): array
+    {
+        return array_map(static fn (self $role): string => $role->value, self::staffRoles());
+    }
+
+    /**
+     * Roles excluded from staff attendance and staff credentials by #382.
+     *
+     * @return array<int, self>
+     */
+    public static function elevatedRoles(): array
+    {
+        return [self::SUPER_ADMIN, self::ADMIN, self::GYM_OWNER];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function elevatedRoleValues(): array
+    {
+        return array_map(static fn (self $role): string => $role->value, self::elevatedRoles());
+    }
+
+    public function isStaffRole(): bool
+    {
+        return in_array($this, self::staffRoles(), true);
+    }
+
+    /**
      * Get Owner Roles
      *
      * @return array<int, self>

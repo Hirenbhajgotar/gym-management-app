@@ -864,9 +864,9 @@
     "semantic_hash": ""
   },
   "app/Biometrics/Services/AdmsEventService.php": {
-    "mtime": 1793462819.4452076,
-    "seen": 1793464920.732056,
-    "ast_hash": "546361d12f5559889c8b8f8323215002",
+    "mtime": 1795274074.126927,
+    "seen": 1795274497.3661976,
+    "ast_hash": "448bb578c91148531901f54e76e2288a",
     "semantic_hash": ""
   },
   "app/Biometrics/Services/AntiSpoofGuard.php": {
@@ -900,9 +900,9 @@
     "semantic_hash": ""
   },
   "app/Biometrics/Services/CheckInService.php": {
-    "mtime": 1793462819.4110942,
-    "seen": 1793464920.7320771,
-    "ast_hash": "536c2c60aaf6ed79cac9c88834cc7534",
+    "mtime": 1795276935.620115,
+    "seen": 1795277510.6130176,
+    "ast_hash": "757016fac4e936b5a366d8a51f0346d3",
     "semantic_hash": ""
   },
   "app/Biometrics/Services/DnsHostResolver.php": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": ""
   },
   "app/Console/Commands/CleanupExpiredDeviceMembers.php": {
-    "mtime": 1792245803.2904627,
-    "seen": 1792317570.7610104,
-    "ast_hash": "9f7ff07acdc91bb406da67592eb4a3d8",
+    "mtime": 1795262830.9493296,
+    "seen": 1795266182.380636,
+    "ast_hash": "670b4e01fdc3ca5b39fc5204fc509f67",
     "semantic_hash": ""
   },
   "app/Console/Commands/CleanupSupersededTemplatesCommand.php": {
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "app/Filament/Admin/Pages/GymSettings.php": {
-    "mtime": 1793264596.1401114,
-    "seen": 1793284536.9421394,
-    "ast_hash": "e07ee25000b0a86f03e6038c0a447578",
+    "mtime": 1795263321.544335,
+    "seen": 1795266182.3810346,
+    "ast_hash": "8a437a6a0e9b80f22f8820fe557b24dd",
     "semantic_hash": ""
   },
   "app/Filament/Admin/Pages/LeadKanbanBoard.php": {
@@ -3600,8 +3600,8 @@
     "semantic_hash": ""
   },
   "app/Http/Controllers/Api/AdmsController.php": {
-    "mtime": 1795171211.419499,
-    "seen": 1795171546.6551256,
+    "mtime": 1795257981.118278,
+    "seen": 1795266182.3815408,
     "ast_hash": "8f578dc63d23d8426374127afbf36a9d",
     "semantic_hash": ""
   },
@@ -4812,8 +4812,8 @@
     "semantic_hash": ""
   },
   "app/Observers/GymMemberObserver.php": {
-    "mtime": 1791440398.7576265,
-    "seen": 1791457874.7042654,
+    "mtime": 1795261482.4501283,
+    "seen": 1795266182.3819916,
     "ast_hash": "2451d23181f20c5af89ea70b107afa6d",
     "semantic_hash": ""
   },
@@ -5694,8 +5694,8 @@
     "semantic_hash": ""
   },
   "config/biometrics.php": {
-    "mtime": 1793966987.4641228,
-    "seen": 1793967568.4365177,
+    "mtime": 1795261501.4318202,
+    "seen": 1795266182.3823254,
     "ast_hash": "291c4f85be776278b021ca13dc3c30d8",
     "semantic_hash": ""
   },
@@ -5862,9 +5862,9 @@
     "semantic_hash": ""
   },
   "config/subscription.php": {
-    "mtime": 1782797909.6628058,
-    "seen": 1790693264.1214683,
-    "ast_hash": "c4f37f9253fa230dbfac27c6e86e154c",
+    "mtime": 1795266123.6583173,
+    "seen": 1795266182.382381,
+    "ast_hash": "52c0aa26fc1532f7d2290d96d71c39a8",
     "semantic_hash": ""
   },
   "config/subscriptions.php": {
@@ -8286,9 +8286,9 @@
     "semantic_hash": ""
   },
   "routes/console.php": {
-    "mtime": 1793609776.4935687,
-    "seen": 1793624257.6370997,
-    "ast_hash": "83d4156d6663bfc2172f5ebc959ed44b",
+    "mtime": 1795261675.6404355,
+    "seen": 1795266182.383458,
+    "ast_hash": "7934d0cb0448446babbbcfbfc0d980f5",
     "semantic_hash": ""
   },
   "routes/web.php": {
@@ -8334,9 +8334,9 @@
     "semantic_hash": ""
   },
   "tests/Feature/AdmsProtocolTest.php": {
-    "mtime": 1795086798.0448184,
-    "seen": 1795095681.183419,
-    "ast_hash": "5521c55b9bb51c0e12735345172d0e60",
+    "mtime": 1795274074.1295717,
+    "seen": 1795274497.3700194,
+    "ast_hash": "ee2abc93d8160042de683dab81649c1c",
     "semantic_hash": ""
   },
   "tests/Feature/AntiPassbackLockReleaseTest.php": {
@@ -8352,9 +8352,9 @@
     "semantic_hash": ""
   },
   "tests/Feature/BiometricCheckInTest.php": {
-    "mtime": 1795006324.392328,
-    "seen": 1795007287.8799493,
-    "ast_hash": "d0f178d47e9455b550d415335e31852f",
+    "mtime": 1795276935.621115,
+    "seen": 1795277512.4376595,
+    "ast_hash": "7d8acc499692621ab4e5977c9d47ce86",
     "semantic_hash": ""
   },
   "tests/Feature/BiometricConfigReaderTest.php": {
@@ -8430,9 +8430,9 @@
     "semantic_hash": ""
   },
   "tests/Feature/CleanupExpiredDeviceMembersTest.php": {
-    "mtime": 1795006368.345759,
-    "seen": 1795007287.8800166,
-    "ast_hash": "079c3bd794a9fca9faeecb8cfad8eb62",
+    "mtime": 1795262851.2285423,
+    "seen": 1795266182.3836493,
+    "ast_hash": "5c662298a00a029b4fab166237f66129",
     "semantic_hash": ""
   },
   "tests/Feature/CleanupSupersededTemplatesCommandTest.php": {
@@ -9354,9 +9354,9 @@
     "semantic_hash": ""
   },
   "CHANGELOG.md": {
-    "mtime": 1795254186.8920715,
-    "seen": 1795255370.6666844,
-    "ast_hash": "bdeb81bba2818b2b885c55e67e98aeb9",
+    "mtime": 1795266167.894395,
+    "seen": 1795266182.385886,
+    "ast_hash": "410f34b91612475515be7dc7aeb8a06e",
     "semantic_hash": ""
   },
   "docker-compose.yml": {
@@ -13902,9 +13902,9 @@
     "semantic_hash": ""
   },
   "docs/biometric/feature/biometric-adms-push-protocol.md": {
-    "mtime": 1794834844.8569393,
-    "seen": 1794835376.7695873,
-    "ast_hash": "3e1238c730706b65ce7c567719f86684",
+    "mtime": 1795262865.5403068,
+    "seen": 1795266182.385983,
+    "ast_hash": "4f279dbf0f094cf44e43fd19b6a9969b",
     "semantic_hash": ""
   },
   "docs/biometric/feature/biometric-checkin-flow.md": {
@@ -15246,8 +15246,8 @@
     "semantic_hash": ""
   },
   "app/Biometrics/Services/BiometricDeProvisioner.php": {
-    "mtime": 1795171211.4065635,
-    "seen": 1795171546.6539056,
+    "mtime": 1795261302.5448258,
+    "seen": 1795266182.3805237,
     "ast_hash": "813ad7a47e3763e07a5d03f544937d71",
     "semantic_hash": ""
   },
@@ -16428,9 +16428,9 @@
     "semantic_hash": ""
   },
   "GLOSSARY.md": {
-    "mtime": 1795171211.4043758,
-    "seen": 1795193575.6590676,
-    "ast_hash": "8b344b752353b34fa91aa3e4b2b0f33e",
+    "mtime": 1795269598.2116482,
+    "seen": 1795271540.0850508,
+    "ast_hash": "679fd022f54156d361407ea0f70b897b",
     "semantic_hash": ""
   },
   "docs/adr/adr-0014-per-gym-permission-cache-lifecycle-and-write-path-invalidation.md": {
@@ -16473,6 +16473,36 @@
     "mtime": 1795254057.7019675,
     "seen": 1795255370.6667361,
     "ast_hash": "01ee91afe3611812b0f7e845d2acf83e",
+    "semantic_hash": ""
+  },
+  "docs/adr/adr-0016-per-gym-adms-credential-deletion-buffer-setting.md": {
+    "mtime": 1795265810.1853466,
+    "seen": 1795266182.3859434,
+    "ast_hash": "87ad281f0f77c064f97161e25cf15a68",
+    "semantic_hash": ""
+  },
+  "app/Biometrics/DTOs/AttendanceCheckInData.php": {
+    "mtime": 1795274074.1249218,
+    "seen": 1795274497.366135,
+    "ast_hash": "3dbb885c93457a9ff5d4abb798f0d836",
+    "semantic_hash": ""
+  },
+  "app/Biometrics/DTOs/AttendanceCheckInResult.php": {
+    "mtime": 1795274074.1249218,
+    "seen": 1795274497.3661416,
+    "ast_hash": "172edde7ed909b4ec31342bbb633c6be",
+    "semantic_hash": ""
+  },
+  "app/Biometrics/Services/AttendanceCheckInCreator.php": {
+    "mtime": 1795274074.126927,
+    "seen": 1795274497.3662033,
+    "ast_hash": "4602530b6ac97c8d506197afef570297",
+    "semantic_hash": ""
+  },
+  "docs/adr/adr-0017-normal-punch-normalization-and-shared-attendance-creator.md": {
+    "mtime": 1795271623.3852637,
+    "seen": 1795274497.3731973,
+    "ast_hash": "d3024c7ccf5ecbb9f5502457171369ab",
     "semantic_hash": ""
   }
 }

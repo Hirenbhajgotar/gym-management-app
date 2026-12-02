@@ -391,7 +391,7 @@ class CheckInService
         ?string $providerType = null
     ): ?Attendances {
         $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
-            member: $gymMember,
+            subject: $gymMember,
             gymId: $device->gym_id,
             device: $device,
             punchTime: now(),
@@ -426,7 +426,7 @@ class CheckInService
                 // path creates attendance rows inline. The returned row keeps
                 // the door-event payload identical to the previous behaviour.
                 $denial = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
-                    member: $gymMember,
+                    subject: $gymMember,
                     gymId: $device->gym_id,
                     device: $device,
                     punchTime: now(),
@@ -451,7 +451,7 @@ class CheckInService
         } elseif ($gymMember && $device->shouldCreateAttendance()) {
             // Attendance-only device: audit record for the denied attempt.
             $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
-                member: $gymMember,
+                subject: $gymMember,
                 gymId: $device->gym_id,
                 device: $device,
                 punchTime: now(),

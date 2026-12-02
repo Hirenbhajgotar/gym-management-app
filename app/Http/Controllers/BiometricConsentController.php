@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Biometrics\Services\StaffBiometricEnrollmentService;
+use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Events\BiometricConsentGiven;
 use App\Http\Requests\BiometricConsentStoreRequest;
 use App\Models\BiometricConsent;
+use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\User;
 use App\Services\Biometric\BiometricConsentEligibility;
 use App\Services\Biometric\BiometricConsentUrlFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,6 +25,10 @@ class BiometricConsentController extends Controller
 {
     public function show(Request $request): View
     {
+        if ($request->staff_user_id !== null) {
+            return $this->showStaff($request);
+        }
+
         $gymMember = GymMember::with('gym')
             ->findOrFail($request->gym_member_id);
         assert($gymMember instanceof GymMember);
@@ -36,6 +45,7 @@ class BiometricConsentController extends Controller
 
         return view('consent.biometric.show', [
             'gymMember' => $gymMember,
+            'staff' => null,
             'gym' => $gymMember->gym,
             'consentVersion' => config('biometrics.consent_version', '1.0'),
         ]);
@@ -43,6 +53,10 @@ class BiometricConsentController extends Controller
 
     public function store(BiometricConsentStoreRequest $request): View
     {
+        if ($request->staff_user_id !== null) {
+            return $this->storeStaff($request);
+        }
+
         $gymMember = GymMember::with('gym')
             ->findOrFail($request->gym_member_id);
         assert($gymMember instanceof GymMember);
@@ -184,5 +198,73 @@ class BiometricConsentController extends Controller
                 }
             }
         }
+    }
+
+    private function showStaff(Request $request): View
+    {
+        $staff = User::query()->findOrFail($request->staff_user_id);
+        $gym = Gym::query()->findOrFail($request->gym_id);
+
+        abort_unless(
+            StaffCredentialPolicy::isStaffAt($staff, $gym->id),
+            410,
+            'This consent request is no longer valid for this staff member.'
+        );
+
+        /** @var StaffBiometricEnrollmentService $service */
+        $service = app(StaffBiometricEnrollmentService::class);
+
+        if ($service->hasActiveConsent($staff, $gym->id)) {
+            return view('consent.biometric.already-consented', [
+                'gymMember' => null,
+                'staff' => $staff,
+                'gym' => $gym,
+            ]);
+        }
+
+        return view('consent.biometric.show', [
+            'gymMember' => null,
+            'staff' => $staff,
+            'gym' => $gym,
+            'consentVersion' => config('biometrics.consent_version', '1.0'),
+        ]);
+    }
+
+    private function storeStaff(BiometricConsentStoreRequest $request): View
+    {
+        $staff = User::query()->findOrFail($request->staff_user_id);
+        $gym = Gym::query()->findOrFail($request->gym_id);
+
+        abort_unless(
+            StaffCredentialPolicy::isStaffAt($staff, $gym->id),
+            410,
+            'This consent request is no longer valid for this staff member.'
+        );
+
+        /** @var StaffBiometricEnrollmentService $service */
+        $service = app(StaffBiometricEnrollmentService::class);
+
+        if ($service->hasActiveConsent($staff, $gym->id)) {
+            return $this->staffSuccessView($staff, $gym);
+        }
+
+        try {
+            // The subject is the causer: an operator may request a link but can
+            // never record consent on the staff member's behalf.
+            $service->recordConsent($staff, $gym->id, $staff, (string) $request->ip());
+        } catch (AuthorizationException) {
+            abort(410, 'This staff member is no longer eligible to give consent.');
+        }
+
+        return $this->staffSuccessView($staff, $gym);
+    }
+
+    private function staffSuccessView(User $staff, Gym $gym): View
+    {
+        return view('consent.biometric.success', [
+            'gymMember' => null,
+            'staff' => $staff,
+            'gym' => $gym,
+        ]);
     }
 }

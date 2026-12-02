@@ -318,7 +318,7 @@ class OfflineSyncService
         // applies to replayed offline punches. The captured-at time stays the
         // check-in time; only the sync time is stamped with the current time.
         $creation = $this->attendanceCheckInCreator->create(new AttendanceCheckInData(
-            member: $gymMember,
+            subject: $gymMember,
             gymId: $device->gym_id,
             device: $device,
             punchTime: $capturedAt,

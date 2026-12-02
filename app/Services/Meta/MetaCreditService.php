@@ -85,6 +85,20 @@ class MetaCreditService implements CreditManagementInterface
     }
 
     /**
+     * Refund credits after a failed/pending send.
+     *
+     * @throws Exception
+     */
+    public function refund(int $count = 1): void
+    {
+        $credit = WhatsAppMessageCredit::query()->where('gym_id', $this->context->gymId)->first();
+
+        throw_if(! $credit, Exception::class, 'No message credit record found for this gym.');
+
+        $credit->addCredits($count);
+    }
+
+    /**
      * Log message usage.
      */
     public function logUsage(string $recipient, ?int $templateId, ?string $messageId): void

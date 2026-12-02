@@ -9,6 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Attendance dashboards now update for staff when members or trainers check in.**
+  - Member and trainer attendance statistics, attendance trend and heatmap charts, the realtime attendance panel, and the member and trainer attendance lists refresh without a page reload.
+  - Refreshes use the gym-private `AttendanceStatsUpdated` broadcast. Cached figures are invalidated on every attendance write, including check-out, manual edits and deletions, so counts and charts do not stay stale.
+  - The statistics widgets and charts keep short-lived flexible caches as a fallback when a broadcast is missed. List table refreshes preserve the active filters and pagination.
+  - The realtime attendance panel now listens on the authenticated private channel; the five-second poll and the unused public-channel script are removed.
+  - See [ADR-0018](docs/adr/adr-0018-attendance-cache-write-path-invalidation-and-gym-private-refresh.md).
+  - Known issue: wildcard invalidation of filter-scoped chart keys requires Redis. With another cache store, chart data remains cached until its flexible TTL expires.
+  - Deferred: average session duration remains on the reports page rather than on the realtime attendance panel.
 - **Per-Gym Biometric Credential Deletion Buffer Setting**:
   - Gym owners can now set `expired_member_grace_days` under Settings → Membership Settings to control how long an expired member's fingerprint stays on ADMS terminals after access has already been revoked. This delay previously came only from the global `biometrics.adms.expired_member_grace_days` config (default 10 days).
   - `app:cleanup-expired-device-members` reads the value per gym from `gym_settings`, falling back to the config value for gyms that have never saved it, so existing installations keep their current behavior.
@@ -45,6 +53,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Enables bidirectional terminal synchronization and remote user display name storage.
 
 ### Changed
+- **Page scans now catch server errors across every Filament and non-Filament page.**
+  - A new `PageScanSmokeTest` walks all three Filament panels and the non-Filament GET pages with panel-specific users, tenant context, synthetic records for parameterized routes, and faked external HTTP.
+  - Expected 403, 404, and redirect responses are ignored; an HTTP 500 or unhandled exception fails one aggregated assertion that lists every broken page and the total visited count.
+  - The scan also fails when a parameterized non-Filament GET route is neither special-cased nor explicitly excluded, so new parameterized pages cannot be skipped silently.
+  - Internal quality gate only; no runtime behavior changes.
+- **Agent documentation and CI guardrails tightened.**
+  - Worktree documentation now gives the host test command and a fast Windows vendor copy, CI runs a scoped PHPStan check over attendance and report widget code, and agent instructions point to the canonical Laravel Boost rules instead of duplicating them.
 - **Per-Gym Permission Cache Lifecycle & Write-Path Invalidation**:
   - Removed the per-request `forgetCachedPermissions()` call from `TeamsPermission` middleware; the 24-hour per-gym Spatie permission cache now survives across requests instead of being deleted and rebuilt from the database on every web request.
   - Made `TeamPermissionRegistrar::setPermissionsTeamId()` idempotent (Model-to-key normalization, no-op for an unchanged team id) and stabilized `$baseCacheKey` so cache keys keep exactly one `.gym.<id>` segment.
@@ -55,6 +70,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Demoted empty poll logging in `AdmsController::getRequest()` from `Log::info()` to `Log::debug()`, eliminating 10,000–30,000 lines/day of log noise per terminal in production.
 
 ### Fixed
+- **Attendance tab badges now refresh after new attendance writes and no longer run four count queries on every render.**
+  - The member and trainer attendance lists read their Today, This Week, This Month, and All counts from one gym-scoped cache per attendee type. Attendance create, update, and delete writes invalidate that cache after the database commit.
+  - When the gym-private `AttendanceStatsUpdated` event arrives, both lists rebuild their tab badges in place and keep the active tab, filters, and pagination.
+  - Known issue: with no attendance write, a badge can show the previous period's count for up to 15 minutes after a day, week, or month boundary.
 - **Filament admin and staff logins now open the panel Dashboard.** Filament 3.3.48 derived the post-login URL from the first navigation item, and both tenanted panels place `Lead Kanban Board` first under CRM. `App\Http\Responses\Auth\DashboardLoginResponse`, bound in `AppServiceProvider::boot()`, now resolves the Dashboard URL explicitly for `admin` and `staff` with the active tenant and preserves pre-login intended URLs. A tenant-scoped `canAccess()` check sends roles that cannot view the Dashboard, such as a manager in the admin panel, to an accessible page instead of a 403. `super-admin` and other panels keep their existing destination. See [ADR-0015](docs/adr/adr-0015-explicit-per-panel-dashboard-redirect-after-filament-login.md).
 - **Biometric ADMS USERINFO Clean Wire Format & Name Persistence**:
   - Corrected `AdmsDeviceCommand::userCommandString()` to emit the canonical ZKTeco Push SDK / BioTime standard wire format: `C:{id}:DATA UPDATE USERINFO PIN={pin}\tName={name}\tPrivilege={privilege}`.

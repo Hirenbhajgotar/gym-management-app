@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\GymMember;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
 class BiometricConsentStoreRequest extends FormRequest
@@ -18,14 +19,41 @@ class BiometricConsentStoreRequest extends FormRequest
     {
         return [
             'gym_member_id' => [
-                'required',
+                'nullable',
                 'integer',
                 'exists:gym_members,id',
                 // Validate form value matches signed URL query parameter to prevent tampering
                 function ($attribute, $value, $fail) {
+                    if ($value === null) {
+                        return;
+                    }
+
                     $signedMemberId = $this->query('gym_member_id');
                     if ($signedMemberId !== null && (int) $value !== (int) $signedMemberId) {
                         $fail('The gym member ID does not match the signed URL.');
+                    }
+                },
+            ],
+            'staff_user_id' => [
+                'nullable',
+                'integer',
+                'exists:users,id',
+                function ($attribute, $value, $fail) {
+                    $memberId = $this->input('gym_member_id');
+
+                    if (($value === null) === ($memberId === null)) {
+                        $fail('Exactly one consent subject (member or staff) is required.');
+
+                        return;
+                    }
+
+                    if ($value === null) {
+                        return;
+                    }
+
+                    $signedStaffId = $this->query('staff_user_id');
+                    if ($signedStaffId !== null && (int) $value !== (int) $signedStaffId) {
+                        $fail('The staff user ID does not match the signed URL.');
                     }
                 },
             ],
@@ -43,9 +71,25 @@ class BiometricConsentStoreRequest extends FormRequest
                 // Also validate gym matches member
                 function ($attribute, $value, $fail) {
                     $gymMemberId = $this->input('gym_member_id');
+                    if ($gymMemberId === null) {
+                        return;
+                    }
+
                     $member = GymMember::query()->find($gymMemberId);
                     if ($member && (int) $member->gym_id !== (int) $value) {
                         $fail('The gym does not match the member\'s gym.');
+                    }
+                },
+                // Staff consent links are tenant-scoped to the staff member's gym
+                function ($attribute, $value, $fail) {
+                    $staffUserId = $this->input('staff_user_id');
+                    if ($staffUserId === null) {
+                        return;
+                    }
+
+                    $staff = User::query()->find($staffUserId);
+                    if ($staff !== null && ! $staff->gyms()->whereKey((int) $value)->exists()) {
+                        $fail('The gym does not match the staff member\'s gym.');
                     }
                 },
             ],

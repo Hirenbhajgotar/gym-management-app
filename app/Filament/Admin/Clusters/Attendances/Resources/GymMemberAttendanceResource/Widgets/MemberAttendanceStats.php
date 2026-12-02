@@ -6,6 +6,8 @@ namespace App\Filament\Admin\Clusters\Attendances\Resources\GymMemberAttendanceR
 
 use App\Filament\BaseWidgets\BaseAttendanceStats as BaseWidgetsBaseAttendanceStats;
 use App\Models\GymMember;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 class MemberAttendanceStats extends BaseWidgetsBaseAttendanceStats
 {
@@ -22,5 +24,13 @@ class MemberAttendanceStats extends BaseWidgetsBaseAttendanceStats
     protected function getEntityModel(): string
     {
         return GymMember::class;
+    }
+
+    /**
+     * @return (Closure(Builder): Builder)|null
+     */
+    protected function getAbsentEligibilityFilter(): ?Closure
+    {
+        return fn (Builder $query): Builder => $query->eligibleForAttendance();
     }
 }

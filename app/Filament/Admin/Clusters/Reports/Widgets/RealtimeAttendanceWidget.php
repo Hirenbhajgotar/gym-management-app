@@ -6,14 +6,22 @@ namespace App\Filament\Admin\Clusters\Reports\Widgets;
 
 use App\Filament\BaseWidgets\BaseWidget;
 use App\Models\Attendances;
+use App\Traits\ListensToAttendanceStatsUpdates;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Builder;
 
 class RealtimeAttendanceWidget extends BaseWidget
 {
+    use ListensToAttendanceStatsUpdates;
+
     protected static string $view = 'filament.clusters.reports.widgets.realtime-attendance-widget';
 
     protected static ?string $pollingInterval = null;
+
+    protected function getListeners(): array
+    {
+        return $this->getAttendanceStatsListeners(Filament::getTenant()?->id, 'refreshAttendance');
+    }
 
     public int $currentlyIn = 0;
 
@@ -70,10 +78,5 @@ class RealtimeAttendanceWidget extends BaseWidget
         }
 
         return max($hours) ?: 0;
-    }
-
-    public function getChannelName(): string
-    {
-        return 'attendance.' . Filament::getTenant()->id;
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\BiometricConsentController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MemberInvoiceController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ReportExportDownloadController;
 use App\Http\Controllers\SharedReportController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\WhatsApp\EmbeddedSignupController;
@@ -198,6 +199,15 @@ Route::get('/consent/biometric', [BiometricConsentController::class, 'show'])
 
 Route::post('/consent/biometric', [BiometricConsentController::class, 'store'])
     ->name('biometric.consent.store')
+    ->middleware(['signed', 'throttle:30,1']);
+
+// Report exports: binary downloads must leave the Livewire update path.
+Route::get('/staff-attendance/export-download', ReportExportDownloadController::class)
+    ->name('staff-attendance.exports.download')
+    ->middleware(['signed', 'throttle:30,1']);
+
+Route::get('/reports/export-download', ReportExportDownloadController::class)
+    ->name('reports.exports.download')
     ->middleware(['signed', 'throttle:30,1']);
 
 // QR Code Attendance Routes (public)

@@ -563,6 +563,25 @@ class GymMember extends Model
     }
 
     /**
+     * Members who are eligible to be counted as present or absent today.
+     *
+     * Mirrors canAccessGym(): an archived member, one without a live membership,
+     * one without a completed/partial payment, or one currently frozen is not
+     * expected in the gym and must not appear as "Absent Today".
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function eligibleForAttendance(Builder $query): void
+    {
+        $query->where('is_archived', false)
+            ->whereNotNull('membership_end')
+            ->where('membership_end', '>=', today())
+            ->whereIn('payment_status', [PaymentStatus::COMPLETED, PaymentStatus::PARTIAL])
+            ->notFrozen();
+    }
+
+    /**
      * Scope to get frozen members
      *
      * @param  Builder<static>  $query

@@ -9,6 +9,7 @@ use App\Biometrics\Services\CommKeyReveal;
 use App\Biometrics\Services\DeviceTokenReveal;
 use App\Biometrics\Services\WebhookSecretReveal;
 use App\Biometrics\Services\WebhookSecretRotationService;
+use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\AdmsUserTableEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -89,10 +90,10 @@ class BiometricDeviceResource extends BaseResource
             return null;
         }
 
-        $tenantId = $tenant->getKey();
-        $tenantKey = is_scalar($tenantId) ? (string) $tenantId : '';
+        /** @var string $tenantKey */
+        $tenantKey = $tenant->getKey();
 
-        return Cache::flexible(BiometricDevice::NAVIGATION_BADGE_CACHE_KEY . $tenantKey, [1800, 3600], function () use ($tenantKey): string {
+        return Cache::flexible(BiometricDevice::NAVIGATION_BADGE_CACHE_KEY . $tenantKey, [21600, 604800], function () use ($tenantKey): string {
             return (string) BiometricDevice::query()->where('gym_id', $tenantKey)->count();
         }) ?: null;
     }
@@ -565,6 +566,17 @@ class BiometricDeviceResource extends BaseResource
                                     // removes an existing override.
                                     ->dehydrated(fn (string $operation, mixed $state): bool => $operation === 'edit' || filled($state))
                                     ->helperText('Leave blank to inherit ADMS_USER_TABLE. Choose USERINFO for standard eSSL/ZKTeco firmware, or user for modern SpeedFace/Linux/Android terminals.')
+                                    ->visible(fn (Get $get, ?BiometricDevice $record): bool => self::providerConfigEditable($get, $record)
+                                        && (bool) $get('adms_enabled')),
+
+                                TextInput::make('provider_config.adms_admin_privilege')
+                                    ->label('Staff Terminal Admin Privilege')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(255)
+                                    ->nullable()
+                                    ->placeholder('Default: ' . StaffCredentialPolicy::DEFAULT_ADMIN_PRIVILEGE)
+                                    ->helperText('Privilege written to a staff user_add command on this terminal. Leave blank to use the default of 14. Member credentials always use normal-user privilege 0.')
                                     ->visible(fn (Get $get, ?BiometricDevice $record): bool => self::providerConfigEditable($get, $record)
                                         && (bool) $get('adms_enabled')),
 

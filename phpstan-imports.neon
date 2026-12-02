@@ -1,0 +1,19 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+
+parameters:
+    reportUnmatchedIgnoredErrors: false
+    level: 0
+
+    scanFiles:
+        - _ide_helper_models.php
+
+    # Known pre-existing findings that are not missing imports. This config's
+    # only job is to catch unresolved classes/imports in the surfaces where
+    # agents most often edit Filament resources, actions, controllers and jobs.
+    # The two method.abstract findings are suppressed inline in their files so
+    # a missing import there is still reported.
+    ignoreErrors:
+        - '#Unsafe usage of new static\(\)#'
+        - '#Class App\\Models\\WhatsAppTemplate referenced with incorrect case#'

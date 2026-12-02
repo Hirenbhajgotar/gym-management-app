@@ -30,6 +30,12 @@ php artisan migrate --force
 echo "Clearing Cache..."
 php artisan optimize:clear
 
+# Rebuild the route cache from current route definitions so a renamed
+# controller never leaves a stale bare action in the cached route file.
+echo "Rebuilding route cache..."
+php artisan route:clear
+php artisan route:cache
+
 # Running database seeder for roles and permissions
 echo "Running database seeder for roles and permissions..."
 php artisan db:seed --class=RolesAndPermissionsSeeder --force
