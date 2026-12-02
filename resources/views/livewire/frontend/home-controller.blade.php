@@ -2,284 +2,302 @@
     <!-- Toast Messages -->
     @livewire('toast')
     
-    <!-- Hero Section with Motion Elements & Authentic Gym Copy -->
-    <section id="home" class="relative min-h-0 lg:min-h-[92vh] flex items-center pt-20 sm:pt-28 lg:pt-36 pb-12 sm:pb-16 lg:pb-24 overflow-hidden bg-[#07090e]">
-        <!-- Blueprint Grid & Ambient Kinetic Glow Background -->
-        <div class="absolute inset-0 pointer-events-none z-0">
-            <!-- Grid Lines -->
-            <div class="absolute inset-0" style="background-image: linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px); background-size: 36px 36px;"></div>
-            
-            <!-- Ambient Kinetic Glowing Color Spots -->
-            <div class="absolute top-1/4 left-1/10 w-[280px] h-[280px] sm:w-[500px] sm:h-[500px] bg-cyan-500/10 blur-[100px] sm:blur-[140px] rounded-full animate-pulse pointer-events-none"></div>
-            <div class="absolute top-1/3 right-1/10 w-[300px] h-[300px] sm:w-[600px] sm:h-[600px] bg-emerald-500/10 blur-[100px] sm:blur-[150px] rounded-full animate-float pointer-events-none"></div>
-            <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-full max-w-[800px] h-[350px] bg-gradient-to-b from-cyan-900/20 via-emerald-900/10 to-transparent blur-[110px] pointer-events-none"></div>
+    <!-- Hero Section -->
+    <section id="home" class="relative min-h-0 lg:min-h-[88vh] flex items-center pt-24 sm:pt-28 lg:pt-32 pb-14 sm:pb-20 lg:pb-24 overflow-hidden bg-[#07090e]">
+        <!-- Atmospheric Radial Backdrop -->
+        <div class="absolute inset-0 pointer-events-none z-0" aria-hidden="true">
+            <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-full max-w-[820px] h-[360px] bg-gradient-to-b from-cyan-900/20 via-emerald-950/15 to-transparent blur-[110px]"></div>
+            <div class="absolute top-1/3 right-[8%] w-[360px] h-[360px] bg-emerald-500/8 rounded-full blur-[120px]"></div>
+            <div class="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-b from-transparent to-surface-container-lowest/80"></div>
         </div>
 
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl relative z-10">
-            <div class="grid lg:grid-cols-12 gap-10 sm:gap-12 lg:gap-8 items-center">
-                <!-- Left Column: High-Impact Hero Value & Authentic Metrics -->
-                <div class="lg:col-span-6 space-y-6 sm:space-y-8 animate-slide-up text-center lg:text-left">
-                    <!-- Status Pill Badge with Motion Pulse -->
-                    <div class="inline-flex items-center gap-2 sm:gap-2.5 px-3 py-1.5 sm:px-3.5 rounded-full bg-[#0d1520]/90 border border-emerald-500/40 text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)] mx-auto lg:mx-0 max-w-full">
-                        <span class="relative flex h-2 w-2 flex-shrink-0">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-                        </span>
-                        <span class="truncate sm:whitespace-normal">ALL-IN-ONE GYM SOFTWARE • BUILT FOR INDIAN GYMS</span>
-                    </div>
-
-                    <!-- Authentic High-Converting Headline -->
-                    <div class="space-y-2 sm:space-y-3">
-                        <h1 class="font-headline font-black text-3xl xs:text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.08] sm:leading-[0.92] tracking-tight sm:tracking-tighter text-white uppercase drop-shadow-lg">
+            <div class="grid lg:grid-cols-12 gap-10 sm:gap-12 lg:gap-10 items-center">
+                <!-- Left Column: Core Proposition, CTAs & Proof Metrics -->
+                <div class="lg:col-span-6 space-y-6 sm:space-y-7 animate-hero-enter text-center lg:text-left">
+                    <!-- Headline & Value Proposition -->
+                    <div class="space-y-4 sm:space-y-5">
+                        <h1 class="font-headline font-black text-[2.25rem] sm:text-5xl lg:text-[3.35rem] xl:text-[4.15rem] leading-[1.06] sm:leading-[1.02] tracking-[-0.03em] text-white uppercase text-balance">
                             SUPERCHARGE YOUR <br class="hidden sm:inline" />
-                            <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-emerald-300 to-[#cafd00] drop-shadow-[0_0_30px_rgba(6,182,212,0.4)]">
-                                FITNESS EMPIRE
-                            </span>
+                            <span class="text-primary-container">FITNESS EMPIRE</span>
                         </h1>
-                        <p class="text-gray-400 font-medium text-sm sm:text-base lg:text-lg max-w-xl mx-auto lg:mx-0 pt-2 sm:pt-4 leading-relaxed">
+                        <p class="text-[#b9c2d0] font-medium text-sm sm:text-base lg:text-lg max-w-[52ch] mx-auto lg:mx-0 leading-relaxed">
                             Stop losing revenue to expired memberships and manual registers. Automate WhatsApp fee chasers, biometric QR attendance, GST billing, and Meta lead pipelines in one unified platform.
                         </p>
                     </div>
 
-                    <!-- Call To Action Buttons with Interactive Motion Hover -->
-                    <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start pt-1 sm:pt-2">
-                        <!-- Primary Solid Neon Green Button with Shimmer -->
-                        <button wire:click="startFreeTrial" wire:loading.attr="disabled"
-                            class="w-full sm:w-auto group relative overflow-hidden cursor-pointer inline-flex items-center justify-center gap-2.5 bg-[#22c55e] hover:bg-[#16a34a] text-black font-headline font-black text-sm sm:text-base px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl shadow-[0_0_25px_rgba(34,197,94,0.4)] hover:shadow-[0_0_35px_rgba(34,197,94,0.7)] active:scale-[0.98] transition-all uppercase tracking-wider disabled:opacity-75 disabled:cursor-not-allowed">
-                            <span class="absolute inset-0 w-1/2 h-full bg-white/30 transform -skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-1000 ease-out"></span>
-                            <span wire:loading.remove wire:target="startFreeTrial" class="relative z-10 flex items-center gap-2">
-                                <span>START 14-DAY FREE TRIAL</span>
-                                <span class="material-symbols-outlined text-xl font-bold group-hover:translate-x-1 transition-transform">arrow_forward</span>
-                            </span>
-                            <span wire:loading.flex wire:target="startFreeTrial" class="relative z-10 flex items-center gap-2">
-                                <svg class="w-5 h-5 animate-spin text-black" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                                <span>STARTING FREE TRIAL...</span>
-                            </span>
-                        </button>
+                    <!-- Primary & Secondary Call to Action -->
+                    <div class="space-y-3 pt-1">
+                        <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center lg:justify-start">
+                            <!-- Primary CTA -->
+                            <button type="button" wire:click="startFreeTrial" wire:loading.attr="disabled" wire:target="startFreeTrial"
+                                class="w-full sm:w-auto group relative overflow-hidden cursor-pointer inline-flex items-center justify-center gap-2.5 bg-[#22c55e] hover:bg-[#16a34a] text-black font-headline font-black text-sm sm:text-base px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl shadow-[0_12px_28px_-8px_rgba(34,197,94,0.45),0_2px_6px_rgba(0,0,0,0.4)] hover:shadow-[0_16px_34px_-8px_rgba(34,197,94,0.55),0_4px_10px_rgba(0,0,0,0.5)] active:scale-[0.98] transition-all uppercase tracking-wider disabled:opacity-75 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-[#07090e]">
+                                <span class="motion-reduce:hidden absolute inset-0 w-1/2 h-full bg-white/25 transform -skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-1000 ease-out" aria-hidden="true"></span>
+                                <span wire:loading.remove wire:target="startFreeTrial" class="relative z-10 flex items-center gap-2">
+                                    <span>START 14-DAY FREE TRIAL</span>
+                                    <span class="material-symbols-outlined text-xl font-bold group-hover:translate-x-1 transition-transform" aria-hidden="true">arrow_forward</span>
+                                </span>
+                                <span wire:loading.flex wire:target="startFreeTrial" class="relative z-10 flex items-center gap-2">
+                                    <svg class="w-5 h-5 animate-spin text-black" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    <span>STARTING FREE TRIAL...</span>
+                                </span>
+                            </button>
 
-                        <!-- Secondary Cyan Outlined Button with Glowing Interactive Modal -->
-                        <x-frontend.modal size="xl" triggerClass="w-full sm:w-auto inline-block">
-                            <x-slot:trigger>
-                                <button type="button"
-                                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 bg-[#0a0f18]/80 border-2 border-cyan-400/80 rounded-xl hover:bg-cyan-400/10 hover:border-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.2)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-all text-sm sm:text-base font-headline font-bold text-white uppercase tracking-wider cursor-pointer group">
-                                    <span class="material-symbols-outlined text-cyan-400 text-xl group-hover:scale-110 transition-transform">play_circle</span>
-                                    <span>WATCH LIVE TOUR</span>
-                                </button>
-                            </x-slot:trigger>
+                            <!-- Secondary CTA with Interactive Tour Modal -->
+                            <x-frontend.modal size="xl" triggerClass="w-full sm:w-auto inline-block">
+                                <x-slot:trigger>
+                                    <button type="button"
+                                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 sm:py-4 bg-[#0b1220]/90 border border-cyan-400/45 rounded-xl hover:bg-cyan-400/10 hover:border-cyan-300/80 shadow-[0_10px_24px_-10px_rgba(0,0,0,0.7)] transition-all text-sm sm:text-base font-headline font-bold text-white uppercase tracking-wider cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#07090e]">
+                                        <span class="material-symbols-outlined text-cyan-400 text-xl group-hover:scale-110 transition-transform" aria-hidden="true">play_circle</span>
+                                        <span>WATCH LIVE TOUR</span>
+                                    </button>
+                                </x-slot:trigger>
 
-                            <div class="flex flex-col items-center justify-center space-y-5 py-4">
-                                <div class="h-20 w-20 bg-cyan-500/20 rounded-full flex items-center justify-center border border-cyan-400/40 shadow-[0_0_30px_rgba(6,182,212,0.3)] animate-pulse">
-                                    <span class="material-symbols-outlined text-cyan-400 text-4xl" style="font-variation-settings: 'FILL' 1;">smart_display</span>
-                                </div>
-                                
-                                <div class="space-y-2 text-center">
-                                    <h3 class="font-headline font-bold text-2xl text-white">
-                                        FluxFitness Interactive Product Walkthrough
-                                    </h3>
-                                    <p class="text-gray-400 text-sm max-w-md mx-auto">
-                                        See how automated WhatsApp reminders, biometric check-ins, and member due collections work in real time.
-                                    </p>
-                                </div>
+                                <div class="flex flex-col items-center justify-center space-y-5 py-2 sm:py-4">
+                                    <div class="h-16 w-16 bg-cyan-500/15 rounded-full flex items-center justify-center border border-cyan-400/35">
+                                        <span class="material-symbols-outlined text-cyan-400 text-3xl" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">smart_display</span>
+                                    </div>
 
-                                <div class="w-full aspect-video rounded-xl bg-black border border-white/10 flex items-center justify-center relative overflow-hidden group">
-                                    <div class="absolute inset-0 bg-gradient-to-tr from-black to-cyan-950/40"></div>
-                                    <a href="{{ route('request-demo') }}" class="relative z-10 inline-flex items-center gap-2 bg-[#22c55e] text-black px-6 py-3 rounded-lg font-headline font-black uppercase tracking-wider text-sm shadow-[0_0_20px_rgba(34,197,94,0.4)] hover:brightness-110 transition-all">
-                                        <span class="material-symbols-outlined text-lg font-bold">calendar_month</span>
-                                        Schedule Live 1-on-1 Walkthrough
-                                    </a>
+                                    <div class="space-y-2 text-center">
+                                        <h3 id="modal-title" class="font-headline font-bold text-xl sm:text-2xl text-white">
+                                            FluxFitness Interactive Product Walkthrough
+                                        </h3>
+                                        <p class="text-[#b9c2d0] text-sm max-w-md mx-auto leading-relaxed">
+                                            See how automated WhatsApp reminders, biometric check-ins, and member due collections work in real time.
+                                        </p>
+                                    </div>
+
+                                    <div class="w-full aspect-video rounded-xl bg-[#070b12] border border-white/15 flex items-center justify-center relative overflow-hidden">
+                                        <picture class="absolute inset-0 pointer-events-none">
+                                            <source srcset="{{ asset('images/banner.webp') }}" type="image/webp">
+                                            <img src="{{ asset('images/banner.jpg') }}" alt="" class="w-full h-full object-cover opacity-30" width="1200" height="600">
+                                        </picture>
+                                        <div class="absolute inset-0 bg-gradient-to-t from-[#070b12] via-[#070b12]/70 to-[#070b12]/50"></div>
+                                        <a href="{{ route('request-demo') }}" class="relative z-10 inline-flex items-center gap-2 bg-[#22c55e] hover:bg-[#16a34a] text-black px-6 py-3 rounded-xl font-headline font-black uppercase tracking-wider text-xs sm:text-sm shadow-[0_12px_24px_-6px_rgba(34,197,94,0.45)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-[#070b12]">
+                                            <span class="material-symbols-outlined text-lg font-bold" aria-hidden="true">calendar_month</span>
+                                            <span>Schedule Live 1-on-1 Walkthrough</span>
+                                        </a>
+                                    </div>
                                 </div>
-                            </div>
-                        </x-frontend.modal>
+                            </x-frontend.modal>
+                        </div>
+
+                        <p class="text-xs font-medium text-[#9aa6b8] tracking-wide">
+                            All-in-one gym software &bull; Built for Indian gyms
+                        </p>
                     </div>
 
-                    <!-- Bottom Metrics Row (Authentic Gym SaaS Proof) -->
-                    <div class="grid grid-cols-3 gap-2 sm:gap-8 lg:gap-10 pt-4 sm:pt-6 border-t border-white/10 text-center sm:text-left">
-                        <div class="group">
-                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-white tracking-tight group-hover:text-cyan-400 transition-colors">
+                    <!-- Bottom Metrics Row -->
+                    <div class="grid grid-cols-3 gap-3 sm:gap-8 lg:gap-10 pt-5 sm:pt-6 border-t border-white/10 text-center lg:text-left">
+                        <div class="group min-w-0">
+                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-white tracking-tight tabular-nums group-hover:text-cyan-400 transition-colors">
                                 {{ config('app.platform_state_badges.members_managed.value', '2,400+') }}
                             </div>
-                            <div class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400 mt-0.5 truncate">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-[#9aa6b8] mt-1 leading-snug">
                                 ACTIVE MEMBERS
                             </div>
                         </div>
-                        <div class="group">
-                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-white tracking-tight flex items-center gap-1 justify-center sm:justify-start">
-                                <span class="text-cyan-400 text-lg sm:text-2xl drop-shadow-[0_0_10px_rgba(6,182,212,0.6)]">★</span>
+                        <div class="group min-w-0">
+                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-white tracking-tight tabular-nums flex items-center gap-1 justify-center lg:justify-start">
+                                <span class="material-symbols-outlined filled text-cyan-400 text-lg sm:text-2xl" aria-hidden="true">star</span>
                                 <span>4.9</span>
                             </div>
-                            <div class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400 mt-0.5 truncate">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-[#9aa6b8] mt-1 leading-snug">
                                 OWNER RATING
                             </div>
                         </div>
-                        <div class="group">
-                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-white tracking-tight text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.4)]">
+                        <div class="group min-w-0">
+                            <div class="text-xl sm:text-2xl lg:text-3xl font-headline font-black text-emerald-400 tracking-tight tabular-nums">
                                 99.9%
                             </div>
-                            <div class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400 mt-0.5 truncate">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-[#9aa6b8] mt-1 leading-snug">
                                 WHATSAPP DELIVERY
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Right Column: Hero Media Frame with Interactive Parallax & Animated Badges -->
-                <div class="lg:col-span-6 relative mt-4 sm:mt-8 lg:mt-0 px-1 sm:px-0">
-                    <div class="relative w-full max-w-xl mx-auto group">
-                        <!-- Ambient Radial Edge Glow -->
-                        <div class="absolute -inset-2 bg-gradient-to-r from-cyan-500/20 via-emerald-500/15 to-cyan-500/20 rounded-3xl blur-2xl opacity-60 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none"></div>
+                <!-- Right Column: Live Owner Dashboard Preview -->
+                <div class="lg:col-span-6 relative mt-2 sm:mt-4 lg:mt-0">
+                    <div class="relative w-full max-w-xl mx-auto sm:pt-6 sm:pb-6 group">
+                        <!-- Grounded Ambient Backdrop Glow -->
+                        <div class="absolute inset-x-6 top-8 bottom-8 bg-gradient-to-tr from-cyan-500/15 via-emerald-500/10 to-primary-container/10 rounded-3xl blur-3xl opacity-75 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" aria-hidden="true"></div>
 
-                        <!-- Main Screen Media Frame with Clean Gym Dashboard Visual -->
-                        <div class="relative rounded-2xl overflow-hidden border border-white/20 bg-[#080d16] shadow-[0_0_60px_rgba(0,0,0,0.9)] transform transition-transform duration-700 group-hover:scale-[1.01] group-hover:-translate-y-1">
-                            <!-- Background Base Gym Photo with Dark Glass Gradient Filter -->
-                            <div class="absolute inset-0 z-0 pointer-events-none">
+                        <!-- Top-Right Floating Callout (sm+ anchored on top bezel with clear header clearance) -->
+                        <div class="hidden sm:flex items-center gap-2.5 absolute top-0 right-4 bg-[#0c1424]/95 backdrop-blur-md border border-cyan-400/35 rounded-xl px-3.5 py-2 shadow-[0_14px_30px_-8px_rgba(0,0,0,0.75)] z-20">
+                            <span class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/25 text-cyan-300 flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">chat</span>
+                            </span>
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-widest text-[#9fb0c7]">
+                                    AUTOMATION READY
+                                </div>
+                                <div class="text-xs sm:text-sm font-headline font-extrabold text-cyan-300 tracking-tight">
+                                    WhatsApp &amp; Social CRM
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Main Screen Media Frame -->
+                        <div class="relative rounded-2xl overflow-hidden border border-white/15 bg-[#080d16] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] transition-transform duration-500 group-hover:-translate-y-0.5">
+                            <!-- Subtle Background Photo Layer -->
+                            <div class="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
                                 <picture>
                                     <source srcset="{{ asset('images/banner.webp') }}" type="image/webp">
-                                    <img src="{{ asset('images/banner.jpg') }}" 
-                                        alt="FluxFitness Gym Operations Dashboard" 
-                                        class="w-full h-full object-cover opacity-25 brightness-50 contrast-125 scale-105 filter blur-[1px]" 
+                                    <img src="{{ asset('images/banner.jpg') }}"
+                                        alt="FluxFitness Gym Operations Dashboard"
+                                        class="w-full h-full object-cover opacity-20 contrast-110"
                                         width="1200" height="600"
                                         fetchpriority="high">
                                 </picture>
-                                <div class="absolute inset-0 bg-gradient-to-b from-[#080d16]/95 via-[#080d16]/85 to-[#04070d]/95"></div>
-                                <div class="absolute inset-0" style="background-image: linear-gradient(to right, rgba(34, 197, 94, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(34, 197, 94, 0.04) 1px, transparent 1px); background-size: 24px 24px;"></div>
+                                <div class="absolute inset-0 bg-gradient-to-b from-[#080d16]/90 via-[#080d16]/88 to-[#050810]/96"></div>
                             </div>
 
-                            <!-- Dashboard Container (pb-12 on mobile provides comfortable vertical clearance for the bottom floating badge) -->
-                            <div class="relative z-10 p-3 sm:p-5 space-y-3 sm:space-y-3.5 pb-12 sm:pb-5">
-                                <!-- Top Window Title Bar -->
+                            <!-- Dashboard Container -->
+                            <div class="relative z-10 p-3.5 sm:p-5 sm:pt-5 sm:pb-8 space-y-3 sm:space-y-3.5">
+                                <!-- Top Window Title Bar (left-aligned so top-right callout never overlaps) -->
                                 <div class="flex items-center justify-between pb-2.5 sm:pb-3 border-b border-white/10 text-xs">
-                                    <div class="flex items-center gap-2">
-                                        <div class="flex gap-1.5">
-                                            <span class="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-rose-500/80"></span>
-                                            <span class="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-amber-500/80"></span>
-                                            <span class="w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-emerald-500/80"></span>
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <div class="flex gap-1.5 flex-shrink-0" aria-hidden="true">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+                                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
                                         </div>
-                                        <span class="text-gray-400 font-mono text-[10px] sm:text-[11px] ml-1 hidden xs:inline sm:inline">IRONCORE FITNESS • LIVE OWNER DASHBOARD</span>
-                                    </div>
-                                    <div class="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono">
-                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                                            REAL-TIME SYNC
+                                        <span class="text-[#9fb0c7] font-mono text-[10px] sm:text-[11px] ml-1 truncate">
+                                            IRONCORE FITNESS<span class="hidden sm:inline"> &bull; OWNER COCKPIT</span>
                                         </span>
                                     </div>
+                                    <span class="sm:hidden inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-mono text-[10px] font-bold flex-shrink-0">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                        LIVE
+                                    </span>
                                 </div>
 
-                                <!-- Metric Cards Grid with SVG Wave Chart -->
+                                <!-- Metric Cards Grid -->
                                 <div class="grid grid-cols-12 gap-2.5 sm:gap-3">
-                                    <!-- Card 1: Monthly Fee Inflow with SVG Sparkline -->
-                                    <div class="col-span-12 sm:col-span-7 bg-[#0f1726]/90 border border-emerald-500/30 rounded-xl p-3 sm:p-3.5 space-y-1.5 sm:space-y-2 shadow-lg relative overflow-hidden">
-                                        <div class="flex justify-between items-start">
+                                    <!-- Card 1: Monthly Revenue Inflow with SVG Sparkline -->
+                                    <div class="col-span-12 sm:col-span-7 bg-[#0c1424]/92 border border-emerald-500/25 rounded-xl p-3 sm:p-3.5 space-y-2 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)]">
+                                        <div class="flex justify-between items-start gap-2">
                                             <div>
-                                                <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400">Monthly Revenue Inflow</div>
-                                                <div class="text-lg sm:text-2xl font-headline font-black text-white flex items-baseline gap-2 mt-0.5">
+                                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9fb0c7]">Monthly Revenue Inflow</div>
+                                                <div class="text-lg sm:text-2xl font-headline font-black text-white flex items-baseline gap-2 mt-0.5 tabular-nums">
                                                     <span>₹4,82,500</span>
-                                                    <span class="text-[10px] sm:text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">+28.4%</span>
+                                                    <span class="text-[11px] font-mono font-bold text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded">+28.4%</span>
                                                 </div>
                                             </div>
-                                            <span class="material-symbols-outlined text-emerald-400 text-base sm:text-lg">trending_up</span>
+                                            <span class="material-symbols-outlined text-emerald-400 text-lg" aria-hidden="true">trending_up</span>
                                         </div>
 
-                                        <!-- SVG Glowing Sparkline Wave Chart -->
+                                        <!-- SVG Sparkline Chart -->
                                         <div class="h-11 sm:h-14 w-full pt-1 relative">
-                                            <svg class="w-full h-full overflow-visible" viewBox="0 0 300 60" fill="none" preserveAspectRatio="none">
+                                            <svg class="w-full h-full" viewBox="0 0 300 60" fill="none" preserveAspectRatio="none" aria-hidden="true">
                                                 <defs>
                                                     <linearGradient id="heroGreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                                                        <stop offset="0%" stop-color="#22c55e" stop-opacity="0.35" />
+                                                        <stop offset="0%" stop-color="#22c55e" stop-opacity="0.32" />
                                                         <stop offset="100%" stop-color="#22c55e" stop-opacity="0.0" />
                                                     </linearGradient>
                                                 </defs>
-                                                <!-- Filled Gradient Area -->
-                                                <path d="M0,48 Q40,32 75,38 T150,22 T225,28 T300,8 L300,60 L0,60 Z" fill="url(#heroGreenGrad)" />
-                                                <!-- Glowing Curve Line -->
-                                                <path d="M0,48 Q40,32 75,38 T150,22 T225,28 T300,8" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" />
-                                                <!-- Active Pulsing Target Point -->
-                                                <circle cx="300" cy="8" r="4" fill="#cafd00" class="animate-pulse" />
-                                                <circle cx="300" cy="8" r="8" stroke="#cafd00" stroke-width="1.5" opacity="0.6" class="animate-ping" />
+                                                <path d="M0,48 Q38,32 72,38 T144,22 T216,28 T288,10 L288,60 L0,60 Z" fill="url(#heroGreenGrad)" />
+                                                <path d="M0,48 Q38,32 72,38 T144,22 T216,28 T288,10" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" />
+                                                <circle cx="288" cy="10" r="8" fill="#cafd00" fill-opacity="0.18" />
+                                                <circle cx="288" cy="10" r="3.5" fill="#cafd00" />
                                             </svg>
                                         </div>
                                     </div>
 
                                     <!-- Card 2: Live Gym Floor Capacity -->
-                                    <div class="col-span-12 sm:col-span-5 bg-[#0f1726]/90 border border-cyan-500/30 rounded-xl p-3 sm:p-3.5 space-y-2 sm:space-y-2.5 shadow-lg flex flex-col justify-between">
-                                        <div class="flex justify-between items-center text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400">
+                                    <div class="col-span-12 sm:col-span-5 bg-[#0c1424]/92 border border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)] flex flex-col justify-between">
+                                        <div class="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-[#9fb0c7]">
                                             <span>Floor Density</span>
-                                            <span class="text-cyan-400 font-mono">68/80</span>
+                                            <span class="text-cyan-300 font-mono tabular-nums">68/80</span>
                                         </div>
                                         <div>
-                                            <div class="text-base sm:text-lg font-headline font-black text-cyan-400">85% Capacity</div>
-                                            <div class="text-[9px] sm:text-[10px] text-gray-400">Peak Morning Rush Hour</div>
+                                            <div class="text-base sm:text-lg font-headline font-black text-cyan-300 tabular-nums">85% Capacity</div>
+                                            <div class="text-[11px] text-[#9fb0c7] mt-0.5">Peak Morning Rush Hour</div>
                                         </div>
-                                        <!-- Capacity Segmented Bar -->
-                                        <div class="w-full bg-surface-container-high rounded-full h-1.5 sm:h-2 overflow-hidden">
+                                        <!-- Capacity Bar -->
+                                        <div class="w-full bg-white/10 rounded-full h-2 overflow-hidden">
                                             <div class="bg-gradient-to-r from-cyan-400 via-emerald-400 to-[#cafd00] h-full rounded-full w-[85%]"></div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <!-- Live Operations Micro-Stream (Biometric Scan + WhatsApp Chaser) -->
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 text-xs font-body">
-                                    <!-- Biometric Scan Toast -->
-                                    <div class="bg-[#0b121e]/95 border border-cyan-500/30 rounded-xl p-2 sm:p-2.5 flex items-center gap-2 sm:gap-2.5 shadow-sm">
-                                        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center flex-shrink-0">
-                                            <span class="material-symbols-outlined text-sm sm:text-base">fingerprint</span>
+                                <!-- Live Operations Micro-Stream -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-body">
+                                    <!-- Biometric Scan Card -->
+                                    <div class="bg-[#0a101d]/95 border border-cyan-500/25 rounded-xl p-2.5 flex items-center gap-2.5">
+                                        <div class="w-7 h-7 rounded-lg bg-cyan-500/15 text-cyan-300 flex items-center justify-center flex-shrink-0">
+                                            <span class="material-symbols-outlined text-base" aria-hidden="true">fingerprint</span>
                                         </div>
                                         <div class="min-w-0 flex-1">
-                                            <div class="flex justify-between items-center text-[10px] sm:text-[11px]">
+                                            <div class="flex justify-between items-center gap-2 text-[11px]">
                                                 <span class="font-bold text-white truncate">Rohan Mehta</span>
-                                                <span class="text-emerald-400 text-[9px] sm:text-[10px] font-mono font-bold">0.2s PASS</span>
+                                                <span class="text-emerald-300 text-[10px] font-mono font-bold tabular-nums flex-shrink-0">0.2s PASS</span>
                                             </div>
-                                            <div class="text-[9px] sm:text-[10px] text-gray-400 truncate">Turnstile #1 • Gold Annual</div>
+                                            <div class="text-[10px] text-[#9fb0c7] truncate">Turnstile #1 &bull; Gold Annual</div>
                                         </div>
                                     </div>
 
-                                    <!-- WhatsApp Auto-Invoice Toast -->
-                                    <div class="bg-[#0b121e]/95 border border-emerald-500/30 rounded-xl p-2 sm:p-2.5 flex items-center gap-2 sm:gap-2.5 shadow-sm">
-                                        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0">
-                                            <span class="material-symbols-outlined text-sm sm:text-base">mark_chat_read</span>
+                                    <!-- WhatsApp Auto-Invoice Card -->
+                                    <div class="bg-[#0a101d]/95 border border-emerald-500/25 rounded-xl p-2.5 flex items-center gap-2.5">
+                                        <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-300 flex items-center justify-center flex-shrink-0">
+                                            <span class="material-symbols-outlined text-base" aria-hidden="true">mark_chat_read</span>
                                         </div>
                                         <div class="min-w-0 flex-1">
-                                            <div class="flex justify-between items-center text-[10px] sm:text-[11px]">
-                                                <span class="font-bold text-white truncate">₹2,499 Collected</span>
-                                                <span class="text-cyan-400 text-[9px] sm:text-[10px] font-mono">UPI QR</span>
+                                            <div class="flex justify-between items-center gap-2 text-[11px]">
+                                                <span class="font-bold text-white truncate tabular-nums">₹2,499 Collected</span>
+                                                <span class="text-cyan-300 text-[10px] font-mono flex-shrink-0">UPI QR</span>
                                             </div>
-                                            <div class="text-[9px] sm:text-[10px] text-gray-400 truncate">WhatsApp GST Invoice Sent ✓✓</div>
+                                            <div class="text-[10px] text-[#9fb0c7] truncate flex items-center gap-1">
+                                                <span class="truncate">WhatsApp GST Invoice Sent</span>
+                                                <span class="material-symbols-outlined text-[13px] text-cyan-400 flex-shrink-0" aria-hidden="true">done_all</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
 
-                                <!-- Bottom Live Simulation Status Bar -->
-                                <div class="glass-card rounded-xl p-2 sm:p-2.5 flex items-center justify-between text-xs backdrop-blur-md border border-white/10">
+                                <!-- Bottom Live Sync Status Bar -->
+                                <div class="bg-[#0a101d]/95 rounded-xl px-3 py-2.5 flex items-center justify-between gap-3 text-xs border border-white/10">
                                     <div class="flex items-center gap-2 min-w-0">
-                                        <div class="w-2 h-2 rounded-full bg-emerald-400 animate-ping flex-shrink-0"></div>
-                                        <span class="text-white font-bold text-[10px] sm:text-[11px] truncate">Biometric Gate Sync: <span class="text-emerald-400 font-medium">All Devices Online</span></span>
+                                        <span class="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" aria-hidden="true"></span>
+                                        <span class="text-white font-semibold text-[11px] truncate">Biometric Gate Sync: <span class="text-emerald-300 font-medium">All Devices Online</span></span>
                                     </div>
-                                    <span class="text-[10px] text-gray-400 font-mono hidden sm:inline flex-shrink-0">0.2s Local Gateway Sync</span>
+                                    <span class="text-[10px] text-[#9fb0c7] font-mono hidden sm:inline flex-shrink-0 tabular-nums">0.2s Local Gateway Sync</span>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Top-Right Floating Badge: AUTOMATION READY (positioned safely on mobile without negative overflow) -->
-                        <div class="absolute -top-3.5 right-1 sm:-top-5 sm:-right-5 bg-[#0c1322]/95 backdrop-blur-md border border-cyan-500/40 rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2.5 shadow-[0_0_20px_rgba(6,182,212,0.25)] transform rotate-[1.5deg] sm:rotate-[3deg] group-hover:rotate-0 group-hover:scale-105 transition-all duration-500 animate-float z-20 max-w-[85vw] sm:max-w-none">
-                            <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400">
-                                AUTOMATION READY
-                            </div>
-                            <div class="text-xs sm:text-sm font-headline font-black text-cyan-400 tracking-wide drop-shadow-[0_0_8px_rgba(6,182,212,0.6)] flex items-center gap-1.5">
-                                <span class="material-symbols-outlined text-sm sm:text-base">chat</span>
-                                <span class="truncate">WhatsApp & Social CRM</span>
+                        <!-- Bottom-Left Floating Callout (sm+ anchored on bottom bezel below Biometric Gate Sync clearance) -->
+                        <div class="hidden sm:flex items-center gap-2.5 absolute bottom-0 left-4 bg-[#0c1424]/95 backdrop-blur-md border border-emerald-400/35 rounded-xl px-3.5 py-2 shadow-[0_14px_30px_-8px_rgba(0,0,0,0.75)] z-20">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" aria-hidden="true"></span>
+                            <div>
+                                <div class="text-[10px] font-bold uppercase tracking-widest text-[#9fb0c7]">
+                                    LIVE CHECK-INS TODAY
+                                </div>
+                                <div class="text-sm sm:text-base font-headline font-black text-emerald-300 tabular-nums">
+                                    1,240+ CHECKED IN
+                                </div>
                             </div>
                         </div>
 
-                        <!-- Bottom-Left Floating Badge: LIVE CHECK-INS (positioned safely on mobile without negative overflow or covering sync text) -->
-                        <div class="absolute -bottom-3.5 left-2 sm:-bottom-6 sm:-left-5 bg-[#0c1322]/95 backdrop-blur-md border border-emerald-500/40 rounded-xl px-2.5 py-1.5 sm:px-4 sm:py-2.5 shadow-[0_0_20px_rgba(16,185,129,0.25)] transform rotate-[-1.5deg] sm:rotate-[-3deg] group-hover:rotate-0 group-hover:scale-105 transition-all duration-500 animate-float z-20 max-w-[85vw] sm:max-w-none" style="animation-delay: 1.5s;">
-                            <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-gray-400">
-                                LIVE CHECK-INS TODAY
+                        <!-- Mobile-Only Non-Overlapping Companion Callouts -->
+                        <div class="grid grid-cols-2 gap-2.5 mt-3 sm:hidden">
+                            <div class="bg-[#0c1424]/95 border border-cyan-400/30 rounded-xl px-3 py-2.5">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9fb0c7]">AUTOMATION READY</div>
+                                <div class="text-xs font-headline font-extrabold text-cyan-300 mt-0.5 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-sm flex-shrink-0" aria-hidden="true">chat</span>
+                                    <span class="truncate">WhatsApp &amp; CRM</span>
+                                </div>
                             </div>
-                            <div class="text-xs sm:text-lg font-headline font-black text-emerald-400 flex items-center gap-1.5 drop-shadow-[0_0_8px_rgba(16,185,129,0.6)]">
-                                <span class="w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399] flex-shrink-0"></span>
-                                <span>1,240+ CHECKED IN</span>
+                            <div class="bg-[#0c1424]/95 border border-emerald-400/30 rounded-xl px-3 py-2.5">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9fb0c7]">LIVE CHECK-INS</div>
+                                <div class="text-xs font-headline font-black text-emerald-300 mt-0.5 tabular-nums flex items-center gap-1.5">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" aria-hidden="true"></span>
+                                    <span>1,240+ TODAY</span>
+                                </div>
                             </div>
                         </div>
                     </div>
