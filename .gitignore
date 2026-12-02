@@ -36,6 +36,6 @@ yarn-error.log
 .gemini/
 gha-creds-*.json
 
-graphify-out/manifest.json
-graphify-out/cost.json
-graphify-out/cache/
+# Generated knowledge graph (multi-GB). Keep it out of git so Tailwind's source
+# scanner and the deploy build never have to walk it.
+graphify-out/

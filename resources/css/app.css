@@ -1,9 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@100..900&family=Inter:wght@100..900&display=swap');
-@import "tailwindcss";
+/* Automatic source detection is disabled because the project root contains
+   multi-GB generated files (graphify-out/) that Tailwind would otherwise scan,
+   which OOM-killed `npm run build` on the production server. Add an @source
+   entry here whenever classes live in a new top-level directory. */
+@import "tailwindcss" source(none);
 @import "../../vendor/livewire/flux/dist/flux.css";
 @import "./rich-content.css";
 
 @source '../views';
+@source '../../app';
+@source '../js';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
 @source '../../vendor/livewire/flux/stubs/**/*.blade.php';
@@ -365,6 +371,20 @@ select:focus[data-flux-control] {
     }
 }
 
+@keyframes hero-enter {
+    from {
+        transform: translateY(14px);
+    }
+
+    to {
+        transform: translateY(0);
+    }
+}
+
+.animate-hero-enter {
+    animation: hero-enter 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .animate-slide-up {
     animation: slide-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     opacity: 0;
@@ -396,9 +416,24 @@ select:focus[data-flux-control] {
     animation: slide-up 0.8s ease-out forwards;
 }
 
-/* Smooth Transitions */
-* {
-    scroll-behavior: smooth;
+/* Smooth Scrolling & Reduced Motion */
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-hero-enter,
+    .animate-slide-up,
+    .animate-fade-in,
+    .animate-float,
+    .animate-pulse,
+    .solution-card {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
 }
 
 @theme {

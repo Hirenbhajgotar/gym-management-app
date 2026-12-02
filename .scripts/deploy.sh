@@ -1,6 +1,23 @@
 #!/bin/bash
 set -e
 
+# Never leave the site stuck in maintenance mode, even when a later step fails
+# (for example an OOM-killed `npm run build`). The old build assets are kept
+# because `git reset --hard` does not touch ignored files, so bringing the app
+# back up is safer than a full outage.
+cleanup() {
+    status=$?
+
+    if [ "$status" -ne 0 ]; then
+        echo "❌ Deployment failed (exit $status). Bringing the application back up..."
+        php artisan up || true
+    fi
+
+    exit "$status"
+}
+
+trap cleanup EXIT
+
 echo "Deployment started ..."
 
 # Turn ON Maintenance Mode or return true
@@ -17,6 +34,15 @@ git reset --hard origin/main
 echo "Installing Composer dependencies..."
 composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
 
+# Clear caches before any step that can fail. Filament caches the discovered
+# panel components in bootstrap/cache/filament/panels/*.php, and that cache is
+# not touched by `optimize:clear`. A resource or page deleted in this release
+# would otherwise stay in the cache and break route registration with
+# "Class not found" on the next request.
+echo "Clearing caches..."
+php artisan optimize:clear
+php artisan filament:optimize-clear
+
 # Install npm dependencies
 echo "Installing npm dependencies..."
 npm install
@@ -25,10 +51,6 @@ npm run build
 # Run database migrations
 echo "Running database migrations..."
 php artisan migrate --force
-
-# Clearing Cache
-echo "Clearing Cache..."
-php artisan optimize:clear
 
 # Rebuild the route cache from current route definitions so a renamed
 # controller never leaves a stale bare action in the cached route file.
