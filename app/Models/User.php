@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -53,6 +54,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read Subscription|null $activeSubscription
  * @property-read Address|null $address
  * @property-read EmployeeDetail|null $employeeDetails
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Attendances> $attendances
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Gym> $gyms
  * @property-read int|null $gyms_count
  * @property-read DatabaseNotificationCollection<int, DatabaseNotification> $notifications
@@ -154,6 +156,26 @@ class User extends Authenticatable implements FilamentUser, HasName, HasTenants,
             ->using(GymUser::class)
             ->withPivot(['role', 'active'])
             ->withTimestamps();
+    }
+
+    /**
+     * Attendance sessions recorded for this person as a staff subject.
+     *
+     * @return MorphMany<Attendances, $this>
+     */
+    public function attendances(): MorphMany
+    {
+        return $this->morphMany(Attendances::class, 'attendanceable');
+    }
+
+    /**
+     * Trainer roster rows folded into this user identity (one per gym).
+     *
+     * @return HasMany<Trainer, $this>
+     */
+    public function trainers(): HasMany
+    {
+        return $this->hasMany(Trainer::class, 'user_id');
     }
 
     /**

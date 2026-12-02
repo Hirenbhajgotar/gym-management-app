@@ -179,7 +179,7 @@ $$\text{Cutoff Date} = \text{now}() - (\text{gym\_grace\_days} + \text{adms\_gra
 Where:
 - **`membership_end`**: Base expiration date of the member's subscription.
 - **`gym.settings.grace_period_days`**: Gym-specific grace period (stored in `gym_settings`, fallback to `subscription.grace_period_days` = 7 days).
-- **`config('biometrics.adms.expired_member_grace_days')`**: ADMS hardware deletion buffer (default: **10 days**).
+- **`gym.settings.expired_member_grace_days`**: ADMS hardware deletion buffer (stored in `gym_settings`, fallback to `biometrics.adms.expired_member_grace_days` = **10 days**).
 
 ### Automated Daily Command (`CleanupExpiredDeviceMembers`)
 

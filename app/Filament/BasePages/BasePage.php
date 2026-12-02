@@ -42,6 +42,7 @@ abstract class BasePage extends Page implements HasFilamentPermissions
 
         $slug = (new static())->getPagePermissionSlug();
 
-        return $user->hasRole(DefaultRole::SUPER_ADMIN->value) || $user->can("page_{$slug}");
+        return $user->hasAnyRole(DefaultRole::elevatedRoleValues())
+            || $user->can("page_{$slug}");
     }
 }

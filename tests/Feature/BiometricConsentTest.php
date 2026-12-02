@@ -14,17 +14,17 @@ use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Services\Biometric\BiometricConsentEligibility;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
+use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
 class BiometricConsentTest extends TestCase
 {
-    use RefreshDatabase;
+    use ReusesMigratedTestDatabase;
 
     public function test_consent_page_returns_200_with_valid_signed_url(): void
     {
@@ -525,5 +525,44 @@ class BiometricConsentTest extends TestCase
             'revoked_at' => null,
         ]);
         $this->assertEquals(1, $member->biometricConsents()->whereNotNull('revoked_at')->count());
+    }
+
+    public function test_consent_views_render_redesigned_content_for_member_states(): void
+    {
+        $gym = Gym::factory()->create(['name' => 'Apex Iron Club']);
+        $member = GymMember::factory()->create([
+            'gym_id' => $gym->id,
+            'name' => 'Priya Sharma',
+            'email' => 'priya@example.com',
+        ]);
+
+        $signedUrl = URL::temporarySignedRoute('biometric.consent.show', now()->addDays(7), [
+            'gym_member_id' => $member->id,
+            'gym_id' => $gym->id,
+        ]);
+
+        $this->get($signedUrl)
+            ->assertOk()
+            ->assertSee('Member Authorization')
+            ->assertSee('Biometric Data Consent')
+            ->assertSee('Priya Sharma')
+            ->assertSee('Apex Iron Club')
+            ->assertSee('Give Consent');
+
+        $this->post($signedUrl, [
+            'gym_member_id' => $member->id,
+            'gym_id' => $gym->id,
+            'consented' => '1',
+        ])
+            ->assertOk()
+            ->assertSee('Consent Recorded')
+            ->assertSee('Priya Sharma')
+            ->assertSee('You can now proceed with biometric enrollment at the gym.');
+
+        $this->get($signedUrl)
+            ->assertOk()
+            ->assertSee('Consent Already Recorded')
+            ->assertSee('Priya Sharma')
+            ->assertSee('No further action needed');
     }
 }

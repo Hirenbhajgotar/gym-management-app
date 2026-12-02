@@ -37,5 +37,34 @@ jobs:
       - name: Run Pint
         run: vendor/bin/pint --test
 
+      - name: Reject tests that read production source files
+        run: |
+          files=$(grep -RIl --include='*Test.php' 'file_get_contents' tests || true)
+          for f in $files; do
+            if grep -Eq 'ReflectionClass|getFileName\(\)' "$f"; then
+              echo "Source-inspection test detected: $f"
+              exit 1
+            fi
+          done
+
       - name: Run PHPStan (Biometrics DTOs)
         run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress
+
+      - name: Run PHPStan (attendance surfaces)
+        run: |
+          vendor/bin/phpstan analyse -c phpstan.neon --level=0 --no-progress --memory-limit=1024M \
+            app/Filament/Admin/Clusters/Attendances \
+            app/Filament/Admin/Clusters/Reports/Widgets \
+            app/Services/ReportCacheService.php \
+            app/Traits/ListensToAttendanceStatsUpdates.php
+
+      - name: Run PHPStan (import/class guardrail)
+        run: |
+          vendor/bin/phpstan analyse -c phpstan-imports.neon --no-progress --memory-limit=1024M \
+            app/Filament \
+            app/Http \
+            app/Services \
+            app/Jobs
+
+      - name: Reject binary downloads inside Livewire actions
+        run: php scripts/check-livewire-action-downloads.php app/Filament app/Traits app/Livewire resources/views/livewire

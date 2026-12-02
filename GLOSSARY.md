@@ -1,0 +1,45 @@
+# Gym Management
+
+The domain of gym memberships, attendance and biometric access terminals.
+
+## Language
+
+**ADMS command ledger**:
+The record of commands issued to biometric attendance terminals and the outcome of each delivery attempt.
+_Avoid_: command queue, command pipeline
+
+**Punch event**:
+A raw verification signal received from a biometric terminal, before the system decides whether it grants access.
+_Avoid_: scan, ATTLOG, biometric log
+
+**Attendance check-in**:
+The attendance record opened when a verified punch event grants access to a gym member, trainer, or staff member. For a member or trainer, a second verified punch closes the open check-in instead of opening another; for a staff member it closes the open attendance session, and a later punch opens a new session.
+_Avoid_: punch-in, attendance log
+
+**Normal punch**:
+An ADMS `ATTLOG` status of `255`, meaning an ordinary verification carrying no in/out direction; it is interpreted as a check-in at the point where punch events become attendance records.
+_Avoid_: status 255, check-in status
+
+**Attendance session**:
+The interval between a staff member's check-in and the check-out that closes it; a staff member may have several sessions in one day, and each session counts as one unit of worked time.
+_Avoid_: visit, punch pair, shift log
+
+**Break punch**:
+An ADMS `ATTLOG` status of `2`–`5` from a staff member's terminal, recorded against the attendance session as a break and excluded from worked hours.
+_Avoid_: rest status, out-punch
+
+**Staff member**:
+A person engaged by a gym in the role of manager, receptionist, or trainer. A person holding more than one of these roles at the same gym is still one staff member with one attendance history. Owners and administrators are not staff members.
+_Avoid_: employee, personnel
+
+**Worked hours**:
+The sum of a staff member's completed attendance sessions on a day. An open session contributes tentatively until it is closed, and break punches do not add to worked hours.
+_Avoid_: hours logged, time clock
+
+**Present day**:
+A calendar date on which a staff member's worked hours reach the minimum set by the gym. A session that spans midnight belongs to the date of the check-in that opened it.
+_Avoid_: attended day, attendance day
+
+**Terminal admin privilege**:
+The elevated privilege granted to a staff member's biometric credential on a terminal, enabling administrative functions at the terminal; distinct from the app roles of manager, receptionist, and trainer.
+_Avoid_: device admin role, super user

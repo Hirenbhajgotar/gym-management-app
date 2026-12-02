@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'grace_period_days' => env('SUBSCRIPTION_GRACE_PERIOD_DAYS', 7),
+    'grace_period_days' => (int) env('SUBSCRIPTION_GRACE_PERIOD_DAYS', 7),
 
     'trial_days' => env('SUBSCRIPTION_TRIAL_DAYS', 14),
 

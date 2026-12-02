@@ -9,6 +9,7 @@ use App\Models\SavedReportFilter;
 use App\Models\ScheduledReport;
 use App\Models\ShareableReportLink;
 use App\Services\ReportCacheService;
+use App\Services\ReportExportDownloadService;
 use App\Services\ReportPdfGenerator;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -409,6 +410,18 @@ trait HasReportFilters
     }
 
     /**
+     * Turn an Excel export into a stored file and a signed download link.
+     */
+    protected function sendExcelExport(object $export, string $filename, string $title): void
+    {
+        resolve(ReportExportDownloadService::class)->send(new ReportExportPayload(
+            content: ExcelFacade::raw($export, Excel::XLSX),
+            filename: $filename,
+            title: $title,
+        ));
+    }
+
+    /**
      * Get actions for exporting reports.
      */
     public function getExportActions(): array
@@ -428,10 +441,11 @@ trait HasReportFilters
 
                     $pdfContent = resolve(ReportPdfGenerator::class)->generate($report);
 
-                    return response()->streamDownload(
-                        fn () => print ($pdfContent),
-                        Str::slug(static::$title ?? static::$navigationLabel ?? 'Report') . '-' . now()->format('Y-m-d') . '.pdf'
-                    );
+                    resolve(ReportExportDownloadService::class)->send(new ReportExportPayload(
+                        content: $pdfContent,
+                        filename: Str::slug(static::$title ?? static::$navigationLabel ?? 'Report') . '-' . now()->format('Y-m-d') . '.pdf',
+                        title: 'PDF report ready',
+                    ));
                 }),
 
             Action::make('share_report')

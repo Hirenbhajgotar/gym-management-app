@@ -7,7 +7,7 @@ namespace Tests\Unit\Biometrics;
 use App\Enums\AdmsUserTableEnum;
 use App\Models\AdmsDeviceCommand;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\TestCase;
+use Tests\LightweightTestCase;
 
 /**
  * Wire-format specification tests for ADMS terminal commands.
@@ -18,7 +18,7 @@ use Tests\TestCase;
  * - Clean token structure without empty tokens (`Passwd=`, `Card=`) or speculative access control (`Grp=1`, `TZ=...`).
  * - Hardware introspection `DATA QUERY USERINFO PIN={pin}` support.
  */
-class AdmsDeviceCommandWireFormatTest extends TestCase
+class AdmsDeviceCommandWireFormatTest extends LightweightTestCase
 {
     #[Test]
     public function user_add_with_userinfo_schema_produces_device_native_wire_format(): void
@@ -190,5 +190,64 @@ class AdmsDeviceCommandWireFormatTest extends TestCase
 
         $this->assertFalse($command->isPinAddressed());
         $this->assertSame('C:18:DATA QUERY user', $command->toAdmsCommandString());
+    }
+
+    #[Test]
+    public function staff_privilege_from_command_payload_is_emitted_on_the_wire(): void
+    {
+        $command = new AdmsDeviceCommand([
+            'id' => 21,
+            'command_type' => 'user_add',
+            'command_payload' => [
+                'Pin' => 'STAFF-9',
+                'Name' => 'Dana Manager',
+                'Privilege' => 14,
+                'subject_type' => 'staff',
+            ],
+        ]);
+        $command->id = 21;
+        $command->user_table = AdmsUserTableEnum::UserInfo;
+
+        $wire = $command->toAdmsCommandString();
+
+        $this->assertSame("C:21:DATA UPDATE USERINFO PIN=STAFF-9\tName=Dana Manager\tPrivilege=14", $wire);
+        $this->assertStringNotContainsString('Passwd=', $wire);
+        $this->assertStringNotContainsString('Grp=', $wire);
+    }
+
+    #[Test]
+    public function staff_privilege_is_emitted_under_the_legacy_user_schema_too(): void
+    {
+        $command = new AdmsDeviceCommand([
+            'id' => 22,
+            'command_type' => 'user_add',
+            'command_payload' => [
+                'Pin' => 'STAFF-9',
+                'Name' => 'Dana Manager',
+                'Privilege' => 7,
+            ],
+        ]);
+        $command->id = 22;
+        $command->user_table = AdmsUserTableEnum::User;
+
+        $this->assertSame("C:22:DATA UPDATE user Pin=STAFF-9\tName=Dana Manager\tPri=7", $command->toAdmsCommandString());
+    }
+
+    #[Test]
+    public function an_invalid_payload_privilege_falls_back_to_normal_user_privilege(): void
+    {
+        $command = new AdmsDeviceCommand([
+            'id' => 23,
+            'command_type' => 'user_add',
+            'command_payload' => [
+                'Pin' => '369',
+                'Name' => 'Hiren',
+                'Privilege' => 'not-a-number',
+            ],
+        ]);
+        $command->id = 23;
+        $command->user_table = AdmsUserTableEnum::UserInfo;
+
+        $this->assertSame("C:23:DATA UPDATE USERINFO PIN=369\tName=Hiren\tPrivilege=0", $command->toAdmsCommandString());
     }
 }

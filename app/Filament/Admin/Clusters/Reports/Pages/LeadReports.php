@@ -196,10 +196,11 @@ class LeadReports extends BasePage implements HasForms, ShareableReport
                 ->icon('phosphor-download')
                 ->color('success')
                 ->action(function () {
-                    $gymId = $this->getGymId();
-                    $filename = 'lead-report-' . now()->format('Y-m-d') . '.xlsx';
-
-                    return (new LeadReportExport($gymId, $this->filters))->download($filename);
+                    $this->sendExcelExport(
+                        new LeadReportExport($this->getGymId(), $this->filters),
+                        'lead-report-' . now()->format('Y-m-d') . '.xlsx',
+                        'Lead report ready',
+                    );
                 }),
 
             Action::make('refresh')

@@ -64,6 +64,7 @@
 | Deletion Convergence | `app/Models/AdmsDeviceCommand.php#L350-L375` | Maps missing-user terminal return codes (`-1001`, `unknown user`) to `ACKNOWLEDGED`, ensuring GDPR Art. 17 erasure completion |
 | Self-Healing Reconciler & Circuit Breaker | `app/Console/Commands/ReconcileBiometricEnrollmentsCommand.php` | Automatically repairs edge-cloud drift while capping delivery attempts (`maxAttempts`, default 3) to protect terminal flash memory |
 | Defense-in-Depth DB Safety Guard | `bootstrap/app.php#L185`, `tests/TestCase.php` | Throws runtime exception if tests attempt to execute against the primary `gym_app` database |
+| Tenant-Scoped Permission Cache | `app/Permissions/TeamPermissionRegistrar.php`, `app/Http/Middleware/TeamsPermission.php` | Keys the Spatie permission cache per gym (`spatie.permission.cache.gym.<id>`); reads only rotate the key on team switch, while permission write paths own invalidation |
 
 ### 5) Known Architectural Risks
 
@@ -71,11 +72,13 @@
 - Anti-Resurrection Access Control Race: An in-flight or pending `user_delete` command must never be overwritten or out-raced by a re-enrollment or reconciliation command. Mitigated via PIN-scoped deletion checks, mandatory membership expiry guards, and `AdmsDeviceCommand::cancelDeleteCommands()`.
 - Edge Device Network Latency & Offline Status: Biometric terminals in remote gyms may disconnect, leading to delayed push punches or stuck commands. Mitigated via `AdmsOfflineSync`, command lease reclamation (`biometrics:reclaim-stale-commands`), and health monitor scheduler.
 - High-Volume WhatsApp Broadcast Throttling: Bulk messaging without rate limits risks Meta/Twilio rate-limit throttling or account ban. Mitigated via queue chunking and `whatsapp:process-scheduled` rate-limited workers.
+- Stale Tenant Permission Set: Since reads no longer flush the per-gym cache, a permission write path that forgets to flush its gym key can serve a stale RBAC set until the 24-hour TTL expires. Mitigated by keeping invalidation at the write sites (`BasePermissionsPage::save()`, `SyncPermissionsCommand`) and pinning it with regression tests; see [ADR-0014](docs/adr/adr-0014-per-gym-permission-cache-lifecycle-and-write-path-invalidation.md).
 
 ### 6) Evidence
 
 - [`bootstrap/app.php`](file:///c:/xampp/htdocs/projects/gym-app/bootstrap/app.php)
 - [`docs/adr/adr-0002-biometric-enrollment-and-device-reconciliation.md`](file:///c:/xampp/htdocs/projects/gym-app/docs/adr/adr-0002-biometric-enrollment-and-device-reconciliation.md)
+- [`docs/adr/adr-0014-per-gym-permission-cache-lifecycle-and-write-path-invalidation.md`](file:///c:/xampp/htdocs/projects/gym-app/docs/adr/adr-0014-per-gym-permission-cache-lifecycle-and-write-path-invalidation.md)
 - [`app/Filament/Admin/Actions/EnrollBiometricAction.php`](file:///c:/xampp/htdocs/projects/gym-app/app/Filament/Admin/Actions/EnrollBiometricAction.php)
 - [`app/Biometrics/ValueObjects/AdmsCommandKey.php`](file:///c:/xampp/htdocs/projects/gym-app/app/Biometrics/ValueObjects/AdmsCommandKey.php)
 - [`app/Biometrics/Services/BiometricTemplatePropagator.php`](file:///c:/xampp/htdocs/projects/gym-app/app/Biometrics/Services/BiometricTemplatePropagator.php)

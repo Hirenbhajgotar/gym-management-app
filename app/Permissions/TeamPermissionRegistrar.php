@@ -6,6 +6,7 @@ namespace App\Permissions;
 
 use Illuminate\Cache\CacheManager;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -22,14 +23,25 @@ class TeamPermissionRegistrar extends PermissionRegistrar
     public function __construct(CacheManager $cacheManager)
     {
         parent::__construct($cacheManager);
-        $this->baseCacheKey = $this->cacheKey;
     }
 
     /**
      * Override to set per-gym cache key when team changes.
+     *
+     * Repeating the current team id is a no-op: the middleware, the tenant-set
+     * listener, and the permission pages all set the same id several times per
+     * request, and clearing the collection each time would reload the map.
      */
     public function setPermissionsTeamId($id): void
     {
+        if ($id instanceof Model) {
+            $id = $id->getKey();
+        }
+
+        if ($id === $this->getPermissionsTeamId()) {
+            return;
+        }
+
         parent::setPermissionsTeamId($id);
 
         // Update cache key for new team context

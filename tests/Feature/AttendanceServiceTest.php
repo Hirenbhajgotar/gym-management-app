@@ -7,12 +7,11 @@ namespace Tests\Feature;
 use App\Enums\PaymentStatus;
 use App\Models\Gym;
 use App\Models\GymMember;
-use App\Models\Trainer;
 use App\Models\User;
 use App\Services\AttendanceService;
 use Exception;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionClass;
+use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
 /**
@@ -21,7 +20,7 @@ use Tests\TestCase;
  *
  * The guard list is easy to leave stale, so its exact membership is asserted
  * through a reflection read rather than by exercising a caller, and the
- * `User` member (added when the list was widened) is exercised through
+ * `User` member (the unified staff subject after #392) is exercised through
  * `markAbsent()` and `generateUserReport()`.
  *
  * Note: the guards' strict `in_array(..., true)` third argument is defensive
@@ -32,7 +31,7 @@ use Tests\TestCase;
  */
 class AttendanceServiceTest extends TestCase
 {
-    use RefreshDatabase;
+    use ReusesMigratedTestDatabase;
 
     protected Gym $gym;
 
@@ -49,9 +48,9 @@ class AttendanceServiceTest extends TestCase
         $models = $reflection->getConstant('ATTENDANCE_MODELS');
 
         $this->assertSame(
-            [GymMember::class, Trainer::class, User::class],
+            [GymMember::class, User::class],
             $models,
-            'An attendance row may only point at these three models; the guard list is what enforces it.'
+            'An attendance row may only point at these two models; the guard list is what enforces it.'
         );
     }
 
@@ -103,7 +102,7 @@ class AttendanceServiceTest extends TestCase
         $this->expectException(Exception::class);
         $this->expectExceptionMessage('User not found or does not belong to this gym.');
 
-        AttendanceService::markAbsent(9_999_999, Trainer::class, $this->gym->id);
+        AttendanceService::markAbsent(9_999_999, GymMember::class, $this->gym->id);
     }
 
     public function test_mark_absent_accepts_the_user_model(): void

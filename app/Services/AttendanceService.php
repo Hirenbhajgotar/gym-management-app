@@ -8,10 +8,11 @@ use App\Biometrics\Services\MembershipGuard;
 use App\Enums\AttendanceStatus;
 use App\Models\Attendances;
 use App\Models\GymMember;
-use App\Models\Trainer;
 use App\Models\User;
 use Carbon\Carbon;
+use Closure;
 use Exception;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 
@@ -27,8 +28,9 @@ class AttendanceService
      * is never constructed anywhere in the app, which made that a live failure
      * rather than a theoretical one.
      *
-     * `GymMember`, `Trainer` and `User` are all accepted, matching
-     * {@see self::validateUserExistsInGym()}, which resolves each of the three.
+     * `GymMember` and `User` are accepted. Trainers are staff users after the
+     * #392 contract, matching {@see self::validateUserExistsInGym()}, which
+     * resolves both of them.
      *
      * Every guard compares it with `in_array(..., true)`. The comparison is
      * deliberately strict as defensive style, but note that `$userType` is typed
@@ -41,12 +43,11 @@ class AttendanceService
      */
     private const ATTENDANCE_MODELS = [
         GymMember::class,
-        Trainer::class,
         User::class,
     ];
 
     /**
-     * Check in a user (gym member or trainer)
+     * Check in a user (gym member or staff user)
      */
     public static function checkIn(int $userId, string $userType, int $gymId, ?string $notes = null): Attendances
     {
@@ -89,7 +90,7 @@ class AttendanceService
     }
 
     /**
-     * Check out a user (gym member or trainer)
+     * Check out a user (gym member or staff user)
      */
     public static function checkOut(int $userId, string $userType, int $gymId, ?string $notes = null): Attendances
     {
@@ -154,9 +155,8 @@ class AttendanceService
         $absentCount = $query->where('status', AttendanceStatus::Absent)->count();
         $completedCount = $query->where('status', AttendanceStatus::Completed)->count();
 
-        // Get member and trainer specific stats
+        // Get member specific stats; staff figures come from StaffAttendanceService.
         $memberStats = self::getUserTypeStats($gymId, GymMember::class, $startDate, $endDate);
-        $trainerStats = self::getUserTypeStats($gymId, Trainer::class, $startDate, $endDate);
 
         return [
             'total_records' => $totalRecords,
@@ -165,7 +165,6 @@ class AttendanceService
             'completed_count' => $completedCount,
             'average_duration' => $query->completed()->avg('duration_in_minutes'),
             'member_stats' => $memberStats,
-            'trainer_stats' => $trainerStats,
         ];
     }
 
@@ -187,23 +186,40 @@ class AttendanceService
         ];
     }
 
-    public static function getUserTypeStatsForToday(int $gymId, string $userType, string $entityModel): array
-    {
+    /**
+     * Get today's stats for a specific user type.
+     *
+     * @param  (Closure(Builder): Builder)|null  $eligibilityFilter
+     * @return array{active_count: int, absent_count: int, completed_count: int}
+     */
+    public static function getUserTypeStatsForToday(
+        int $gymId,
+        string $userType,
+        string $entityModel,
+        ?Closure $eligibilityFilter = null
+    ): array {
         $today = Date::today();
 
         $baseQuery = Attendances::query()->where('gym_id', $gymId)
             ->where('attendanceable_type', $userType);
+
+        $checkedInIds = $baseQuery->clone()
+            ->whereDate('check_in_time', $today)
+            ->whereIn('status', [AttendanceStatus::Present, AttendanceStatus::Completed])
+            ->pluck('attendanceable_id');
+
+        $eligibleEntities = resolve($entityModel)->query()->where('gym_id', $gymId);
+
+        if ($eligibilityFilter !== null) {
+            $eligibleEntities = $eligibilityFilter($eligibleEntities);
+        }
 
         return [
             'active_count' => $baseQuery->clone()->where('status', AttendanceStatus::Present)
                 ->whereDate('check_in_time', $today)
                 ->whereNull('check_out_time')->count(),
 
-            'absent_count' => resolve($entityModel)->where('gym_id', $gymId)
-                ->whereNotIn(
-                    'id',
-                    $baseQuery->clone()->whereDate('check_in_time', $today)->pluck('attendanceable_id')
-                )->count(),
+            'absent_count' => $eligibleEntities->whereNotIn('id', $checkedInIds)->count(),
 
             'completed_count' => $baseQuery->clone()->where('status', AttendanceStatus::Completed)
                 ->whereDate('check_in_time', $today)
@@ -235,18 +251,6 @@ class AttendanceService
     }
 
     /**
-     * Get currently checked in trainers only
-     */
-    public static function getCurrentlyCheckedInTrainers(int $gymId): Collection
-    {
-        return Attendances::with('attendanceable')
-            ->where('gym_id', $gymId)
-            ->where('attendanceable_type', Trainer::class)
-            ->active()
-            ->get();
-    }
-
-    /**
      * Auto check-out members who forgot to check out
      */
     public static function autoCheckOut(int $gymId, int $hoursThreshold = 12): int
@@ -261,12 +265,29 @@ class AttendanceService
         foreach ($attendances as $attendance) {
             $checkOutTime = $attendance->check_in_time->addHours($hoursThreshold);
             $duration = $attendance->check_in_time->diffInMinutes($checkOutTime);
+            $isStaffSession = $attendance->attendanceable_type === User::class;
 
-            $attendance->update([
+            // A staff session closed by the safety guard keeps its hours but is
+            // flagged for manager review (ADR-0019 DEC-007). Member and trainer
+            // check-ins keep their existing auto-checkout behavior.
+            $updates = [
                 'check_out_time' => $checkOutTime,
                 'status' => AttendanceStatus::Completed,
-                'notes' => ($attendance->note ? $attendance->note . "\n" : '') . 'Auto checked out after ' . $hoursThreshold . ' hours',
-            ]);
+            ];
+
+            if ($isStaffSession) {
+                // Only staff sessions are flagged and annotated by the feature.
+                // Member and trainer rows keep their prior payload ('notes' was
+                // never a fillable attendance column, so no note was written).
+                $updates['needs_review'] = true;
+                $updates['note'] = ($attendance->note ? $attendance->note . "\n" : '')
+                    . 'Auto checked out after ' . $hoursThreshold . ' hours';
+            } else {
+                $updates['notes'] = ($attendance->note ? $attendance->note . "\n" : '')
+                    . 'Auto checked out after ' . $hoursThreshold . ' hours';
+            }
+
+            $attendance->update($updates);
         }
 
         return $attendances->count();
@@ -295,7 +316,7 @@ class AttendanceService
     }
 
     /**
-     * Generate attendance report for a user (member or trainer)
+     * Generate attendance report for a user (member or staff user)
      */
     public static function generateUserReport(int $userId, string $userType, int $gymId, ?Carbon $startDate = null, ?Carbon $endDate = null): array
     {
@@ -317,7 +338,7 @@ class AttendanceService
         $absentDays = $attendances->where('status', AttendanceStatus::Absent)->count();
 
         return [
-            'user_type' => $userType === GymMember::class ? 'Member' : ($userType === Trainer::class ? 'Trainer' : 'User'),
+            'user_type' => $userType === GymMember::class ? 'Member' : 'User',
             'total_days' => $totalDays,
             'present_days' => $presentDays,
             'completed_days' => $completedDays,
@@ -356,40 +377,12 @@ class AttendanceService
     }
 
     /**
-     * Get trainer attendance summary
-     */
-    public static function getTrainerAttendanceSummary(int $gymId, ?Carbon $startDate = null, ?Carbon $endDate = null): array
-    {
-        $startDate = $startDate ?? now()->startOfMonth();
-        $endDate = $endDate ?? now()->endOfMonth();
-
-        $trainers = Trainer::query()->where('gym_id', $gymId)->get();
-        $summary = [];
-
-        foreach ($trainers as $trainer) {
-            $report = self::generateUserReport($trainer->id, Trainer::class, $gymId, $startDate, $endDate);
-            $summary[] = [
-                'trainer_id' => $trainer->id,
-                'trainer_name' => $trainer->name,
-                'trainer_email' => $trainer->email,
-                'attendance_rate' => $report['attendance_rate'],
-                'total_work_time' => $report['total_workout_time'],
-                'completed_days' => $report['completed_days'],
-            ];
-        }
-
-        return $summary;
-    }
-
-    /**
      * Validate that user exists and belongs to the gym
      */
     private static function validateUserExistsInGym(int $userId, string $userType, int $gymId): void
     {
         if ($userType === GymMember::class) {
             $user = GymMember::query()->where('id', $userId)->where('gym_id', $gymId)->first();
-        } elseif ($userType === Trainer::class) {
-            $user = Trainer::query()->where('id', $userId)->where('gym_id', $gymId)->first();
         } else {
             $user = User::query()->find($userId);
         }
@@ -412,23 +405,6 @@ class AttendanceService
         return GymMember::query()->where('gym_id', $gymId)
             ->notArchived()
             ->whereNotIn('id', $checkedInMemberIds)
-            ->get();
-    }
-
-    /**
-     * Get trainers who haven't checked in today
-     */
-    public static function getTrainersNotCheckedInToday(int $gymId): Collection
-    {
-        $today = now()->toDateString();
-
-        $checkedInTrainerIds = Attendances::query()->where('gym_id', $gymId)
-            ->where('attendanceable_type', Trainer::class)
-            ->whereDate('check_in_time', $today)
-            ->pluck('attendanceable_id');
-
-        return Trainer::query()->where('gym_id', $gymId)
-            ->whereNotIn('id', $checkedInTrainerIds)
             ->get();
     }
 }
