@@ -60,9 +60,9 @@ class StaffAttendanceReports extends BasePage implements HasForms, ShareableRepo
     {
         if (blank($this->filters)) {
             $this->filters = [
-                'from' => now()->subMonth()->toDateString(),
+                'from' => now()->startOfMonth()->toDateString(),
                 'to' => now()->toDateString(),
-                'role' => null,
+                'role' => DefaultRole::TRAINER->value,
                 'staff_user_id' => null,
             ];
         }
