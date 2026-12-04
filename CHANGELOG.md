@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Developer encrypt/decrypt console command (`dev:crypt`) added.**
+  - Added `App\Console\Commands\Developer\CryptValueCommand` (`php artisan dev:crypt {value} {action}`) to encrypt or decrypt values via Laravel `Crypt::encrypt()` and `Crypt::decrypt()` and print the result to stdout.
+  - Accepts `encrypt` or `decrypt` (case-insensitive) for `action`, returning a non-zero exit code on invalid actions or `DecryptException` failures, and is covered by `Tests\Feature\Developer\CryptValueCommandTest`.
 - **Attendance dashboards now update for staff when members or trainers check in.**
   - Member and trainer attendance statistics, attendance trend and heatmap charts, the realtime attendance panel, and the member and trainer attendance lists refresh without a page reload.
   - Refreshes use the gym-private `AttendanceStatsUpdated` broadcast. Cached figures are invalidated on every attendance write, including check-out, manual edits and deletions, so counts and charts do not stay stale.
