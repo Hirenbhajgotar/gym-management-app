@@ -40,7 +40,7 @@ List only meaningful top-level directories and files.
 | Boundary | What belongs here | What must not be here |
 |----------|-------------------|------------------------|
 | `app/Filament/` | Panel-specific resources, pages, widgets, form schemas, table definitions, and UI actions (e.g. `EnrollBiometricAction` modal) | Low-level hardware drivers, external payment API network requests, direct un-scoped heavy DB mutations |
-| `app/Biometrics/` | Hardware protocol drivers (`ADMS`, `ISAPI`), domain services (`BiometricTemplatePropagator`, `BiometricTemplateSuperseder`, `BiometricDeProvisioner`), value objects (`AdmsCommandKey`, `BiometricPropagationResult`), exceptions (`BiometricConsentRequiredException`) | Direct HTTP request responses, Blade views, payment handling |
+| `app/*/Biometrics/` | Hardware protocol drivers (`ADMS`, `ISAPI`), domain services (`BiometricTemplatePropagator`, `BiometricTemplateSuperseder`, `BiometricDeProvisioner`), value objects (`AdmsCommandKey`, `BiometricPropagationResult`), exceptions (`BiometricConsentRequiredException`) | Direct HTTP request responses, Blade views, payment handling |
 | `app/Services/` | Cross-domain business logic orchestration (billing, WhatsApp dispatch, attendance calculations, error reporting) | Direct HTTP request parsing, Filament UI component declarations |
 | `app/Actions/` | Single-responsibility invokable business actions (e.g. member freeze proration, attendance auto-checkout) | Complex multi-step view rendering, form definitions |
 | `app/Http/Controllers/` | HTTP request routing, input validation dispatching, response transformation, edge device webhooks/callbacks | Heavy database calculations, direct domain mutations bypassing services |
@@ -50,11 +50,11 @@ List only meaningful top-level directories and files.
 ### 4) Naming and Organization Rules
 
 - File naming pattern: PascalCase for PHP classes (`MemberResource.php`, `EnrollBiometricAction.php`, `BiometricTemplatePropagator.php`), kebab-case for Blade/Volt views (`member-search.blade.php`), snake_case for database migrations (`2026_10_07_000000_index_deleted_at_on_biometric_templates_table.php`).
-- Biometrics domain organization: Layered domain architecture under `app/Biometrics/`:
-  - `app/Biometrics/Services/` for orchestration workflows (`BiometricTemplatePropagator`, `BiometricTemplateSuperseder`, `BiometricDeProvisioner`)
-  - `app/Biometrics/ValueObjects/` for immutable domain types (`AdmsCommandKey`, `BiometricPropagationResult`)
-  - `app/Biometrics/Exceptions/` for domain-specific failures (`BiometricConsentRequiredException`)
-  - `app/Biometrics/Contracts/` & `Drivers/` for vendor hardware protocol abstraction
+- Biometrics domain organization: Layered domain architecture across `app/*/Biometrics/` subfolders:
+  - `app/Services/Biometrics/` for orchestration workflows (`BiometricTemplatePropagator`, `BiometricTemplateSuperseder`, `BiometricDeProvisioner`)
+  - `app/ValueObjects/Biometrics/` for immutable domain types (`AdmsCommandKey`, `BiometricPropagationResult`)
+  - `app/Exceptions/Biometrics/` for domain-specific failures (`BiometricConsentRequiredException`)
+  - `app/Contracts/Biometrics/` & `Drivers/` for vendor hardware protocol abstraction
 - Canonical wire key convention: Colon-delimited format parsed strictly in `AdmsCommandKey`: `user_add:{gymId}:{deviceId}:{memberId}[:{stage}]:{templateId}` and `user_delete:{deviceId}:{pin}`.
 - Import aliasing or path conventions: PSR-4 root autoloading for `App\` mapped to `app/`, `Database\Factories\` mapped to `database/factories/`, `Database\Seeders\` mapped to `database/seeders/`, and `Tests\` mapped to `tests/`.
 
@@ -62,7 +62,7 @@ List only meaningful top-level directories and files.
 
 - [`bootstrap/app.php`](file:///c:/xampp/htdocs/projects/gym-app/bootstrap/app.php)
 - [`composer.json`](file:///c:/xampp/htdocs/projects/gym-app/composer.json#L65-L76)
-- [`app/Biometrics/`](file:///c:/xampp/htdocs/projects/gym-app/app/Biometrics)
+- [`app/Services/Biometrics/`](file:///c:/xampp/htdocs/projects/gym-app/app/Services/Biometrics)
 - [`app/Filament/Admin/Actions/EnrollBiometricAction.php`](file:///c:/xampp/htdocs/projects/gym-app/app/Filament/Admin/Actions/EnrollBiometricAction.php)
 - [`docs/adr/adr-0002-biometric-enrollment-and-device-reconciliation.md`](file:///c:/xampp/htdocs/projects/gym-app/docs/adr/adr-0002-biometric-enrollment-and-device-reconciliation.md)
 - [`openspec/changes/2026-10-01-biometric-enrollment-lifecycle.md`](file:///c:/xampp/htdocs/projects/gym-app/openspec/changes/2026-10-01-biometric-enrollment-lifecycle.md)

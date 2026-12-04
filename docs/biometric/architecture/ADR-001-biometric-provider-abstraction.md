@@ -22,7 +22,7 @@ FluxFitness needs to support multiple biometric service providers (AWS Rekogniti
 
 Create a provider abstraction layer with:
 
-1. **`BiometricProvider` interface** (`app/Biometrics/Contracts/BiometricProvider.php`):
+1. **`BiometricProvider` interface** (`app/Contracts/Biometrics/BiometricProvider.php`):
    - `enroll(GymMember, BiometricSample): TemplateRef`
    - `verify(BiometricSample, TemplateRef): VerificationResult`
    - `getLivenessScore(BiometricSample): float`

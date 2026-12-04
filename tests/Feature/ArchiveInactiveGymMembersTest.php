@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Actions\Member\ArchiveInactiveMembersAction;
-use App\Biometrics\Services\MembershipGuard;
 use App\Console\Commands\ArchiveInactiveGymMembersCommand;
 use App\Enums\PaymentStatus;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Services\Biometric\BiometricConsentEligibility;
+use App\Services\Biometrics\MembershipGuard;
 use App\Services\MemberArchiveService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Date;

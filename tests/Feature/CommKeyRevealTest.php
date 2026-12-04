@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use Illuminate\Contracts\Cache\Store;
+use App\Services\Biometrics\CommKeyReveal;
+use App\Services\Biometrics\DeviceTokenReveal;
 use Illuminate\Contracts\Cache\Lock;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\LockProvider;
-use App\Biometrics\Services\CommKeyReveal;
-use App\Biometrics\Services\DeviceTokenReveal;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Cache\Store;
 use Illuminate\Support\Facades\Cache;
 use Mockery;
 use RuntimeException;

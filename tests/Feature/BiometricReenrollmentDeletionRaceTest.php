@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricDataDeletionService;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
@@ -18,6 +17,7 @@ use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\BiometricDataDeletionService;
 use Filament\Facades\Filament;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Permission;

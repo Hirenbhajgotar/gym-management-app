@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Date;
-use Illuminate\Auth\Access\AuthorizationException;
-use App\Biometrics\Services\BiometricDeProvisioner;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Models\BiometricTemplate;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\BiometricDeProvisioner;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;

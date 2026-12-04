@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Enums\ErrorCategory;
 use App\Enums\ErrorPriority;
 use App\Enums\ErrorStatus;
 use App\Observers\ErrorReportObserver;
+use App\Services\Biometrics\BiometricLogRedactor;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;

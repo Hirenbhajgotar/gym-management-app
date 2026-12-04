@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Models\ErrorReport;
+use App\Services\Biometrics\BiometricLogRedactor;
 use stdClass;
 use Tests\TestCase;
 

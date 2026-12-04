@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\BiometricProviderRegistry;
-use App\Biometrics\Contracts\BiometricProvider;
-use App\Biometrics\Services\BiometricDataDeletionService;
+use App\Contracts\Biometrics\BiometricProvider;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\BiometricTypeEnum;
@@ -16,6 +14,8 @@ use App\Models\BiometricDevice;
 use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Services\Biometrics\BiometricDataDeletionService;
+use App\Support\Biometrics\BiometricProviderRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Mockery;

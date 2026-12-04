@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Biometric;
 
-use App\Biometrics\BiometricProviderRegistry;
-use App\Biometrics\Providers\AzureFaceProvider;
-use App\Biometrics\Providers\BioIDProvider;
-use App\Biometrics\Providers\RekognitionProvider;
 use App\Enums\BiometricProvidersEnum;
+use App\Providers\Biometrics\AzureFaceProvider;
+use App\Providers\Biometrics\BioIDProvider;
+use App\Providers\Biometrics\RekognitionProvider;
+use App\Support\Biometrics\BiometricProviderRegistry;
 use ReflectionClass;
 use Tests\TestCase;
 

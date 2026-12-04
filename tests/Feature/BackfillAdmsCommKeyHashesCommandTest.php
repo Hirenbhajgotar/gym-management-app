@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\CommKeyReveal;
 use App\Console\Commands\BackfillAdmsCommKeyHashesCommand;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvidersEnum;
@@ -12,6 +11,7 @@ use App\Enums\DefaultRole;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\User;
+use App\Services\Biometrics\CommKeyReveal;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;

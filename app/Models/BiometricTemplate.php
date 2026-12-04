@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Biometrics\ValueObjects\AdmsCommandKey;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricProvenanceEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\BiometricTypeEnum;
 use App\Traits\AssertsTransactionalAuditSink;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Database\Factories\BiometricTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,7 +95,7 @@ class BiometricTemplate extends Model
      * by a re-enrolment.
      *
      * The request is any explicit erasure request written by
-     * {@see \App\Biometrics\Services\BiometricDataDeletionService::deleteSingleTemplate()},
+     * {@see \App\Services\Biometrics\BiometricDataDeletionService::deleteSingleTemplate()},
      * the single chokepoint — deliberately wider than "the member filed an Art. 17 request".
      * Retained as a distinct value because it carries a compliance obligation the other
      * reason does not: an explicit erasure request has been overridden, and that must remain

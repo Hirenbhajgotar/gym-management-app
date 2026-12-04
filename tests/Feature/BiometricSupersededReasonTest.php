@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricTemplatePropagator;
-use App\Biometrics\Services\BiometricTemplateSuperseder;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvenanceEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
@@ -19,6 +17,8 @@ use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Biometrics\BiometricTemplatePropagator;
+use App\Services\Biometrics\BiometricTemplateSuperseder;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Activitylog\Models\Activity;

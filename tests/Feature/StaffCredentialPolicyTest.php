@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\DefaultRole;
 use App\Models\Gym;
 use App\Models\User;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Spatie\Permission\Models\Role as SpatieRole;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;

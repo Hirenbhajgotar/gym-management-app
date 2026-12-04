@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsEventService;
-use App\Biometrics\Services\CheckInService;
-use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -19,6 +16,9 @@ use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\AdmsEventService;
+use App\Services\Biometrics\CheckInService;
+use App\Services\Biometrics\RedisBiometricCacheService;
 use Illuminate\Support\Facades\Event;
 use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Biometrics\ValueObjects\AcknowledgementOutcome;
-use App\Biometrics\ValueObjects\AdmsCommandKey;
-use App\Biometrics\ValueObjects\DeletionTerminalisation;
-use App\Biometrics\ValueObjects\DeliveryLease;
-use App\Biometrics\ValueObjects\ReclaimSummary;
 use App\Casts\AdmsUserTableCast;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\AdmsUserTableEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Traits\AssertsTransactionalAuditSink;
+use App\ValueObjects\Biometrics\AcknowledgementOutcome;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
+use App\ValueObjects\Biometrics\DeletionTerminalisation;
+use App\ValueObjects\Biometrics\DeliveryLease;
+use App\ValueObjects\Biometrics\ReclaimSummary;
 use Database\Factories\AdmsDeviceCommandFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;

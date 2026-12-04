@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
-use App\Biometrics\Services\CommKeyReveal;
-use App\Biometrics\Services\DeviceTokenReveal;
-use App\Biometrics\Services\WebhookSecretRotationService;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvidersEnum;
@@ -23,6 +19,10 @@ use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
+use App\Services\Biometrics\CommKeyReveal;
+use App\Services\Biometrics\DeviceTokenReveal;
+use App\Services\Biometrics\WebhookSecretRotationService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\Cache;

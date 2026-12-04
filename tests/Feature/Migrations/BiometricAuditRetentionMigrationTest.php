@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Migrations;
 
-use App\Biometrics\DTOs\AdmsEventResult;
-use App\Biometrics\DTOs\DoorControlResult;
-use App\Biometrics\Services\BiometricReceiptService;
-use App\Biometrics\Services\DoorControlService;
+use App\DTOs\Biometrics\AdmsEventResult;
+use App\DTOs\Biometrics\DoorControlResult;
 use App\Models\BiometricDevice;
 use App\Models\BiometricEventReceipt;
 use App\Models\DoorEvent;
 use App\Models\Gym;
+use App\Services\Biometrics\BiometricReceiptService;
+use App\Services\Biometrics\DoorControlService;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 

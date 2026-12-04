@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Biometrics\Services\DeviceTokenReveal;
-use App\Biometrics\Services\WebhookSecretReveal;
-use App\Biometrics\Services\WebhookSecretRotationService;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvidersEnum;
@@ -19,6 +16,9 @@ use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Biometrics\DeviceTokenReveal;
+use App\Services\Biometrics\WebhookSecretReveal;
+use App\Services\Biometrics\WebhookSecretRotationService;
 use Filament\Facades\Filament;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Support\Facades\Cache;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsEventService;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricReceiptStatusEnum;
@@ -18,6 +17,7 @@ use App\Models\BiometricEventReceipt;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\AdmsEventService;
 use Exception;
 use Illuminate\Support\Facades\Event;
 use Mockery;

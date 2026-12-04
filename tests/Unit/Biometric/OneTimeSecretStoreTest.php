@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Biometric;
 
-use App\Biometrics\Services\OneTimeSecretStore;
+use App\Services\Biometrics\OneTimeSecretStore;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 

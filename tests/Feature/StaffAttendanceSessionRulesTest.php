@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\DTOs\AttendanceCheckInData;
-use App\Biometrics\Services\AttendanceCheckInCreator;
+use App\DTOs\Biometrics\AttendanceCheckInData;
 use App\Enums\AttendanceStatus;
 use App\Enums\DefaultRole;
 use App\Models\Attendances;
@@ -15,6 +14,7 @@ use App\Models\GymMember;
 use App\Models\Trainer;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Services\Biometrics\AttendanceCheckInCreator;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use PHPUnit\Framework\Attributes\DataProvider;

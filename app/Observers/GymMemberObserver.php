@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
-use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Events\Reports\MemberStatsUpdated;
 use App\Events\Reports\TrainerStatsUpdated;
 use App\Helpers\ParserHelper;
@@ -12,6 +11,7 @@ use App\Jobs\SendBiometricConsentNotificationJob;
 use App\Models\GymMember;
 use App\Models\ReportGoal;
 use App\Services\AvatarService;
+use App\Services\Biometrics\RedisBiometricCacheService;
 use App\Services\DashboardCacheService;
 use App\Services\ReportCacheService;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;

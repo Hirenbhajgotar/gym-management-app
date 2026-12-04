@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\ValueObjects\DeletionTerminalisation;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
+use App\ValueObjects\Biometrics\DeletionTerminalisation;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\Concerns\SkipsFilamentBoot;

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Biometrics\Services\AdmsEventService;
-use App\Biometrics\Services\BiometricLogRedactor;
-use App\Biometrics\Services\BiometricReceiptService;
-use App\Biometrics\Services\BiometricTimestampParser;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricDevice;
 use App\Models\User;
+use App\Services\Biometrics\AdmsEventService;
+use App\Services\Biometrics\BiometricLogRedactor;
+use App\Services\Biometrics\BiometricReceiptService;
+use App\Services\Biometrics\BiometricTimestampParser;
 use App\Services\ErrorReporting\ExceptionTraceFormatter;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Request;

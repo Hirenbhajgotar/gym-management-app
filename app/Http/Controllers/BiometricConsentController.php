@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Biometrics\Services\StaffBiometricEnrollmentService;
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Events\BiometricConsentGiven;
 use App\Http\Requests\BiometricConsentStoreRequest;
 use App\Models\BiometricConsent;
@@ -14,6 +12,8 @@ use App\Models\GymMember;
 use App\Models\User;
 use App\Services\Biometric\BiometricConsentEligibility;
 use App\Services\Biometric\BiometricConsentUrlFactory;
+use App\Services\Biometrics\StaffBiometricEnrollmentService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;

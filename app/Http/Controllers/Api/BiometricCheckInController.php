@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Biometrics\DTOs\BiometricSample;
-use App\Biometrics\Services\CheckInService;
+use App\DTOs\Biometrics\BiometricSample;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BiometricCheckInRequest;
 use App\Http\Requests\BiometricCheckOutRequest;
 use App\Models\BiometricDevice;
 use App\Models\GymMember;
+use App\Services\Biometrics\CheckInService;
 use Illuminate\Http\JsonResponse;
 
 class BiometricCheckInController extends Controller
