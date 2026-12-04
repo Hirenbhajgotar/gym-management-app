@@ -94,10 +94,15 @@ class EditBiometricDevice extends EditRecord
 
         // The signature header is not a secret. The webhook secret, custom
         // API key/secret, custom headers, and the legacy ADMS aliases are
-        // deliberately never hydrated. `adms_user_table` is terminal state
-        // rather than provider configuration, so it is allow-listed here
-        // explicitly instead of living in providerConfigCommonFields().
-        $allowed = array_merge(BiometricDeviceResource::providerConfigCommonFields(), $fields, ['adms_user_table']);
+        // deliberately never hydrated. The ADMS terminal-state fields are
+        // allow-listed from their shared map instead of living in
+        // providerConfigCommonFields(), so a saved staff admin privilege is
+        // shown again (and not dropped by a later routine save).
+        $allowed = array_merge(
+            BiometricDeviceResource::providerConfigCommonFields(),
+            $fields,
+            BiometricDeviceResource::admsTerminalStateFormFields()
+        );
 
         return array_intersect_key($config, array_flip($allowed));
     }

@@ -277,7 +277,9 @@ class ReconcilePendingBiometricDeletionsTest extends TestCase
         $this->assertSame(AdmsCommandStatusEnum::PENDING, $command->status);
         $this->assertSame(1, $command->attempt_count, 'A re-drive is the same obligation and must not reset the budget.');
 
-        // Deliver and reject until the delivery budget is spent.
+        // Deliver and reject until the delivery budget is spent. The delivery that
+        // spends the cap is dead-lettered by that same reconciler run, so a later
+        // pass would find no pending template to assert anything against.
         for ($attempt = 2; $attempt <= AdmsCommandKey::maxAttempts(); $attempt++) {
             $this->assertTrue($command->refresh()->markSent());
             $this->assertTrue($command->markAcknowledged('rejected'));
@@ -285,11 +287,11 @@ class ReconcilePendingBiometricDeletionsTest extends TestCase
             $this->artisan('biometrics:reconcile-pending-deletions')->assertSuccessful();
         }
 
-        // At the cap the reconciler dead-letters it instead of writing to the hardware again.
-        $this->artisan('biometrics:reconcile-pending-deletions')
-            ->expectsOutputToContain('DEAD-LETTERED')
-            ->assertSuccessful();
-
+        // The dead letter is durable: the command stays failed at the cap and the
+        // template carries the operator-obligation marker.
+        $template = BiometricTemplate::query()->where('gym_member_id', $member->id)->sole();
+        $this->assertSame(BiometricTemplateSyncStatusEnum::DeletionUnresolvable, $template->sync_status);
+        $this->assertTrue((bool) $template->is_erasure_obligation);
         $this->assertSame(AdmsCommandStatusEnum::FAILED, $command->refresh()->status);
         $this->assertSame(AdmsCommandKey::maxAttempts(), $command->attempt_count);
     }

@@ -9,7 +9,6 @@ use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\DefaultRole;
 use App\Enums\PaymentStatus;
-use App\Events\MemberCheckedIn;
 use App\Models\Attendances;
 use App\Models\BiometricConsent;
 use App\Models\BiometricDevice;
@@ -17,9 +16,10 @@ use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
 use App\Services\Biometrics\AdmsEventService;
+use App\Services\Biometrics\AttendanceCheckInCreator;
 use App\Services\Biometrics\CheckInService;
 use App\Services\Biometrics\RedisBiometricCacheService;
-use Illuminate\Support\Facades\Event;
+use Mockery;
 use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -218,13 +218,17 @@ class AntiPassbackLockReleaseTest extends TestCase
         /** @var RedisBiometricCacheService $cacheService */
         $cacheService = resolve(RedisBiometricCacheService::class);
 
+        // Attendance writes fail open inside the creator, so a throwing event listener
+        // is swallowed there. Inject the failure at the service's collaborator boundary
+        // instead, where it reaches the lock-releasing catch in processDeviceNativeCheckIn.
+        $creator = Mockery::mock(AttendanceCheckInCreator::class)->makePartial();
+        $creator->shouldReceive('create')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated check-in failure'));
+        $this->app->instance(AttendanceCheckInCreator::class, $creator);
+
         /** @var CheckInService $checkInService */
         $checkInService = resolve(CheckInService::class);
-
-        // Inject failure during check-in finalization via event listener
-        Event::listen(MemberCheckedIn::class, function (): void {
-            throw new RuntimeException('Simulated check-in failure');
-        });
 
         try {
             $checkInService->processDeviceNativeCheckIn($this->device, (string) $this->member->id);

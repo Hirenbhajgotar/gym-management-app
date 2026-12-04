@@ -1761,6 +1761,21 @@ class BiometricDeviceResource extends BaseResource
     }
 
     /**
+     * ADMS terminal-state fields rendered only while ADMS is enabled.
+     *
+     * Like `adms_user_table`, the staff admin privilege is terminal state rather
+     * than provider configuration, so it stays out of the common/provider maps.
+     * The edit page hydrates these explicitly and the form drift test derives its
+     * baseline from this list, so a rendered field cannot silently fall out of both.
+     *
+     * @return array<int, string>
+     */
+    public static function admsTerminalStateFormFields(): array
+    {
+        return ['adms_user_table', StaffCredentialPolicy::CONFIG_KEY];
+    }
+
+    /**
      * Secret provider_config fields, the providers that render them, and why
      * any provider excludes them.
      *

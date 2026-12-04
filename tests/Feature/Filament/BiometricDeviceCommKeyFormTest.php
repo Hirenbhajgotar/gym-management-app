@@ -23,6 +23,7 @@ use App\Services\Biometrics\AdmsDeviceAuthenticator;
 use App\Services\Biometrics\CommKeyReveal;
 use App\Services\Biometrics\DeviceTokenReveal;
 use App\Services\Biometrics\WebhookSecretRotationService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\Cache;
@@ -1586,6 +1587,29 @@ class BiometricDeviceCommKeyFormTest extends TestCase
         $this->assertSame('super-secret-webhook', $device->provider_config['webhook_secret'] ?? null);
     }
 
+    public function test_edit_page_hydrates_and_preserves_a_saved_staff_admin_privilege(): void
+    {
+        $device = BiometricDevice::factory()->create([
+            'gym_id' => $this->gym->id,
+            'device_serial' => 'SN-EDIT-ADMIN-PRIVILEGE',
+            'provider_type' => null,
+            'adms_enabled' => true,
+            'status' => BiometricDeviceStatusEnum::Active,
+            'provider_config' => [StaffCredentialPolicy::CONFIG_KEY => 37],
+        ]);
+
+        Livewire::test(EditBiometricDevice::class, ['record' => $device->getRouteKey()])
+            ->assertSet('data.provider_config.' . StaffCredentialPolicy::CONFIG_KEY, 37)
+            ->fillForm(['device_name' => 'Renamed with privilege preserved'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $device->refresh();
+
+        $this->assertSame('Renamed with privilege preserved', $device->device_name);
+        $this->assertSame(37, $device->provider_config[StaffCredentialPolicy::CONFIG_KEY] ?? null);
+    }
+
     public function test_provider_config_form_fields_match_the_shared_map_for_every_provider(): void
     {
         foreach (BiometricProvidersEnum::cases() as $provider) {
@@ -1613,13 +1637,13 @@ class BiometricDeviceCommKeyFormTest extends TestCase
                     ->values()
                     ->all();
 
-                // `adms_user_table` is terminal state, not provider configuration: it
-                // renders only while ADMS is enabled, so the drift baseline has to
-                // include it for that case or the field is never actually covered.
+                // ADMS terminal-state fields are not provider configuration: they
+                // render only while ADMS is enabled, so the drift baseline has to
+                // include them for that case or they are never actually covered.
                 $expected = collect(array_merge(
-                    ['webhook_signature_header'],
+                    BiometricDeviceResource::providerConfigCommonFields(),
                     BiometricDeviceResource::providerConfigFormFields($provider),
-                    $admsEnabled ? ['adms_user_table'] : []
+                    $admsEnabled ? BiometricDeviceResource::admsTerminalStateFormFields() : []
                 ))
                     ->map(static fn (string $field): string => 'provider_config.' . $field)
                     ->sort()

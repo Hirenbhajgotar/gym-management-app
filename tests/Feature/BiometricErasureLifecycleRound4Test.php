@@ -6,11 +6,13 @@ namespace Tests\Feature;
 
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
+use App\Enums\DefaultRole;
 use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricDevice;
 use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\Role;
 use App\Models\User;
 use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Illuminate\Database\Migrations\Migration;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
@@ -272,14 +275,21 @@ class BiometricErasureLifecycleRound4Test extends TestCase
     #[Test]
     public function requeue_for_operator_resets_the_budget_and_audits_the_actor(): void
     {
+        // The resend seam authorises its actor: a plain user is refused before the
+        // reset or the audit entry, so the fixture needs an owner of this gym.
+        setPermissionsTeamId($this->gym->id);
         $actor = User::factory()->create();
+        $this->gym->users()->attach($actor->id, ['role' => DefaultRole::GYM_OWNER->value]);
+        $actor->assignRole(Role::findOrCreate(DefaultRole::GYM_OWNER->value, 'web'));
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
         $command = $this->command('user_delete', AdmsCommandStatusEnum::FAILED, [
             'attempt_count' => AdmsCommandKey::maxAttempts(),
             'max_attempt_count' => AdmsCommandKey::maxAttempts(),
             'device_return_code' => '5',
         ]);
 
-        $command->requeueForOperator($actor);
+        $this->assertTrue($command->requeueForOperator($actor));
 
         $fresh = $this->freshCommand($command);
         $this->assertSame(AdmsCommandStatusEnum::PENDING, $fresh->status);

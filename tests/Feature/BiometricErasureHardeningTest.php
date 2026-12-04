@@ -865,7 +865,10 @@ class BiometricErasureHardeningTest extends TestCase
         $this->assertSame(AdmsCommandKey::maxAttempts(), $command->attempt_count);
 
         // A genuinely newer credential does start another epoch and re-drives the delete.
+        // The re-enrolment needs its own live template too: the archive only de-provisions
+        // templates in a live/pending state, and the exhausted ones are already parked.
         resolve(MemberArchiveService::class)->unarchiveAsSystem($this->member->fresh());
+        $this->deliveredTemplate();
         $newerUserAdd = $this->acceptedUserAdd(stage: AdmsCommandKey::STAGE_RECONCILE);
 
         $this->assertTrue(
