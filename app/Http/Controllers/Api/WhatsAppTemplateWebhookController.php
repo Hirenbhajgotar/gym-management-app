@@ -39,10 +39,10 @@ class WhatsAppTemplateWebhookController extends Controller
 
         Log::info('WhatsApp template webhook verification attempt', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => $hubVerifyToken,
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
         ]);
 
-        if ($hubMode === 'subscribe' && $hubVerifyToken === $verifyToken) {
+        if ($hubMode === 'subscribe' && is_string($hubVerifyToken) && hash_equals($verifyToken, $hubVerifyToken)) {
             Log::info('WhatsApp template webhook verified successfully');
 
             return response($hubChallenge, 200)
@@ -51,8 +51,8 @@ class WhatsAppTemplateWebhookController extends Controller
 
         Log::warning('WhatsApp template webhook verification failed', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => substr($hubVerifyToken ?? '', 0, 8) . '...',
-            'expected_token' => substr($verifyToken ?? '', 0, 8) . '...',
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
+            'ip' => $request->ip(),
         ]);
 
         return response()->json(['error' => 'Verification failed'], 403);
@@ -98,6 +98,7 @@ class WhatsAppTemplateWebhookController extends Controller
             }
 
             // Parse the webhook payload
+            /** @var array<string, mixed> $data */
             $data = $request->all();
 
             if (! isset($data['entry']) || ! is_array($data['entry'])) {
@@ -144,7 +145,7 @@ class WhatsAppTemplateWebhookController extends Controller
                         continue;
                     }
 
-                    $value = $change['value'] ?? [];
+                    $value = $change['value'];
 
                     // Extract template status information
                     $metaTemplateId = $value['message_template_id'] ?? null;

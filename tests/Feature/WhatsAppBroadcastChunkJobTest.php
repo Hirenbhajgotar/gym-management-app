@@ -411,6 +411,42 @@ final class WhatsAppBroadcastChunkJobTest extends TestCase
     }
 
     #[Test]
+    public function it_does_not_duplicate_accepted_usage_logs_without_a_provider_message_id_when_the_same_chunk_is_rerun(): void
+    {
+        $recipients = $this->createPendingRecipients(2);
+
+        $providerFactory = function (): MockInterface {
+            $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+            /** @var Mockery\Expectation $exp */
+            $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+            $exp->andReturn(['success' => true, 'message_id' => null]);
+
+            return $mockProvider;
+        };
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $providerFactory(),
+        )->handle();
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $providerFactory(),
+        )->handle();
+
+        $this->assertSame(2, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->whereNull('twilio_message_sid')
+            ->count());
+    }
+
+    #[Test]
     public function it_deduplicates_usage_logs_by_provider_message_id(): void
     {
         $recipients = $this->createPendingRecipients(2);

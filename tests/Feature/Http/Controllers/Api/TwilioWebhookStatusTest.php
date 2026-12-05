@@ -220,7 +220,10 @@ class TwilioWebhookStatusTest extends TestCase
 
         $unknownId = 'SMunknown0001abcdef';
 
-        $response = $this->postSignedCallback($this->statusPayload($unknownId, 'delivered', self::EVENT_TIMESTAMP));
+        $response = $this->postSignedCallback(
+            $this->statusPayload($unknownId, 'delivered', self::EVENT_TIMESTAMP),
+            self::MASTER_TOKEN,
+        );
 
         $response->assertOk();
         $response->assertJson(['success' => true]);
@@ -238,6 +241,66 @@ class TwilioWebhookStatusTest extends TestCase
             });
     }
 
+    #[Test]
+    public function test_callback_signed_with_another_gyms_token_for_a_known_message_is_rejected(): void
+    {
+        $otherGym = Gym::factory()->create();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $otherGym->id,
+            'twilio_account_sid' => 'ACother_sid',
+            'twilio_auth_token' => 'other_gym_auth_token',
+            'status' => 'active',
+            'verification_status' => 'verified',
+        ]);
+
+        ['recipient' => $recipient] = $this->createDeliveryScenario('SMothergym0001', gym: $otherGym);
+
+        $response = $this->postSignedCallback(
+            $this->statusPayload('SMothergym0001', 'delivered', self::EVENT_TIMESTAMP, [
+                'AccountSid' => 'ACtenant_sid',
+            ]),
+            self::TENANT_TOKEN,
+        );
+
+        $response->assertForbidden();
+        $response->assertJson(['error' => 'Invalid signature']);
+
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::SENT, $recipient->status);
+        $this->assertNull($recipient->delivered_at);
+    }
+
+    #[Test]
+    public function test_sms_only_callback_fields_are_rejected(): void
+    {
+        $response = $this->post('/api/webhooks/twilio/status', [
+            'SmsSid' => 'SMsmssid0001',
+            'SmsStatus' => 'delivered',
+        ], [
+            'X-Twilio-Signature' => 'anything',
+        ]);
+
+        $response->assertUnprocessable();
+        $response->assertJson(['error' => 'Missing required fields']);
+    }
+
+    #[Test]
+    public function test_canceled_status_is_ignored_without_changing_the_recipient(): void
+    {
+        ['recipient' => $recipient] = $this->createDeliveryScenario('SMcanceled0001');
+
+        $response = $this->postSignedCallback($this->statusPayload('SMcanceled0001', 'canceled', self::EVENT_TIMESTAMP));
+
+        $response->assertOk();
+
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::SENT, $recipient->status);
+        $this->assertNull($recipient->failure_reason);
+    }
+
     /**
      * @return array{recipient: WhatsAppBroadcastRecipient, usageLog: WhatsAppUsageLog}
      */
@@ -245,11 +308,14 @@ class TwilioWebhookStatusTest extends TestCase
         string $messageSid,
         WhatsAppBroadcastRecipientStatusEnum $recipientStatus = WhatsAppBroadcastRecipientStatusEnum::SENT,
         WhatsAppUsageLogStatusEnum $usageStatus = WhatsAppUsageLogStatusEnum::SENT,
+        ?Gym $gym = null,
     ): array {
-        $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
-        $template = WhatsAppTemplate::factory()->create(['gym_id' => $this->gym->id]);
+        $gym ??= $this->gym;
+
+        $member = GymMember::factory()->create(['gym_id' => $gym->id]);
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $gym->id]);
         $broadcast = WhatsAppBroadcast::factory()->create([
-            'gym_id' => $this->gym->id,
+            'gym_id' => $gym->id,
             'whatsapp_template_id' => $template->id,
         ]);
 
@@ -265,7 +331,7 @@ class TwilioWebhookStatusTest extends TestCase
         ]);
 
         $usageLog = WhatsAppUsageLog::query()->create([
-            'gym_id' => $this->gym->id,
+            'gym_id' => $gym->id,
             'whatsapp_template_id' => $template->id,
             'twilio_message_sid' => $messageSid,
             'recipient' => $recipient->phone_number,
@@ -290,8 +356,6 @@ class TwilioWebhookStatusTest extends TestCase
         return array_merge([
             'MessageSid' => $messageSid,
             'MessageStatus' => $status,
-            'SmsSid' => $messageSid,
-            'SmsStatus' => $status,
             'AccountSid' => 'ACtenant_sid',
             'From' => 'whatsapp:+14155551234',
             'To' => 'whatsapp:+919876543210',

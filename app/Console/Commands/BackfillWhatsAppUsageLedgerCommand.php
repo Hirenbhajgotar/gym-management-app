@@ -11,7 +11,6 @@ use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppUsageLog;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -116,13 +115,20 @@ class BackfillWhatsAppUsageLedgerCommand extends Command
         $existingMessageIds = WhatsAppUsageLog::query()
             ->whereIn('twilio_message_sid', array_keys($candidates))
             ->whereIn('gym_id', array_keys($gymIds))
-            ->pluck('twilio_message_sid')
-            ->flip();
+            ->get(['twilio_message_sid', 'gym_id'])
+            ->mapWithKeys(fn (WhatsAppUsageLog $log): array => [
+                $log->gym_id . '|' . $log->twilio_message_sid => true,
+            ])
+            ->all();
 
         $rows = [];
 
         foreach ($candidates as $providerMessageId => $candidate) {
-            if ($existingMessageIds->has($providerMessageId)) {
+            $gymId = $candidate['broadcast']->gym_id;
+
+            // The existence check is scoped per row: a ledger row for the same
+            // provider id in another gym must not suppress this gym's row.
+            if (isset($existingMessageIds[$gymId . '|' . $providerMessageId])) {
                 $skipped++;
 
                 continue;
@@ -137,7 +143,7 @@ class BackfillWhatsAppUsageLedgerCommand extends Command
             return ['eligible' => $eligible, 'inserted' => 0, 'skipped' => $skipped];
         }
 
-        $inserted = DB::table('whatsapp_usage_logs')->insertOrIgnore($rows);
+        $inserted = WhatsAppUsageLog::query()->insertOrIgnore($rows);
 
         // A concurrent writer (or a duplicate provider id already inserted) can
         // consume a row between the existence check and the insert. Count those
