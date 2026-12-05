@@ -1,7 +1,7 @@
 ---
 feature: WhatsApp Integration
 status: draft
-last_updated: 2026-05-29
+last_updated: 2026-12-05
 related_docs:
   - docs/whatsapp/database/whatsapp-accounts-fields.md
   - docs/whatsapp/database/whatsapp-templates-fields.md
@@ -214,16 +214,16 @@ Resolution is scoped to the current gym tenant.
 
 ## Usage Logging
 
-Every message sent is logged to `WhatsAppUsageLog`:
+Every WhatsApp send attempt is logged to `WhatsAppUsageLog`:
 - `recipient` — phone number
 - `template` — which template was used
-- `twilio_message_sid` — message tracking ID (column named for backward compat)
+- `twilio_message_sid` — provider message id (a Meta message id or a Twilio message SID; column named for backward compatibility)
 - `credits_used` — typically 1
 - `twilio_cost` — provider cost
-- `status` — sent / delivered / failed / undelivered
+- `status` — queued / sending / sent / delivered / failed / undelivered; a read receipt is recorded as delivered
 - `sent_at` / `delivered_at` — timestamps
 
-Monthly stats are computed by aggregating logs for the current month.
+Each accepted send and each API failure has a ledger row. The dashboard computes its monthly figures from these logs and refreshes over the gym-private `gym.{gymId}.whatsapp` channel.
 
 ## Broadcast System
 
@@ -232,7 +232,7 @@ Broadcasts allow sending a template message to multiple members at once.
 - `WhatsAppBroadcastService::dispatchBroadcast()` queues a `SendBroadcastJob`
 - Recipients are stored in `WhatsAppBroadcastRecipient` with individual status tracking
 - Credits are deducted upfront at the orchestration layer (skip-deduction mode in `WhatsAppCreditService`)
-- Each recipient tracks: pending → sending → sent/delivered/failed
+- Each recipient tracks: pending → sending → sent → delivered/read, with failed as a terminal outcome
 - Broadcast status: draft → scheduled → sending → completed/failed/cancelled
 
 ## Key Design Decisions
