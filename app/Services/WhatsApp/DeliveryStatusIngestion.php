@@ -11,6 +11,7 @@ use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppUsageLog;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -126,7 +127,7 @@ final class DeliveryStatusIngestion
     /**
      * Ingest one Twilio status callback form.
      *
-     * Twilio reports the same status vocabulary through a flat form payload
+     * Twilio reports WhatsApp delivery through a flat form payload
      * (`MessageSid`, `MessageStatus`, `ErrorCode`, `ErrorMessage`). Only the
      * statuses that carry delivery meaning are normalised; intermediate states
      * such as `queued` or `accepted` have no persisted counterpart and are
@@ -137,8 +138,8 @@ final class DeliveryStatusIngestion
      */
     public function ingestTwilioCallback(array $payload): bool
     {
-        $messageSid = $payload['MessageSid'] ?? $payload['SmsSid'] ?? null;
-        $providerStatus = $payload['MessageStatus'] ?? $payload['SmsStatus'] ?? null;
+        $messageSid = $payload['MessageSid'] ?? null;
+        $providerStatus = $payload['MessageStatus'] ?? null;
 
         if (! is_string($messageSid) || trim($messageSid) === '' || ! is_string($providerStatus) || trim($providerStatus) === '') {
             Log::warning('WhatsApp delivery status: Twilio callback missing MessageSid or MessageStatus');
@@ -146,13 +147,12 @@ final class DeliveryStatusIngestion
             return false;
         }
 
-        $providerStatus = strtolower(trim($providerStatus));
         $normalisedStatus = $this->normaliseTwilioStatus($providerStatus);
 
         if ($normalisedStatus === null) {
             Log::info('WhatsApp delivery status: Twilio intermediate status ignored', [
-                'message_id' => $this->maskMessageId($messageSid),
-                'status' => $providerStatus,
+                'message_id' => WhatsAppSanitizer::maskMessageId($messageSid),
+                'status' => strtolower(trim($providerStatus)),
             ]);
 
             return false;
@@ -160,7 +160,7 @@ final class DeliveryStatusIngestion
 
         return $this->applyStatus(
             providerMessageId: $messageSid,
-            providerStatus: $normalisedStatus,
+            providerStatus: $normalisedStatus->value,
             occurredAt: $this->resolveTwilioEventTime($payload),
             failureReason: $this->extractTwilioFailureReason($payload),
         );
@@ -169,6 +169,9 @@ final class DeliveryStatusIngestion
     /**
      * Apply one provider status to the recipient and usage log that carry the
      * provider message id.
+     *
+     * Both writes commit in one transaction so the recipient and ledger copies
+     * cannot diverge, and the realtime publish is requested only after commit.
      *
      * @param  string  $providerStatus  Raw provider status (sent, delivered, read, failed, undelivered)
      * @param  CarbonInterface|null  $occurredAt  Provider event time, or null to use now()
@@ -181,12 +184,12 @@ final class DeliveryStatusIngestion
         ?CarbonInterface $occurredAt = null,
         ?string $failureReason = null,
     ): bool {
-        $providerStatus = strtolower(trim($providerStatus));
+        $status = DeliveryStatus::fromProviderStatus($providerStatus);
 
-        if (! $this->isSupportedStatus($providerStatus)) {
+        if ($status === null) {
             Log::warning('WhatsApp delivery status: unsupported status', [
-                'message_id' => $this->maskMessageId($providerMessageId),
-                'status' => $providerStatus,
+                'message_id' => WhatsAppSanitizer::maskMessageId($providerMessageId),
+                'status' => strtolower(trim($providerStatus)),
             ]);
 
             return false;
@@ -194,13 +197,18 @@ final class DeliveryStatusIngestion
 
         $occurredAt ??= now();
 
-        $recipientResult = $this->applyToRecipient($providerMessageId, $providerStatus, $occurredAt, $failureReason);
-        $usageLogResult = $this->applyToUsageLog($providerMessageId, $providerStatus, $occurredAt, $failureReason);
+        /** @var array{0: bool|null, 1: bool|null} $results */
+        $results = DB::transaction(fn (): array => [
+            $this->applyToRecipient($providerMessageId, $status, $occurredAt, $failureReason),
+            $this->applyToUsageLog($providerMessageId, $status, $occurredAt, $failureReason),
+        ]);
+
+        [$recipientResult, $usageLogResult] = $results;
 
         if ($recipientResult === null && $usageLogResult === null) {
             Log::warning('WhatsApp delivery status: unknown provider message id', [
-                'message_id' => $this->maskMessageId($providerMessageId),
-                'status' => $providerStatus,
+                'message_id' => WhatsAppSanitizer::maskMessageId($providerMessageId),
+                'status' => $status->value,
             ]);
 
             return false;
@@ -220,8 +228,8 @@ final class DeliveryStatusIngestion
         }
 
         Log::info('WhatsApp delivery status applied', [
-            'message_id' => $this->maskMessageId($providerMessageId),
-            'status' => $providerStatus,
+            'message_id' => WhatsAppSanitizer::maskMessageId($providerMessageId),
+            'status' => $status->value,
             'recipient_updated' => $recipientUpdated,
             'usage_log_updated' => $usageLogUpdated,
         ]);
@@ -243,31 +251,31 @@ final class DeliveryStatusIngestion
             return false;
         }
 
-        $providerStatus = strtolower(trim($providerStatus));
+        $normalisedStatus = DeliveryStatus::fromProviderStatus($providerStatus);
 
         return $this->applyStatus(
             providerMessageId: $messageId,
             providerStatus: $providerStatus,
             occurredAt: $this->resolveEventTime($status['timestamp'] ?? null),
-            failureReason: $this->extractFailureReason($providerStatus, $status['errors'] ?? null),
+            failureReason: $this->extractFailureReason(
+                $normalisedStatus,
+                $status['errors'] ?? null,
+            ),
         );
     }
 
     /**
-     * Map a raw Twilio message status onto the shared provider vocabulary.
+     * Map a raw Twilio message status onto the shared delivery vocabulary.
      *
-     * `canceled` is a terminal failure. The intermediate delivery statuses
-     * (`queued`, `accepted`, `scheduled`, `sending`, `receiving`) deliberately
-     * return null: they carry no forward delivery meaning and would otherwise
-     * downgrade a recipient that is already sent.
+     * The intermediate statuses (`queued`, `accepted`, `scheduled`, `sending`,
+     * `receiving`) deliberately return null: they carry no forward delivery
+     * meaning and would otherwise downgrade a recipient that is already sent.
+     * Twilio only emits `canceled` for scheduled Messaging Service messages;
+     * this app never schedules WhatsApp sends, so it has no delivery meaning.
      */
-    private function normaliseTwilioStatus(string $status): ?string
+    private function normaliseTwilioStatus(string $status): ?DeliveryStatus
     {
-        return match ($status) {
-            'sent', 'delivered', 'read', 'failed', 'undelivered' => $status,
-            'canceled' => 'failed',
-            default => null,
-        };
+        return DeliveryStatus::fromProviderStatus($status);
     }
 
     /**
@@ -331,7 +339,7 @@ final class DeliveryStatusIngestion
      */
     private function applyToRecipient(
         string $providerMessageId,
-        string $providerStatus,
+        DeliveryStatus $status,
         CarbonInterface $occurredAt,
         ?string $failureReason,
     ): ?bool {
@@ -343,26 +351,25 @@ final class DeliveryStatusIngestion
             return null;
         }
 
-        $currentStatus = $recipient->status?->value;
+        $targetStatus = $status->recipientStatus();
 
-        if (! $this->recipientShouldApply($currentStatus, $providerStatus)) {
-            return false;
-        }
-
-        $targetStatus = $this->recipientTargetStatus($providerStatus);
-
-        if ($targetStatus === null) {
+        if (! $this->shouldApply(
+            $recipient->status?->value,
+            $targetStatus->value,
+            $status,
+            self::RECIPIENT_RANKS,
+        )) {
             return false;
         }
 
         $attributes = ['status' => $targetStatus];
 
-        if (in_array($providerStatus, ['delivered', 'read'], true)) {
+        if ($status->isDeliveredOrRead()) {
             $attributes['delivered_at'] = $occurredAt;
         }
 
-        if (in_array($providerStatus, ['failed', 'undelivered'], true)) {
-            $attributes['failure_reason'] = $failureReason ?? $this->defaultFailureReason($providerStatus);
+        if ($status->isFailure()) {
+            $attributes['failure_reason'] = $failureReason ?? $this->defaultFailureReason($status);
         }
 
         $recipient->update($attributes);
@@ -375,7 +382,7 @@ final class DeliveryStatusIngestion
      */
     private function applyToUsageLog(
         string $providerMessageId,
-        string $providerStatus,
+        DeliveryStatus $status,
         CarbonInterface $occurredAt,
         ?string $failureReason,
     ): ?bool {
@@ -387,26 +394,25 @@ final class DeliveryStatusIngestion
             return null;
         }
 
-        $currentStatus = $usageLog->status?->value;
+        $targetStatus = $status->usageLogStatus();
 
-        if (! $this->usageLogShouldApply($currentStatus, $providerStatus)) {
-            return false;
-        }
-
-        $targetStatus = $this->usageLogTargetStatus($providerStatus);
-
-        if ($targetStatus === null) {
+        if (! $this->shouldApply(
+            $usageLog->status?->value,
+            $targetStatus->value,
+            $status,
+            self::USAGE_LOG_RANKS,
+        )) {
             return false;
         }
 
         $attributes = ['status' => $targetStatus];
 
-        if (in_array($providerStatus, ['delivered', 'read'], true)) {
+        if ($status->isDeliveredOrRead()) {
             $attributes['delivered_at'] = $occurredAt;
         }
 
-        if (in_array($providerStatus, ['failed', 'undelivered'], true)) {
-            $attributes['error_message'] = $failureReason ?? $this->defaultFailureReason($providerStatus);
+        if ($status->isFailure()) {
+            $attributes['error_message'] = $failureReason ?? $this->defaultFailureReason($status);
         }
 
         $usageLog->update($attributes);
@@ -414,76 +420,30 @@ final class DeliveryStatusIngestion
         return true;
     }
 
-    private function recipientShouldApply(?string $currentStatus, string $providerStatus): bool
-    {
-        $currentRank = $this->rank(self::RECIPIENT_RANKS, $currentStatus) ?? 0;
-        $targetRank = $this->rank(self::RECIPIENT_RANKS, $this->recipientTargetStatus($providerStatus)?->value);
-
-        if ($targetRank === null) {
-            return false;
-        }
-
-        if (in_array($providerStatus, ['failed', 'undelivered'], true)) {
-            // Failure is terminal: it may replace a message that is at most sent,
-            // but never a delivered/read/failed one.
-            return $currentRank <= self::MAX_SENT_RANK;
-        }
-
-        return $targetRank > $currentRank;
-    }
-
-    private function usageLogShouldApply(?string $currentStatus, string $providerStatus): bool
-    {
-        $currentRank = $this->rank(self::USAGE_LOG_RANKS, $currentStatus) ?? 0;
-        $targetRank = $this->rank(self::USAGE_LOG_RANKS, $this->usageLogTargetStatus($providerStatus)?->value);
-
-        if ($targetRank === null) {
-            return false;
-        }
-
-        if (in_array($providerStatus, ['failed', 'undelivered'], true)) {
-            return $currentRank <= self::MAX_SENT_RANK;
-        }
-
-        return $targetRank > $currentRank;
-    }
-
-    private function recipientTargetStatus(string $providerStatus): ?WhatsAppBroadcastRecipientStatusEnum
-    {
-        return match ($providerStatus) {
-            'sent' => WhatsAppBroadcastRecipientStatusEnum::SENT,
-            'delivered' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
-            'read' => WhatsAppBroadcastRecipientStatusEnum::READ,
-            'failed', 'undelivered' => WhatsAppBroadcastRecipientStatusEnum::FAILED,
-            default => null,
-        };
-    }
-
-    private function usageLogTargetStatus(string $providerStatus): ?WhatsAppUsageLogStatusEnum
-    {
-        return match ($providerStatus) {
-            'sent' => WhatsAppUsageLogStatusEnum::SENT,
-            'delivered', 'read' => WhatsAppUsageLogStatusEnum::DELIVERED,
-            'failed', 'undelivered' => WhatsAppUsageLogStatusEnum::FAILED,
-            default => null,
-        };
-    }
-
-    private function isSupportedStatus(string $providerStatus): bool
-    {
-        return in_array($providerStatus, ['sent', 'delivered', 'read', 'failed', 'undelivered'], true);
-    }
-
     /**
+     * Shared ordering rule for both write targets.
+     *
+     * A normal status may only move the row to a higher rank. A failure is
+     * terminal and may only replace a row that is at most `sent`, so it can
+     * never overwrite a delivered/read/failed state.
+     *
      * @param  array<string, int>  $ranks
      */
-    private function rank(array $ranks, ?string $status): ?int
-    {
-        if ($status === null) {
-            return null;
+    private function shouldApply(
+        ?string $currentStatus,
+        string $targetStatus,
+        DeliveryStatus $status,
+        array $ranks,
+    ): bool {
+        $currentRank = $ranks[$currentStatus] ?? 0;
+
+        if ($status->isFailure()) {
+            return $currentRank <= self::MAX_SENT_RANK;
         }
 
-        return $ranks[$status] ?? null;
+        $targetRank = $ranks[$targetStatus] ?? null;
+
+        return $targetRank !== null && $targetRank > $currentRank;
     }
 
     private function resolveEventTime(mixed $timestamp): CarbonInterface
@@ -495,9 +455,9 @@ final class DeliveryStatusIngestion
         return now();
     }
 
-    private function extractFailureReason(string $providerStatus, mixed $errors): ?string
+    private function extractFailureReason(?DeliveryStatus $status, mixed $errors): ?string
     {
-        if (! in_array($providerStatus, ['failed', 'undelivered'], true)) {
+        if ($status === null || ! $status->isFailure()) {
             return null;
         }
 
@@ -519,25 +479,12 @@ final class DeliveryStatusIngestion
             }
         }
 
-        return WhatsAppSanitizer::sanitizeError($reason ?? $this->defaultFailureReason($providerStatus));
+        return WhatsAppSanitizer::sanitizeError($reason ?? $this->defaultFailureReason($status));
     }
 
-    private function defaultFailureReason(string $providerStatus): string
+    private function defaultFailureReason(DeliveryStatus $status): string
     {
-        return $providerStatus === 'undelivered' ? 'Message undelivered' : 'Message delivery failed';
-    }
-
-    private function maskMessageId(string $providerMessageId): string
-    {
-        $length = strlen($providerMessageId);
-
-        if ($length <= 8) {
-            return str_repeat('*', $length);
-        }
-
-        return substr($providerMessageId, 0, 4)
-            . str_repeat('*', $length - 8)
-            . substr($providerMessageId, -4);
+        return $status === DeliveryStatus::UNDELIVERED ? 'Message undelivered' : 'Message delivery failed';
     }
 
     /**
@@ -545,7 +492,8 @@ final class DeliveryStatusIngestion
      *
      * Only usage-log changes affect the dashboard statistics, so a
      * recipient-only update does not request a publish. The publisher's unique
-     * job collapses a callback batch into one broadcast per gym.
+     * job collapses a callback batch into one broadcast per gym. This runs
+     * after the dual write commits.
      */
     private function requestStatsPublish(string $providerMessageId): void
     {

@@ -174,6 +174,14 @@ class WhatsAppSanitizerTest extends LightweightTestCase
     }
 
     #[Test]
+    public function it_masks_provider_message_ids_for_logs(): void
+    {
+        $this->assertSame('********', WhatsAppSanitizer::maskMessageId('SM123456'));
+        $this->assertSame('', WhatsAppSanitizer::maskMessageId(''));
+        $this->assertSame('SM12**********cdef', WhatsAppSanitizer::maskMessageId('SM1234567890abcdef'));
+    }
+
+    #[Test]
     public function it_masks_phone_number_retaining_last_four_digits(): void
     {
         $phone = '+14155551234';

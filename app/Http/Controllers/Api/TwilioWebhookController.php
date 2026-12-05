@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\WhatsAppSanitizer;
 use App\Jobs\ProcessTwilioDeliveryStatusWebhook;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcastRecipient;
@@ -34,7 +35,7 @@ class TwilioWebhookController
 
         if (! is_string($messageSid) || trim($messageSid) === '' || ! is_string($messageStatus) || trim($messageStatus) === '') {
             Log::warning('Twilio status callback: missing required fields', [
-                'message_sid' => is_string($messageSid) ? $this->maskMessageId($messageSid) : null,
+                'message_sid' => is_string($messageSid) ? WhatsAppSanitizer::maskMessageId($messageSid) : null,
                 'status' => is_string($messageStatus) ? $messageStatus : null,
             ]);
 
@@ -48,14 +49,14 @@ class TwilioWebhookController
             Log::warning('Invalid Twilio webhook signature', [
                 'url' => $request->fullUrl(),
                 'ip' => $request->ip(),
-                'message_id' => $this->maskMessageId($messageSid),
+                'message_id' => WhatsAppSanitizer::maskMessageId($messageSid),
             ]);
 
             return response()->json(['error' => 'Invalid signature'], 403);
         }
 
         Log::info('Twilio status callback received', [
-            'message_sid' => $this->maskMessageId($messageSid),
+            'message_sid' => WhatsAppSanitizer::maskMessageId($messageSid),
             'status' => $messageStatus,
             'error_code' => $request->input('ErrorCode'),
         ]);
@@ -69,9 +70,12 @@ class TwilioWebhookController
     }
 
     /**
-     * Validate an incoming Twilio webhook request against every auth token that
-     * could have signed it: the configured master token and the tenant
-     * subaccount token resolved from the matched gym.
+     * Validate an incoming Twilio webhook request against the master token and
+     * the token of the account that owns the matched message's gym.
+     *
+     * A token named by `AccountSid` is usable only when that account belongs to
+     * the gym resolved from `MessageSid`; a callback signed by one gym's
+     * subaccount for another gym's message is rejected.
      */
     private function validateTwilioSignature(Request $request, string $messageSid, ?string $accountSid = null): bool
     {
@@ -118,28 +122,50 @@ class TwilioWebhookController
             $tokens[] = $masterToken;
         }
 
-        // The callback carries the account that owns the message, so a
-        // subaccount token can be resolved even when the message id is unknown
-        // to us and no usage-log row exists yet.
-        if ($accountSid !== null) {
-            $accountToken = WhatsAppAccount::query()
-                ->where('twilio_account_sid', $accountSid)
-                ->value('twilio_auth_token');
-
-            if (is_string($accountToken) && $accountToken !== '') {
-                $tokens[] = $accountToken;
-            }
-        }
-
         $gymId = $this->resolveGymId($messageSid);
 
-        if ($gymId !== null) {
-            $tenantToken = WhatsAppAccount::query()
-                ->where('gym_id', $gymId)
-                ->value('twilio_auth_token');
+        if ($gymId === null) {
+            // There is no message row to bind the account to. Only the master
+            // token can authenticate an unknown provider message id.
+            return array_values(array_unique($tokens));
+        }
 
-            if (is_string($tenantToken) && $tenantToken !== '') {
-                $tokens[] = $tenantToken;
+        if ($accountSid !== null) {
+            $account = WhatsAppAccount::query()
+                ->where('twilio_account_sid', $accountSid)
+                ->first(['gym_id', 'twilio_auth_token']);
+
+            if ($account === null) {
+                Log::warning('Twilio status callback: AccountSid is not a known account', [
+                    'message_id' => WhatsAppSanitizer::maskMessageId($messageSid),
+                ]);
+
+                return array_values(array_unique($tokens));
+            }
+
+            if ($account->gym_id !== $gymId) {
+                Log::warning('Twilio status callback: AccountSid does not own the matched message', [
+                    'message_id' => WhatsAppSanitizer::maskMessageId($messageSid),
+                ]);
+
+                return array_values(array_unique($tokens));
+            }
+
+            if (is_string($account->twilio_auth_token) && $account->twilio_auth_token !== '') {
+                $tokens[] = $account->twilio_auth_token;
+            }
+
+            return array_values(array_unique($tokens));
+        }
+
+        // AccountSid was omitted: fall back to the owning gym's stored tokens.
+        $gymTokens = WhatsAppAccount::query()
+            ->where('gym_id', $gymId)
+            ->pluck('twilio_auth_token');
+
+        foreach ($gymTokens as $gymToken) {
+            if (is_string($gymToken) && $gymToken !== '') {
+                $tokens[] = $gymToken;
             }
         }
 
@@ -187,18 +213,5 @@ class TwilioWebhookController
         }
 
         return array_values(array_unique($urls));
-    }
-
-    private function maskMessageId(string $messageId): string
-    {
-        $length = strlen($messageId);
-
-        if ($length <= 8) {
-            return str_repeat('*', $length);
-        }
-
-        return substr($messageId, 0, 4)
-            . str_repeat('*', $length - 8)
-            . substr($messageId, -4);
     }
 }

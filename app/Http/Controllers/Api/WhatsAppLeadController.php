@@ -28,24 +28,25 @@ class WhatsAppLeadController extends Controller
         $hubMode = $request->input('hub_mode');
         $hubVerifyToken = $request->input('hub_verify_token');
         $hubChallenge = $request->input('hub_challenge');
-        $verifyToken = (string) config('services.meta.webhook_verify_token');
+        $configuredVerifyToken = config('services.meta.webhook_verify_token');
+        $verifyToken = is_string($configuredVerifyToken) ? $configuredVerifyToken : '';
 
         Log::info('WhatsApp messages webhook verification attempt', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => $hubVerifyToken,
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
         ]);
 
         if ($hubMode === 'subscribe' && $verifyToken !== '' && is_string($hubVerifyToken) && hash_equals($verifyToken, $hubVerifyToken)) {
             Log::info('WhatsApp messages webhook verified successfully');
 
-            return response((string) $hubChallenge, 200)
+            return response(is_string($hubChallenge) ? $hubChallenge : '', 200)
                 ->header('Content-Type', 'text/plain');
         }
 
         Log::warning('WhatsApp messages webhook verification failed', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => is_string($hubVerifyToken) ? substr($hubVerifyToken, 0, 8) . '...' : null,
-            'expected_token' => substr($verifyToken, 0, 8) . '...',
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
+            'ip' => $request->ip(),
         ]);
 
         return response()->json(['error' => 'Verification failed'], 403);
@@ -66,7 +67,8 @@ class WhatsAppLeadController extends Controller
             return response()->json(['error' => 'Missing signature'], 401);
         }
 
-        $appSecret = (string) config('services.meta.app_secret');
+        $configuredAppSecret = config('services.meta.app_secret');
+        $appSecret = is_string($configuredAppSecret) ? $configuredAppSecret : '';
 
         if ($appSecret === '') {
             Log::error('WhatsApp messages webhook: app_secret not configured');
@@ -84,11 +86,14 @@ class WhatsAppLeadController extends Controller
             return response()->json(['error' => 'Invalid signature'], 401);
         }
 
+        /** @var array<string, mixed> $payload */
         $payload = $request->all();
-        $entries = $payload['entry'] ?? null;
 
-        if (! is_array($entries)) {
-            Log::info('WhatsApp messages webhook: no entries in payload');
+        if (! $this->hasDeliveryStatusChanges($payload)) {
+            // A valid signed body that carries no delivery status changes
+            // (for example an inbound-only or template-only envelope) is
+            // acknowledged without queueing work.
+            Log::info('WhatsApp messages webhook: no delivery status changes in payload');
 
             return response()->json(['status' => 'success'], 200);
         }
@@ -96,5 +101,52 @@ class WhatsAppLeadController extends Controller
         ProcessMetaDeliveryStatusWebhook::dispatch($payload);
 
         return response()->json(['status' => 'success'], 200);
+    }
+
+    /**
+     * Whether the signed envelope contains at least one
+     * `entry` -> `changes` -> `field: messages` -> `value.statuses` entry.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function hasDeliveryStatusChanges(array $payload): bool
+    {
+        $entries = $payload['entry'] ?? null;
+
+        if (! is_array($entries)) {
+            return false;
+        }
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $changes = $entry['changes'] ?? null;
+
+            if (! is_array($changes)) {
+                continue;
+            }
+
+            foreach ($changes as $change) {
+                if (! is_array($change) || ($change['field'] ?? null) !== 'messages') {
+                    continue;
+                }
+
+                $value = $change['value'] ?? null;
+
+                if (! is_array($value)) {
+                    continue;
+                }
+
+                $statuses = $value['statuses'] ?? null;
+
+                if (is_array($statuses) && $statuses !== []) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

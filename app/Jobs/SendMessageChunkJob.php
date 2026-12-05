@@ -141,9 +141,10 @@ class SendMessageChunkJob implements ShouldQueue
             ->get(['id', 'member_id', 'status']);
 
         // Capture recipients that had already reached a terminal state before this
-        // invocation. Accepted rows are protected by the unique provider message id,
-        // but failure rows have no provider id, so this prevents a rerun of the same
-        // chunk from appending duplicate failed usage-log entries.
+        // invocation. Accepted rows are normally protected by the unique provider
+        // message id, but a provider can accept a send without returning an id, and
+        // failure rows have no provider id at all, so this prevents a rerun of the
+        // same chunk from appending duplicate usage-log entries in both cases.
         $alreadyTerminalIds = [];
         foreach ($recipientMembers as $recipientRow) {
             $status = $recipientRow->status;
@@ -752,7 +753,11 @@ class SendMessageChunkJob implements ShouldQueue
 
         $accepted = [];
         foreach ($successIds as $id) {
-            if (! isset($recipientPhones[$id])) {
+            // A recipient that was already terminal before this invocation is
+            // skipped here too: accepted rows with no provider id cannot be
+            // deduplicated by the unique index, so a chunk rerun must not
+            // append a second accepted row for it.
+            if (isset($alreadyTerminalIds[$id]) || ! isset($recipientPhones[$id])) {
                 continue;
             }
 

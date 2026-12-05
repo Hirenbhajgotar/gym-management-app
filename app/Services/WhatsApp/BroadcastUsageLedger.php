@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\WhatsApp;
 
 use App\Enums\WhatsAppUsageLogStatusEnum;
+use App\Models\WhatsAppUsageLog;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Writes broadcast send outcomes to the WhatsApp usage log.
@@ -73,7 +73,7 @@ final class BroadcastUsageLedger
         }
 
         foreach (array_chunk($rows, self::INSERT_CHUNK_SIZE) as $chunk) {
-            DB::table('whatsapp_usage_logs')->insertOrIgnore($chunk);
+            WhatsAppUsageLog::query()->insertOrIgnore($chunk);
         }
     }
 }

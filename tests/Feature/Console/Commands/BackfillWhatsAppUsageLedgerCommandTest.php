@@ -236,6 +236,57 @@ final class BackfillWhatsAppUsageLedgerCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_does_not_skip_a_recipient_because_another_gym_already_logged_the_same_message_id(): void
+    {
+        $sharedMessageId = 'wamid.shared-across-gyms';
+
+        // Gym A contributes one eligible candidate with a different id, and an
+        // existing ledger row for the shared id from some earlier send.
+        $this->createRecipient([
+            'status' => WhatsAppBroadcastRecipientStatusEnum::SENT->value,
+            'twilio_message_sid' => 'wamid.gym-a-only',
+            'sent_at' => now()->subDay(),
+        ]);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'twilio_message_sid' => $sharedMessageId,
+            'recipient' => '+15550009999',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => WhatsAppUsageLogStatusEnum::SENT,
+            'sent_at' => now()->subDay(),
+        ]);
+
+        // Gym B has an unlogged recipient carrying the shared provider message id.
+        $otherGym = Gym::factory()->create();
+        $otherTemplate = WhatsAppTemplate::factory()->create(['gym_id' => $otherGym->id]);
+        $otherMember = GymMember::factory()->create(['gym_id' => $otherGym->id]);
+        $otherBroadcast = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $otherGym->id,
+            'whatsapp_template_id' => $otherTemplate->id,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+        ]);
+
+        WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $otherBroadcast->id,
+            'member_id' => $otherMember->id,
+            'status' => WhatsAppBroadcastRecipientStatusEnum::SENT->value,
+            'twilio_message_sid' => $sharedMessageId,
+            'sent_at' => now()->subDay(),
+        ]);
+
+        // Gym A's candidate is eligible and gym B's shared id is eligible for
+        // its own gym; the gym A ledger row must not suppress it.
+        $this->artisan('whatsapp:backfill-usage-ledger')
+            ->expectsOutputToContain('Eligible: 2')
+            ->expectsOutputToContain('Inserted: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+    }
+
+    #[Test]
     public function it_processes_more_recipients_than_one_chunk(): void
     {
         $rows = [];

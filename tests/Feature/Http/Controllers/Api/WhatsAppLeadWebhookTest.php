@@ -116,6 +116,90 @@ class WhatsAppLeadWebhookTest extends TestCase
     }
 
     #[Test]
+    public function test_verify_webhook_rejection_does_not_log_the_verify_token(): void
+    {
+        Log::spy();
+
+        $response = $this->get('/api/webhooks/whatsapp/messages?hub_mode=subscribe&hub_verify_token=wrong_token&hub_challenge=98765');
+
+        $response->assertForbidden();
+
+        $receivedTokenPrefix = substr('wrong_token', 0, 8);
+        $expectedTokenPrefix = substr(self::VERIFY_TOKEN, 0, 8);
+
+        foreach (['info', 'warning'] as $level) {
+            Log::shouldNotHaveReceived($level, function (string $message, array $context = []) use ($receivedTokenPrefix, $expectedTokenPrefix): bool {
+                $encodedContext = (string) json_encode($context);
+
+                return array_key_exists('hub_verify_token', $context)
+                    || array_key_exists('expected_token', $context)
+                    || str_contains($encodedContext, $receivedTokenPrefix)
+                    || str_contains($encodedContext, $expectedTokenPrefix);
+            });
+        }
+    }
+
+    #[Test]
+    public function test_signed_inbound_only_payload_is_acknowledged_without_dispatching_delivery_statuses(): void
+    {
+        Queue::fake();
+
+        $payload = [
+            'object' => 'whatsapp_business_account',
+            'entry' => [[
+                'id' => 'test_waba_123',
+                'changes' => [[
+                    'field' => 'messages',
+                    'value' => [
+                        'messaging_product' => 'whatsapp',
+                        'messages' => [[
+                            'from' => '+919876543210',
+                            'id' => 'wamid.inbound-only',
+                            'type' => 'text',
+                        ]],
+                    ],
+                ]],
+            ]],
+        ];
+
+        $response = $this->postSignedPayload($payload);
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        Queue::assertNotPushed(ProcessMetaDeliveryStatusWebhook::class);
+    }
+
+    #[Test]
+    public function test_signed_payload_with_empty_statuses_is_acknowledged_without_dispatch(): void
+    {
+        Queue::fake();
+
+        $payload = $this->statusPayload('wamid.empty-statuses', 'delivered', self::EVENT_TIMESTAMP);
+        $payload['entry'][0]['changes'][0]['value']['statuses'] = [];
+
+        $response = $this->postSignedPayload($payload);
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        Queue::assertNotPushed(ProcessMetaDeliveryStatusWebhook::class);
+    }
+
+    #[Test]
+    public function test_signed_malformed_payload_is_acknowledged_without_dispatch(): void
+    {
+        Queue::fake();
+
+        $response = $this->postSignedPayload(['object' => 'whatsapp_business_account']);
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        Queue::assertNotPushed(ProcessMetaDeliveryStatusWebhook::class);
+    }
+
+    #[Test]
     public function test_delivered_callback_requests_a_realtime_stats_publish_for_the_gym(): void
     {
         $this->createDeliveryScenario('wamid.stats-publish');

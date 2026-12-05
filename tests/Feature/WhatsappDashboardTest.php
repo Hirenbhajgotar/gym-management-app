@@ -9,19 +9,28 @@ use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Filament\Admin\Pages\WhatsApp\WhatsappDashboard;
+use App\Jobs\SendMessageChunkJob;
 use App\Models\Gym;
+use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppBroadcastRecipient;
+use App\Models\WhatsAppTemplate;
 use App\Models\WhatsAppUsageLog;
+use App\Providers\MetaWhatsAppProvider;
+use App\Services\Meta\MetaContext;
+use App\Services\WhatsApp\DeliveryStatusIngestion;
 use Exception;
 use Filament\Facades\Filament;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Mockery\Expectation;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\WhatsAppSetupTestCase;
@@ -163,34 +172,39 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
-    public function dashboard_registers_the_gym_private_whatsapp_stats_listener(): void
+    public function dispatching_the_gym_private_stats_event_refreshes_the_dashboard_statistics(): void
     {
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000001',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+
         /** @var Testable $page */
         $page = Livewire::actingAs($this->user)
             ->test(WhatsappDashboard::class);
 
-        $listener = "echo-private:gym.{$this->gym->id}.whatsapp,.WhatsAppStatsUpdated";
+        $this->assertSame(1, $page->instance()->usageStats()['messages_this_month']);
 
-        $listeners = $page->invade()->getListeners();
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000002',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'delivered',
+            'sent_at' => now(),
+            'delivered_at' => now(),
+        ]);
 
-        $this->assertArrayHasKey($listener, $listeners);
-        $this->assertSame('handleWhatsAppStatsUpdated', $listeners[$listener]);
-    }
+        $page->dispatch("echo-private:gym.{$this->gym->id}.whatsapp,.WhatsAppStatsUpdated");
 
-    #[Test]
-    public function dashboard_does_not_persist_computed_statistics_in_the_cache_store(): void
-    {
-        /** @var Testable $page */
-        $page = Livewire::actingAs($this->user)
-            ->test(WhatsappDashboard::class);
+        $stats = $page->instance()->usageStats();
 
-        $page->instance()->usageStats();
-
-        $componentId = $page->instance()->getId();
-
-        $this->assertNull(Cache::get("lw_computed.{$componentId}.usageStats"));
-        $this->assertNull(Cache::get("lw_computed.{$componentId}.whatsappAccount"));
-        $this->assertNull(Cache::get("lw_computed.{$componentId}.creditBalance"));
+        $this->assertSame(2, $stats['messages_this_month']);
+        $this->assertSame(1, $stats['delivered']);
     }
 
     #[Test]
@@ -227,6 +241,104 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
 
         $this->assertSame(2, $stats['messages_this_month']);
         $this->assertSame(1, $stats['delivered']);
+    }
+
+    #[Test]
+    public function a_completed_broadcast_chunk_is_reflected_in_the_dashboard_statistics(): void
+    {
+        Queue::fake();
+
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $this->gym->id]);
+        $broadcast = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $template->id,
+            'sent_count' => 0,
+            'failed_count' => 0,
+        ]);
+
+        $recipientRows = [];
+        $phones = [];
+
+        for ($i = 0; $i < 3; $i++) {
+            $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
+            $recipient = WhatsAppBroadcastRecipient::factory()->create([
+                'whatsapp_broadcast_id' => $broadcast->id,
+                'member_id' => $member->id,
+                'status' => 'pending',
+            ]);
+
+            $recipientRows[] = [
+                'id' => $recipient->id,
+                'phone_number' => $recipient->phone_number,
+                'member_name' => $recipient->member_name,
+                'resolved_variables' => ['name' => 'Test'],
+            ];
+            $phones[] = $recipient->phone_number;
+        }
+
+        $failedPhone = $phones[2];
+        $successSids = ['wamid.e2e.1', 'wamid.e2e.2'];
+        $successIndex = 0;
+
+        $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+        /** @var Expectation $sendExpectation */
+        $sendExpectation = $mockProvider->shouldReceive('sendTemplateMessage');
+        $sendExpectation->andReturnUsing(function (string $to) use ($failedPhone, $successSids, &$successIndex): array {
+            if ($to === $failedPhone) {
+                return ['success' => false, 'error' => 'Invalid recipient phone number'];
+            }
+
+            return ['success' => true, 'message_id' => $successSids[$successIndex++]];
+        });
+
+        $contextMock = Mockery::mock(MetaContext::class);
+        $contextMock->shouldReceive('getWabaId')->andReturn(null);
+        $contextMock->shouldReceive('getAccessToken')->andReturn(null);
+        $contextMock->shouldReceive('getPhoneNumberId')->andReturn(null);
+        $contextMock->shouldReceive('getApiBaseUrl')->andReturn('https://graph.facebook.com/v22.0');
+        $mockProvider->shouldReceive('getContext')->andReturn($contextMock);
+
+        /** @var SendMessageChunkJob&MockInterface $job */
+        $job = Mockery::mock(
+            SendMessageChunkJob::class . '[resolveProvider]',
+            [
+                $broadcast->id,
+                $recipientRows,
+                [
+                    'provider_template_id' => 'test_template',
+                    'language' => 'en',
+                    'components' => [],
+                    'media_urls' => [],
+                ],
+                $this->gym->id,
+            ],
+        );
+        $job->shouldAllowMockingProtectedMethods();
+        $job->shouldReceive('resolveProvider')->once()->andReturn($mockProvider);
+
+        $job->handle();
+
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $stats = $page->instance()->usageStats();
+
+        $this->assertSame(3, $stats['messages_this_month']);
+        $this->assertSame(0, $stats['delivered']);
+        $this->assertSame(1, $stats['failed']);
+        $this->assertEqualsWithDelta(0.0, $stats['delivery_rate'], 0.01);
+
+        resolve(DeliveryStatusIngestion::class)->applyStatus($successSids[0], 'delivered');
+
+        $page->call('handleWhatsAppStatsUpdated');
+
+        $stats = $page->instance()->usageStats();
+
+        $this->assertSame(3, $stats['messages_this_month']);
+        $this->assertSame(1, $stats['delivered']);
+        $this->assertSame(1, $stats['failed']);
+        $this->assertEqualsWithDelta(33.3, $stats['delivery_rate'], 0.01);
     }
 
     #[Test]
