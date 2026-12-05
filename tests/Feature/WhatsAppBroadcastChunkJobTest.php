@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Jobs\SendMessageChunkJob;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
+use App\Models\WhatsAppUsageLog;
 use App\Providers\MetaWhatsAppProvider;
 use App\Services\Meta\MetaContext;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -49,6 +51,30 @@ final class WhatsAppBroadcastChunkJobTest extends TestCase
     {
         Mockery::close();
         parent::tearDown();
+    }
+
+    /**
+     * @return array<int, array{id: int, phone_number: string, member_name: string, resolved_variables: array<string, string>}>
+     */
+    private function createPendingRecipients(int $count): array
+    {
+        $recipients = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $recipient = WhatsAppBroadcastRecipient::factory()->create([
+                'whatsapp_broadcast_id' => $this->broadcast->id,
+                'status' => 'pending',
+            ]);
+
+            $recipients[] = [
+                'id' => $recipient->id,
+                'phone_number' => $recipient->phone_number,
+                'member_name' => $recipient->member_name,
+                'resolved_variables' => ['name' => 'Test'],
+            ];
+        }
+
+        return $recipients;
     }
 
     /**
@@ -248,6 +274,203 @@ final class WhatsAppBroadcastChunkJobTest extends TestCase
         $this->assertNotNull($r1->failure_reason);
         $this->assertNull($r0->failure_reason);
         $this->assertNull($r2->failure_reason);
+    }
+
+    #[Test]
+    public function it_records_accepted_sends_in_the_usage_log(): void
+    {
+        $recipients = $this->createPendingRecipients(2);
+
+        $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+        /** @var Mockery\Expectation $exp */
+        $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+        $exp->twice()->andReturnUsing(fn (string $to): array => [
+            'success' => true,
+            'message_id' => 'wamid.' . md5($to),
+        ]);
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $mockProvider,
+        )->handle();
+
+        $logs = WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->get();
+
+        $this->assertCount(2, $logs);
+
+        foreach ($recipients as $recipient) {
+            $log = $logs->firstWhere('recipient', $recipient['phone_number']);
+            $this->assertNotNull($log, 'Missing usage log for accepted recipient.');
+
+            $this->assertSame($this->broadcast->gym_id, $log->gym_id);
+            $this->assertSame($this->broadcast->whatsapp_template_id, $log->whatsapp_template_id);
+            $this->assertSame('wamid.' . md5($recipient['phone_number']), $log->twilio_message_sid);
+            $this->assertSame(1, $log->credits_used);
+            $this->assertEquals(0, (float) $log->twilio_cost);
+            $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $log->status);
+            $this->assertNotNull($log->sent_at);
+
+            $storedRecipient = WhatsAppBroadcastRecipient::query()->find($recipient['id']);
+            $this->assertNotNull($storedRecipient?->sent_at);
+            $this->assertSame(
+                $storedRecipient->sent_at->toDateTimeString(),
+                $log->sent_at->toDateTimeString(),
+                'Usage log sent_at must be the chunk send time.',
+            );
+        }
+    }
+
+    #[Test]
+    public function it_records_failed_sends_with_zero_credits_and_the_sanitized_error(): void
+    {
+        $recipients = $this->createPendingRecipients(2);
+        $failedPhone = $recipients[1]['phone_number'];
+
+        $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+        /** @var Mockery\Expectation $exp */
+        $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+        $exp->twice()->andReturnUsing(fn (string $to): array => $to === $failedPhone
+            ? ['success' => false, 'error' => 'Invalid recipient phone number']
+            : ['success' => true, 'message_id' => 'wamid.accepted']);
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $mockProvider,
+        )->handle();
+
+        $failedLog = WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('status', WhatsAppUsageLogStatusEnum::FAILED->value)
+            ->first();
+
+        $this->assertNotNull($failedLog);
+        $this->assertNull($failedLog->twilio_message_sid);
+        $this->assertSame($failedPhone, $failedLog->recipient);
+        $this->assertSame(0, $failedLog->credits_used);
+        $this->assertSame('Invalid recipient phone number', $failedLog->error_message);
+        $this->assertSame($this->broadcast->whatsapp_template_id, $failedLog->whatsapp_template_id);
+
+        $this->assertSame(1, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('status', WhatsAppUsageLogStatusEnum::SENT->value)
+            ->count());
+    }
+
+    #[Test]
+    public function it_does_not_duplicate_usage_logs_when_the_same_chunk_is_rerun(): void
+    {
+        $recipients = $this->createPendingRecipients(2);
+        $failedPhone = $recipients[1]['phone_number'];
+
+        $providerFactory = function () use ($failedPhone): MockInterface {
+            $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+            /** @var Mockery\Expectation $exp */
+            $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+            $exp->twice()->andReturnUsing(fn (string $to): array => $to === $failedPhone
+                ? ['success' => false, 'error' => 'Invalid recipient phone number']
+                : ['success' => true, 'message_id' => 'wamid.accepted']);
+
+            return $mockProvider;
+        };
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $providerFactory(),
+        )->handle();
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $providerFactory(),
+        )->handle();
+
+        $this->assertSame(1, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('status', WhatsAppUsageLogStatusEnum::SENT->value)
+            ->count());
+        $this->assertSame(1, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('status', WhatsAppUsageLogStatusEnum::FAILED->value)
+            ->count());
+        $this->assertSame(2, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->count());
+    }
+
+    #[Test]
+    public function it_deduplicates_usage_logs_by_provider_message_id(): void
+    {
+        $recipients = $this->createPendingRecipients(2);
+
+        $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+        /** @var Mockery\Expectation $exp */
+        $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+        $exp->twice()->andReturn(['success' => true, 'message_id' => 'wamid.shared']);
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $mockProvider,
+        )->handle();
+
+        $this->assertSame(1, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('twilio_message_sid', 'wamid.shared')
+            ->count());
+    }
+
+    #[Test]
+    public function it_does_not_duplicate_usage_logs_already_written_by_the_twilio_messaging_service(): void
+    {
+        $recipients = $this->createPendingRecipients(1);
+        $phone = $recipients[0]['phone_number'];
+
+        $existingLog = WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->broadcast->gym_id,
+            'whatsapp_template_id' => $this->broadcast->whatsapp_template_id,
+            'twilio_message_sid' => 'SMtwilio123',
+            'recipient' => $phone,
+            'credits_used' => 1,
+            'twilio_cost' => 0.15,
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+
+        $mockProvider = Mockery::mock(MetaWhatsAppProvider::class);
+        /** @var Mockery\Expectation $exp */
+        $exp = $mockProvider->shouldReceive('sendTemplateMessage');
+        $exp->once()->andReturn(['success' => true, 'message_id' => 'SMtwilio123']);
+
+        $this->createJobWithMockProvider(
+            broadcastId: $this->broadcast->id,
+            recipientChunk: $recipients,
+            templateData: $this->templateData,
+            gymId: $this->broadcast->gym_id,
+            mockProvider: $mockProvider,
+        )->handle();
+
+        $this->assertSame(1, WhatsAppUsageLog::query()
+            ->where('gym_id', $this->broadcast->gym_id)
+            ->where('twilio_message_sid', 'SMtwilio123')
+            ->count());
+
+        $existingLog->refresh();
+        $this->assertEquals(0.15, (float) $existingLog->twilio_cost);
     }
 
     #[Test]
