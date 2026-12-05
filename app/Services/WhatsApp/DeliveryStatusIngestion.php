@@ -171,6 +171,10 @@ final class DeliveryStatusIngestion
             return false;
         }
 
+        if ($usageLogUpdated) {
+            $this->requestStatsPublish($providerMessageId);
+        }
+
         Log::info('WhatsApp delivery status applied', [
             'message_id' => $this->maskMessageId($providerMessageId),
             'status' => $providerStatus,
@@ -417,5 +421,23 @@ final class DeliveryStatusIngestion
         return substr($providerMessageId, 0, 4)
             . str_repeat('*', $length - 8)
             . substr($providerMessageId, -4);
+    }
+
+    /**
+     * Ask for one coalesced dashboard refresh for the gym that owns the row.
+     *
+     * Only usage-log changes affect the dashboard statistics, so a
+     * recipient-only update does not request a publish. The publisher's unique
+     * job collapses a callback batch into one broadcast per gym.
+     */
+    private function requestStatsPublish(string $providerMessageId): void
+    {
+        $gymId = WhatsAppUsageLog::query()
+            ->where('twilio_message_sid', $providerMessageId)
+            ->value('gym_id');
+
+        if (is_numeric($gymId)) {
+            resolve(WhatsAppStatsPublisher::class)->request((int) $gymId);
+        }
     }
 }

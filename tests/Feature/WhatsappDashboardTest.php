@@ -16,6 +16,7 @@ use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppUsageLog;
 use Exception;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Mockery;
@@ -159,6 +160,73 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
         $this->assertSame(1, $stats['delivered']);
         $this->assertSame(1, $stats['failed']);
         $this->assertSame(33.3, $stats['delivery_rate']);
+    }
+
+    #[Test]
+    public function dashboard_registers_the_gym_private_whatsapp_stats_listener(): void
+    {
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $listener = "echo-private:gym.{$this->gym->id}.whatsapp,.WhatsAppStatsUpdated";
+
+        $listeners = $page->invade()->getListeners();
+
+        $this->assertArrayHasKey($listener, $listeners);
+        $this->assertSame('handleWhatsAppStatsUpdated', $listeners[$listener]);
+    }
+
+    #[Test]
+    public function dashboard_does_not_persist_computed_statistics_in_the_cache_store(): void
+    {
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $page->instance()->usageStats();
+
+        $componentId = $page->instance()->getId();
+
+        $this->assertNull(Cache::get("lw_computed.{$componentId}.usageStats"));
+        $this->assertNull(Cache::get("lw_computed.{$componentId}.whatsappAccount"));
+        $this->assertNull(Cache::get("lw_computed.{$componentId}.creditBalance"));
+    }
+
+    #[Test]
+    public function dashboard_recomputes_statistics_when_the_stats_updated_event_arrives(): void
+    {
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000001',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $this->assertSame(1, $page->instance()->usageStats()['messages_this_month']);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000002',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'delivered',
+            'sent_at' => now(),
+            'delivered_at' => now(),
+        ]);
+
+        $page->call('handleWhatsAppStatsUpdated');
+
+        $stats = $page->instance()->usageStats();
+
+        $this->assertSame(2, $stats['messages_this_month']);
+        $this->assertSame(1, $stats['delivered']);
     }
 
     #[Test]

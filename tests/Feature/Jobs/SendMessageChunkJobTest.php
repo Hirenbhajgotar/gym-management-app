@@ -12,6 +12,7 @@ use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Exceptions\BroadcastConnectionException;
 use App\Exceptions\RateLimitExceededException;
+use App\Jobs\PublishWhatsAppStats;
 use App\Jobs\SendMessageChunkJob;
 use App\Models\Gym;
 use App\Models\GymMember;
@@ -27,6 +28,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Mockery\MockInterface;
@@ -1468,5 +1470,27 @@ final class SendMessageChunkJobTest extends TestCase
             $this->assertSame(15, $e->getRetryAfter());
             $this->assertStringContainsString('Retry-After: 15', $e->getMessage());
         }
+    }
+
+    #[Test]
+    public function it_requests_a_realtime_stats_publish_for_its_gym_after_writing_the_ledger(): void
+    {
+        $setup = $this->setupStandardBroadcastScenario();
+        $gym = $setup['gym'];
+        $broadcast = $setup['broadcast'];
+        $chunk = $setup['chunk'];
+
+        Http::fake([
+            '*' => Http::response(['messages' => [['id' => 'wamid.publish']]], 200),
+        ]);
+
+        Queue::fake();
+
+        $this->makeJob($broadcast->id, $chunk, $gym->id)->handle();
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id
+        );
     }
 }
