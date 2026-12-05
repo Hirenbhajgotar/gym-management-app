@@ -68,6 +68,7 @@ class TwilioWhatsAppService implements WhatsAppServiceInterface
             $twilioMessage = $client->messages->create("whatsapp:$to", [
                 'from' => "whatsapp:$phoneNumber",
                 'body' => $message,
+                'statusCallback' => route('api.webhooks.twilio.status'),
             ]);
 
             Log::info('Twilio WhatsApp text message sent', [
@@ -139,6 +140,7 @@ class TwilioWhatsAppService implements WhatsAppServiceInterface
                 'contentVariables' => json_encode([
                     1 => $gym->name,
                 ]),
+                'statusCallback' => route('api.webhooks.twilio.status'),
             ]);
 
             Log::info('Twilio WhatsApp template message sent', [
@@ -207,6 +209,7 @@ class TwilioWhatsAppService implements WhatsAppServiceInterface
             $twilioMessage = $client->messages->create("whatsapp:$to", [
                 'from' => "whatsapp:$phoneNumber",
                 'body' => $message,
+                'statusCallback' => route('api.webhooks.twilio.status'),
             ]);
 
             return [
@@ -354,6 +357,7 @@ class TwilioWhatsAppService implements WhatsAppServiceInterface
                 'from' => "whatsapp:$phoneNumber",
                 'contentSid' => $template->twilio_template_sid,
                 'contentVariables' => json_encode($variables),
+                'statusCallback' => route('api.webhooks.twilio.status'),
             ]);
 
             $this->logUsage($to, $template, $twilioMessage);

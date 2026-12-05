@@ -67,7 +67,8 @@ Route::prefix('webhooks')->group(function () {
 
     Route::prefix('/twilio')->group(function () {
         // Twilio Delivery Status Webhook
-        Route::post('/status', [TwilioWebhookController::class, 'handleStatusCallback']);
+        Route::post('/status', [TwilioWebhookController::class, 'handleStatusCallback'])
+            ->name('api.webhooks.twilio.status');
 
         // Twilio Template Status Webhook
         Route::post('/templates-status', [TwilioTemplateWebhookController::class, 'handleTemplateStatusWebhook'])

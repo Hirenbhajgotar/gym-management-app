@@ -12,6 +12,7 @@ use App\Models\WhatsAppUsageLog;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Applies provider delivery-status callbacks to the broadcast recipient and
@@ -123,6 +124,49 @@ final class DeliveryStatusIngestion
     }
 
     /**
+     * Ingest one Twilio status callback form.
+     *
+     * Twilio reports the same status vocabulary through a flat form payload
+     * (`MessageSid`, `MessageStatus`, `ErrorCode`, `ErrorMessage`). Only the
+     * statuses that carry delivery meaning are normalised; intermediate states
+     * such as `queued` or `accepted` have no persisted counterpart and are
+     * ignored so they cannot move state backwards.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return bool True when at least one persisted row was updated
+     */
+    public function ingestTwilioCallback(array $payload): bool
+    {
+        $messageSid = $payload['MessageSid'] ?? $payload['SmsSid'] ?? null;
+        $providerStatus = $payload['MessageStatus'] ?? $payload['SmsStatus'] ?? null;
+
+        if (! is_string($messageSid) || trim($messageSid) === '' || ! is_string($providerStatus) || trim($providerStatus) === '') {
+            Log::warning('WhatsApp delivery status: Twilio callback missing MessageSid or MessageStatus');
+
+            return false;
+        }
+
+        $providerStatus = strtolower(trim($providerStatus));
+        $normalisedStatus = $this->normaliseTwilioStatus($providerStatus);
+
+        if ($normalisedStatus === null) {
+            Log::info('WhatsApp delivery status: Twilio intermediate status ignored', [
+                'message_id' => $this->maskMessageId($messageSid),
+                'status' => $providerStatus,
+            ]);
+
+            return false;
+        }
+
+        return $this->applyStatus(
+            providerMessageId: $messageSid,
+            providerStatus: $normalisedStatus,
+            occurredAt: $this->resolveTwilioEventTime($payload),
+            failureReason: $this->extractTwilioFailureReason($payload),
+        );
+    }
+
+    /**
      * Apply one provider status to the recipient and usage log that carry the
      * provider message id.
      *
@@ -182,7 +226,7 @@ final class DeliveryStatusIngestion
     }
 
     /**
-     * @param  array<string, mixed>  $status
+     * @param  array<mixed, mixed>  $status
      */
     private function applyMetaStatus(array $status): bool
     {
@@ -203,6 +247,79 @@ final class DeliveryStatusIngestion
             occurredAt: $this->resolveEventTime($status['timestamp'] ?? null),
             failureReason: $this->extractFailureReason($providerStatus, $status['errors'] ?? null),
         );
+    }
+
+    /**
+     * Map a raw Twilio message status onto the shared provider vocabulary.
+     *
+     * `canceled` is a terminal failure. The intermediate delivery statuses
+     * (`queued`, `accepted`, `scheduled`, `sending`, `receiving`) deliberately
+     * return null: they carry no forward delivery meaning and would otherwise
+     * downgrade a recipient that is already sent.
+     */
+    private function normaliseTwilioStatus(string $status): ?string
+    {
+        return match ($status) {
+            'sent', 'delivered', 'read', 'failed', 'undelivered' => $status,
+            'canceled' => 'failed',
+            default => null,
+        };
+    }
+
+    /**
+     * Resolve the provider event time from a Twilio callback, falling back to
+     * now() because Twilio does not require a timestamp on status callbacks.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveTwilioEventTime(array $payload): CarbonInterface
+    {
+        foreach (['Timestamp', 'EventTimestamp', 'DateCreated'] as $key) {
+            $value = $payload[$key] ?? null;
+
+            if (is_numeric($value) && (int) $value > 0) {
+                return Carbon::createFromTimestamp((int) $value);
+            }
+
+            if (is_string($value) && trim($value) !== '') {
+                try {
+                    return Carbon::parse($value);
+                } catch (Throwable) {
+                    // Fall through to the next candidate.
+                }
+            }
+        }
+
+        return now();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function extractTwilioFailureReason(array $payload): ?string
+    {
+        $code = $payload['ErrorCode'] ?? null;
+        $message = $payload['ErrorMessage'] ?? null;
+
+        $code = is_scalar($code) && (string) $code !== '' && (string) $code !== '0'
+            ? (string) $code
+            : null;
+
+        $message = is_string($message) && trim($message) !== ''
+            ? trim($message)
+            : null;
+
+        if ($code === null && $message === null) {
+            return null;
+        }
+
+        $reason = match (true) {
+            $code !== null && $message !== null => "{$code}: {$message}",
+            $message !== null => $message,
+            default => "Error {$code}",
+        };
+
+        return WhatsAppSanitizer::sanitizeError($reason);
     }
 
     /**
