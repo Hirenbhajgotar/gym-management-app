@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Biometrics\Services\WebhookSecretRotationService;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\WebhookSecretRotationService;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;

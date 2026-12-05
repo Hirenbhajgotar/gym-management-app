@@ -25,13 +25,13 @@ The biometric check-in flow handles member authentication via biometric devices 
 
 | Class / File | Responsibility |
 |---|---|
-| `CheckInService` (`app/Biometrics/Services/CheckInService.php`) | Main orchestrator for webhook & REST API check-in flows |
-| `AdmsEventService` (`app/Biometrics/Services/AdmsEventService.php`) | Orchestrator for ADMS & Hikvision push events with auto-checkout |
-| `DoorControlService` (`app/Biometrics/Services/DoorControlService.php`) | Handles door unlock operations |
-| `BiometricProviderRegistry` (`app/Biometrics/BiometricProviderRegistry.php`) | Resolves biometric provider instances |
-| `AntiSpoofGuard` (`app/Biometrics/Services/AntiSpoofGuard.php`) | Validates liveness scores |
-| `MembershipGuard` (`app/Biometrics/Services/MembershipGuard.php`) | Validates membership status (payments, freeze, expiry, consent) |
-| `FraudDetector` (`app/Biometrics/Services/FraudDetector.php`) | Detects duplicate/suspicious check-ins |
+| `CheckInService` (`app/Services/Biometrics/CheckInService.php`) | Main orchestrator for webhook & REST API check-in flows |
+| `AdmsEventService` (`app/Services/Biometrics/AdmsEventService.php`) | Orchestrator for ADMS & Hikvision push events with auto-checkout |
+| `DoorControlService` (`app/Services/Biometrics/DoorControlService.php`) | Handles door unlock operations |
+| `BiometricProviderRegistry` (`app/Support/Biometrics/BiometricProviderRegistry.php`) | Resolves biometric provider instances |
+| `AntiSpoofGuard` (`app/Services/Biometrics/AntiSpoofGuard.php`) | Validates liveness scores |
+| `MembershipGuard` (`app/Services/Biometrics/MembershipGuard.php`) | Validates membership status (payments, freeze, expiry, consent) |
+| `FraudDetector` (`app/Services/Biometrics/FraudDetector.php`) | Detects duplicate/suspicious check-ins |
 | `BiometricWebhookController` (`app/Http/Controllers/Api/BiometricWebhookController.php`) | Receives vendor webhook POSTs (door control) |
 | `AdmsController` (`app/Http/Controllers/Api/AdmsController.php`) | Ingests eSSL/ZKTeco push protocol events (`iclock/*`) |
 | `HikvisionAdmsController` (`app/Http/Controllers/Api/HikvisionAdmsController.php`) | Ingests Hikvision ISAPI XML event push |

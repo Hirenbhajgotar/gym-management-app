@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
-use App\Biometrics\Services\StaffBiometricEnrollmentService;
-use App\Biometrics\Support\StaffCredentialPolicy;
+use App\Services\Biometrics\StaffBiometricEnrollmentService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;

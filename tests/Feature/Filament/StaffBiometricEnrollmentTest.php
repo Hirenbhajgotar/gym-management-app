@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Biometrics\Exceptions\BiometricConsentRequiredException;
-use App\Biometrics\Services\StaffBiometricEnrollmentService;
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricDevicePurpose;
@@ -15,6 +12,7 @@ use App\Enums\BiometricProvidersEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\BiometricTypeEnum;
 use App\Enums\DefaultRole;
+use App\Exceptions\Biometrics\BiometricConsentRequiredException;
 use App\Filament\Admin\Resources\ManagerResource\Pages\ListManagers;
 use App\Filament\Admin\Resources\ReceptionistResource\Pages\ListReceptionists;
 use App\Filament\Admin\Resources\TrainerResource\Pages\ManageTrainers;
@@ -27,6 +25,8 @@ use App\Models\Gym;
 use App\Models\Permission;
 use App\Models\Trainer;
 use App\Models\User;
+use App\Services\Biometrics\StaffBiometricEnrollmentService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Livewire;

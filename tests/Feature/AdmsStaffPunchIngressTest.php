@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricReceiptStatusEnum;
@@ -19,6 +18,7 @@ use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\User;
 use App\Services\StaffAttendanceService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;

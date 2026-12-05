@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Http\Controllers\Api\AdmsController;
 use App\Http\Middleware\AuthenticateAdmsDevice;
 use App\Http\Middleware\ErrorContextMiddleware;
 use App\Http\Middleware\ExportDownloadMiddleware;
 use App\Http\Middleware\TeamsPermission;
+use App\Services\Biometrics\BiometricLogRedactor;
 use App\Services\ErrorReporting\ExceptionTraceFormatter;
 use App\Services\ErrorReportService;
 use Illuminate\Filesystem\Filesystem;

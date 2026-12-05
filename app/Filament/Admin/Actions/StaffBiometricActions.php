@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Actions;
 
-use App\Biometrics\Exceptions\BiometricConsentRequiredException;
-use App\Biometrics\Services\StaffBiometricEnrollmentService;
 use App\Enums\BiometricTypeEnum;
+use App\Exceptions\Biometrics\BiometricConsentRequiredException;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\Trainer;
 use App\Models\User;
+use App\Services\Biometrics\StaffBiometricEnrollmentService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\Placeholder;

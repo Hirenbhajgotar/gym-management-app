@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\DefaultRole;
@@ -14,6 +13,7 @@ use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\Lead;
 use App\Models\User;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;

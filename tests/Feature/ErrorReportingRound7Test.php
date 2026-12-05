@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\AdmsEventService;
-use App\Biometrics\Services\BiometricLogRedactor;
-use App\Biometrics\Services\BiometricReceiptService;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Http\Controllers\Api\AdmsController;
 use App\Http\Controllers\Api\HikvisionAdmsController;
 use App\Models\BiometricDevice;
 use App\Models\ErrorReport;
+use App\Services\Biometrics\AdmsEventService;
+use App\Services\Biometrics\BiometricLogRedactor;
+use App\Services\Biometrics\BiometricReceiptService;
 use App\Services\ErrorReportService;
 use App\Services\ExceptionStorageService;
 use Illuminate\Database\QueryException;

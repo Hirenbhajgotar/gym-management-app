@@ -84,7 +84,7 @@ We designed and implemented a unified, multi-tier biometric architecture structu
 - Device authentication is enforced via `AuthenticateAdmsDevice` (hardware serial lookup with Redis-cached device resolution) and `AuthenticateBiometricDevice` (Bearer/header HMAC token authentication).
 
 ### 2. Pluggable Biometric Engine Abstraction
-- Defined `BiometricProvider` contract (`app/Biometrics/Contracts/BiometricProvider.php`) with operations: `enroll()`, `verify()`, `getLivenessScore()`, `deleteTemplate()`, `getSupportedTypes()`, and `isAvailable()`.
+- Defined `BiometricProvider` contract (`app/Contracts/Biometrics/BiometricProvider.php`) with operations: `enroll()`, `verify()`, `getLivenessScore()`, `deleteTemplate()`, `getSupportedTypes()`, and `isAvailable()`.
 - Implemented `BiometricProviderRegistry` enabling tenant-level and device-level provider selection across AWS Rekognition, Azure Face API, BioID, Local Neural Models (InsightFace/DeepFace), and Custom HTTP APIs without code changes.
 
 ### 3. Pre-Enrollment Mandatory Consent & Privacy Compliance

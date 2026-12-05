@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Biometrics\Services\StaffBiometricEnrollmentService;
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Mail\BiometricConsentMail;
 use App\Models\Gym;
 use App\Models\User;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Biometric\BiometricConsentTemplateResolver;
 use App\Services\Biometric\BiometricConsentUrlFactory;
+use App\Services\Biometrics\StaffBiometricEnrollmentService;
 use App\Services\NotificationChannelResolver;
 use App\Services\WhatsAppVariableResolver;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;

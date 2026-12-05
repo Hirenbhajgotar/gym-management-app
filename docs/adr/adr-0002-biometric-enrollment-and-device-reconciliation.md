@@ -144,7 +144,7 @@ We designed and implemented a unified, idempotent, self-healing **Biometric Enro
 ## Implementation Notes
 
 - **IMP-001**: **Canonical Idempotency Key Specification**:
-  - Implemented in `App\Biometrics\ValueObjects\AdmsCommandKey`.
+  - Implemented in `App\ValueObjects\Biometrics\AdmsCommandKey`.
   - Keys use format `user_add:{gym_id}:{device_id}:{member_id}[:stage]:{template_id}`.
   - Delete keys use format `user_delete:{device_id}:{pin}` (PIN-scoped because ADMS erases credentials at the PIN granularity).
 - **IMP-002**: **Lease-Based Queue Architecture**:
@@ -167,8 +167,8 @@ We designed and implemented a unified, idempotent, self-healing **Biometric Enro
 - **REF-003**: [ReconcileBiometricEnrollmentsCommand](file:///app/Console/Commands/ReconcileBiometricEnrollmentsCommand.php)
 - **REF-004**: [AdmsDeviceCommand Model](file:///app/Models/AdmsDeviceCommand.php)
 - **REF-005**: [BiometricEnrollController](file:///app/Http/Controllers/Api/BiometricEnrollController.php)
-- **REF-006**: [BiometricTemplatePropagator Service](file:///app/Biometrics/Services/BiometricTemplatePropagator.php)
-- **REF-007**: [BiometricTemplateSuperseder Service](file:///app/Biometrics/Services/BiometricTemplateSuperseder.php)
-- **REF-008**: [AdmsCommandKey Value Object](file:///app/Biometrics/ValueObjects/AdmsCommandKey.php)
+- **REF-006**: [BiometricTemplatePropagator Service](file:///app/Services/Biometrics/BiometricTemplatePropagator.php)
+- **REF-007**: [BiometricTemplateSuperseder Service](file:///app/Services/Biometrics/BiometricTemplateSuperseder.php)
+- **REF-008**: [AdmsCommandKey Value Object](file:///app/ValueObjects/Biometrics/AdmsCommandKey.php)
 - **REF-009**: [ADR-0003: Multi-Channel Biometric Consent Distribution and Dual-Gated Notification Architecture](file:///docs/adr/adr-0003-biometric-consent-distribution-and-dual-gate-architecture.md)
 - **REF-010**: [ADR-0004: Member Archival Lifecycle, Cryptographic Biometric Credential Erasure, and Access Revocation Architecture](file:///docs/adr/adr-0004-member-archival-and-biometric-erasure-lifecycle.md)

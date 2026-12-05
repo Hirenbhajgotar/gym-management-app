@@ -39,3 +39,4 @@ gha-creds-*.json
 # Generated knowledge graph (multi-GB). Keep it out of git so Tailwind's source
 # scanner and the deploy build never have to walk it.
 graphify-out/
+.ua/

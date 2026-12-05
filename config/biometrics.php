@@ -17,11 +17,11 @@ return [
     'heartbeat_interval_seconds' => (int) env('BIOMETRIC_HEARTBEAT_INTERVAL_SECONDS', 60),
 
     'providers' => [
-        'rekognition' => \App\Biometrics\Providers\RekognitionProvider::class,
-        'azure_face' => \App\Biometrics\Providers\AzureFaceProvider::class,
-        'bioid' => \App\Biometrics\Providers\BioIDProvider::class,
-        'on_premise' => \App\Biometrics\Providers\LocalModelProvider::class,
-        'custom' => \App\Biometrics\Providers\CustomApiProvider::class,
+        'rekognition' => \App\Providers\Biometrics\RekognitionProvider::class,
+        'azure_face' => \App\Providers\Biometrics\AzureFaceProvider::class,
+        'bioid' => \App\Providers\Biometrics\BioIDProvider::class,
+        'on_premise' => \App\Providers\Biometrics\LocalModelProvider::class,
+        'custom' => \App\Providers\Biometrics\CustomApiProvider::class,
     ],
 
     // System-managed master credentials for cloud recognition providers

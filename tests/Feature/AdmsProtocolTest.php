@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricTimestampParser;
-use App\Biometrics\Services\RedisBiometricCacheService;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -26,6 +24,8 @@ use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\GymSetting;
 use App\Models\User;
+use App\Services\Biometrics\BiometricTimestampParser;
+use App\Services\Biometrics\RedisBiometricCacheService;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;

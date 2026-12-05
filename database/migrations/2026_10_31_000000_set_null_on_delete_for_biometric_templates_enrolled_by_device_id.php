@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * A null `enrolled_by_device_id` is *not* evidence that the credential was
  * erased — the terminal's flash is untouched — so
- * {@see \App\Biometrics\Services\BiometricDeProvisioner} parks rows with delivery
+ * {@see \App\Services\Biometrics\BiometricDeProvisioner} parks rows with delivery
  * evidence at `DeletionUnresolvable` rather than writing `Deleted`.
  *
  * Rolling this back restores the restrictive key, but it is impossible while a

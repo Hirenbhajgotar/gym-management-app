@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\CheckInService;
 use App\Enums\AttendanceStatus;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -18,6 +17,7 @@ use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\CheckInService;
 use Illuminate\Support\Facades\Cache;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Resources\AdmsDeviceCommandResource\Pages\ListAdmsDeviceCommands;
 use App\Filament\BaseResources\BaseResource;
 use App\Models\AdmsDeviceCommand;
+use App\Services\Biometrics\BiometricLogRedactor;
 use Filament\Facades\Filament;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\Section;

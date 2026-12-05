@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Enums\ErrorCategory;
 use App\Enums\ErrorPriority;
 use App\Models\ErrorReport;
+use App\Services\Biometrics\BiometricLogRedactor;
 use App\Services\ErrorReporting\ExceptionMarkdownFormatter;
 use App\Services\ErrorReporting\ExceptionTraceFormatter;
 use App\Services\ErrorReporting\RequestOriginResolver;

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Biometrics\DTOs\BiometricSample;
-use App\Biometrics\DTOs\CheckInResult;
-use App\Biometrics\Services\BiometricLogRedactor;
-use App\Biometrics\Services\CheckInService;
+use App\DTOs\Biometrics\BiometricSample;
+use App\DTOs\Biometrics\CheckInResult;
 use App\Http\Controllers\Controller;
 use App\Models\BiometricDevice;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\BiometricLogRedactor;
+use App\Services\Biometrics\CheckInService;
 use App\Services\ErrorReporting\ExceptionTraceFormatter;
 use Exception;
 use Illuminate\Http\JsonResponse;

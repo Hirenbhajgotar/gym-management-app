@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\BiometricDeviceResource\Pages;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
-use App\Biometrics\Services\CommKeyReveal;
-use App\Biometrics\Services\DeviceTokenReveal;
-use App\Biometrics\Services\WebhookSecretRotationService;
 use App\Filament\Admin\Resources\BiometricDeviceResource;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
+use App\Services\Biometrics\CommKeyReveal;
+use App\Services\Biometrics\DeviceTokenReveal;
+use App\Services\Biometrics\WebhookSecretRotationService;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;

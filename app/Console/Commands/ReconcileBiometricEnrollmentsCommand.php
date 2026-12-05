@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Biometrics\ValueObjects\AdmsCommandKey;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricTemplate;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Biometrics\Services\BiometricLogRedactor;
+use App\Services\Biometrics\BiometricLogRedactor;
 use App\Services\ErrorReporting\ExceptionTraceFormatter;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Session;

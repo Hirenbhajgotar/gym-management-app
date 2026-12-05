@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricDeProvisioner;
-use App\Biometrics\ValueObjects\AdmsCommandKey;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDeProvisionOutcome;
 use App\Enums\BiometricTemplateSyncStatusEnum;
@@ -19,7 +17,9 @@ use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppAccountRelease;
 use App\Models\WhatsAppPhoneNumber;
+use App\Services\Biometrics\BiometricDeProvisioner;
 use App\Services\TwilioAccountManager;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;

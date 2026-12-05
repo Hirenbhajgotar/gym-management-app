@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Contracts\HostResolverInterface;
-use App\Biometrics\Services\DoorControlService;
+use App\Contracts\Biometrics\HostResolverInterface;
+use App\Services\Biometrics\DoorControlService;
 use ReflectionClass;
 use Tests\TestCase;
 
