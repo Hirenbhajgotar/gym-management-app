@@ -13,6 +13,7 @@ use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppUsageLog;
 use Exception;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportTesting\Testable;
@@ -105,6 +106,59 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
         $page->callAction('changeBillingMode', data: [
             'newBillingMode' => WhatsAppBillingModeEnum::SELF_MANAGED->value,
         ])->assertNotified('Failed to update billing mode');
+    }
+
+    #[Test]
+    public function dashboard_statistics_read_from_the_usage_log_ledger(): void
+    {
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000001',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000002',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'delivered',
+            'sent_at' => now(),
+            'delivered_at' => now(),
+        ]);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000003',
+            'credits_used' => 0,
+            'twilio_cost' => 0,
+            'status' => 'failed',
+            'error_message' => 'Invalid recipient',
+            'sent_at' => now(),
+        ]);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $this->gym->id,
+            'recipient' => '+15550000004',
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => 'sent',
+            'sent_at' => now()->subMonthNoOverflow()->startOfMonth(),
+        ]);
+
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $stats = $page->instance()->usageStats();
+
+        $this->assertSame(3, $stats['messages_this_month']);
+        $this->assertSame(1, $stats['delivered']);
+        $this->assertSame(1, $stats['failed']);
+        $this->assertSame(33.3, $stats['delivery_rate']);
     }
 
     #[Test]
