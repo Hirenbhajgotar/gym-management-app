@@ -16,6 +16,7 @@ use App\Providers\TwilioWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Meta\MetaTemplateService;
 use App\Services\WhatsApp\BroadcastUsageLedger;
+use App\Services\WhatsApp\WhatsAppStatsPublisher;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -266,6 +267,12 @@ class SendMessageChunkJob implements ShouldQueue
                 sentAt: $chunkSentAt,
             );
         });
+
+        // The ledger rows are committed: ask for one coalesced realtime refresh
+        // so an open dashboard reflects this chunk without a manual reload.
+        if ($successIds !== [] || $failedIds !== []) {
+            resolve(WhatsAppStatsPublisher::class)->request($this->gymId);
+        }
 
         if ($rateLimitError !== null && $this->attempts() < $this->tries) {
             throw new RateLimitExceededException("Rate limited: {$rateLimitError}", $this->getRetryAfter($rateLimitError), $rateLimitException);

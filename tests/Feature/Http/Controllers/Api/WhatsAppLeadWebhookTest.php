@@ -7,12 +7,14 @@ namespace Tests\Feature\Http\Controllers\Api;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
+use App\Jobs\PublishWhatsAppStats;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppTemplate;
 use App\Models\WhatsAppUsageLog;
+use App\Services\WhatsApp\DeliveryStatusIngestion;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
@@ -111,6 +113,25 @@ class WhatsAppLeadWebhookTest extends TestCase
         $response->assertJson(['status' => 'success']);
 
         Queue::assertPushed(ProcessMetaDeliveryStatusWebhook::class);
+    }
+
+    #[Test]
+    public function test_delivered_callback_requests_a_realtime_stats_publish_for_the_gym(): void
+    {
+        $this->createDeliveryScenario('wamid.stats-publish');
+
+        Queue::fake();
+
+        $job = new ProcessMetaDeliveryStatusWebhook(
+            $this->statusPayload('wamid.stats-publish', 'delivered', self::EVENT_TIMESTAMP)
+        );
+
+        $job->handle(resolve(DeliveryStatusIngestion::class));
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $publish): bool => $publish->gymId === $this->gym->id
+        );
     }
 
     #[Test]
