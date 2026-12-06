@@ -101,6 +101,12 @@ return [
         'redirect_uri' => rtrim(config()->string('app.url'), '/') . '/' . ltrim((string) (env('META_REDIRECT_URI', '') ?: '/whatsapp/embedded-signup/callback'), '/'),
         'config_id' => env('META_CONFIG_ID'),
         'webhook_verify_token' => env('META_WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+
+        // Public webhook abuse protection. The global limit applies to every
+        // provider POST per IP; the invalid limit only counts failed signature
+        // attempts, so signed provider bursts are never throttled by it.
+        'webhook_throttle_per_minute' => (int) env('WHATSAPP_WEBHOOK_THROTTLE_PER_MINUTE', 600),
+        'webhook_invalid_throttle_per_minute' => (int) env('WHATSAPP_WEBHOOK_INVALID_THROTTLE_PER_MINUTE', 20),
     ],
 
     'twilio' => [

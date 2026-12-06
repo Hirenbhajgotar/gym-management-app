@@ -7,7 +7,7 @@ parameters:
     reportUnmatchedIgnoredErrors: false
 
     paths:
-        - app/Biometrics/DTOs
+        - app/DTOs/Biometrics
 
     level: max
 
