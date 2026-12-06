@@ -58,8 +58,10 @@ Route::prefix('webhooks')->group(function () {
         // WhatsApp Template Status Webhook
         Route::get('/templates-status', [WhatsAppTemplateWebhookController::class, 'verifyMetaWebhook']);
 
-        Route::post('/templates-status', [WhatsAppTemplateWebhookController::class, 'handleTemplateStatusWebhook'])
-            ->middleware('throttle:60,1');
+        // No per-route throttle: this endpoint also receives delivery-status
+        // callbacks, and provider retries for large broadcasts must not be
+        // rate-limited. The request is signature-gated before any work runs.
+        Route::post('/templates-status', [WhatsAppTemplateWebhookController::class, 'handleTemplateStatusWebhook']);
 
         // WhatsApp Business API Webhook
         Route::post('/messages', [WhatsAppLeadController::class, 'handleWebhook']);

@@ -381,6 +381,42 @@ class WhatsAppTemplateWebhookTest extends TestCase
         Queue::assertPushed(ProcessMetaDeliveryStatusWebhook::class);
     }
 
+    #[Test]
+    public function test_inbound_messages_field_without_statuses_does_not_dispatch_delivery_job(): void
+    {
+        Queue::fake();
+
+        $response = $this->postSignedPayload([
+            'object' => 'whatsapp_business_account',
+            'entry' => [
+                [
+                    'id' => 'test_waba_123',
+                    'changes' => [
+                        [
+                            'field' => 'messages',
+                            'value' => [
+                                'messaging_product' => 'whatsapp',
+                                'messages' => [
+                                    [
+                                        'from' => '919876543210',
+                                        'id' => 'wamid.inbound',
+                                        'type' => 'text',
+                                        'text' => ['body' => 'Hello'],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        Queue::assertNotPushed(ProcessMetaDeliveryStatusWebhook::class);
+    }
+
     /**
      * @return array{recipient: WhatsAppBroadcastRecipient, usageLog: WhatsAppUsageLog}
      */

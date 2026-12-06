@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
+use App\Services\WhatsApp\MetaWebhookPayload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -89,7 +90,7 @@ class WhatsAppLeadController extends Controller
         /** @var array<string, mixed> $payload */
         $payload = $request->all();
 
-        if (! $this->hasDeliveryStatusChanges($payload)) {
+        if (! MetaWebhookPayload::hasDeliveryStatusChanges($payload)) {
             // A valid signed body that carries no delivery status changes
             // (for example an inbound-only or template-only envelope) is
             // acknowledged without queueing work.
@@ -101,52 +102,5 @@ class WhatsAppLeadController extends Controller
         ProcessMetaDeliveryStatusWebhook::dispatch($payload);
 
         return response()->json(['status' => 'success'], 200);
-    }
-
-    /**
-     * Whether the signed envelope contains at least one
-     * `entry` -> `changes` -> `field: messages` -> `value.statuses` entry.
-     *
-     * @param  array<string, mixed>  $payload
-     */
-    private function hasDeliveryStatusChanges(array $payload): bool
-    {
-        $entries = $payload['entry'] ?? null;
-
-        if (! is_array($entries)) {
-            return false;
-        }
-
-        foreach ($entries as $entry) {
-            if (! is_array($entry)) {
-                continue;
-            }
-
-            $changes = $entry['changes'] ?? null;
-
-            if (! is_array($changes)) {
-                continue;
-            }
-
-            foreach ($changes as $change) {
-                if (! is_array($change) || ($change['field'] ?? null) !== 'messages') {
-                    continue;
-                }
-
-                $value = $change['value'] ?? null;
-
-                if (! is_array($value)) {
-                    continue;
-                }
-
-                $statuses = $value['statuses'] ?? null;
-
-                if (is_array($statuses) && $statuses !== []) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 }

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Jobs\ProcessMetaTemplateWebhook;
+use App\Services\WhatsApp\MetaWebhookPayload;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -107,8 +108,6 @@ class WhatsAppTemplateWebhookController extends Controller
                 return response()->json(['status' => 'success'], 200);
             }
 
-            $hasDeliveryStatuses = false;
-
             // Process each entry. A single envelope can carry template status
             // changes and delivery statuses, so each change is routed by field
             // instead of letting one branch short-circuit the other.
@@ -130,8 +129,6 @@ class WhatsAppTemplateWebhookController extends Controller
                     // the messages endpoint. They are applied by the shared
                     // ingestion service after the whole envelope is validated.
                     if ($field === 'messages') {
-                        $hasDeliveryStatuses = true;
-
                         continue;
                     }
 
@@ -173,7 +170,7 @@ class WhatsAppTemplateWebhookController extends Controller
                 }
             }
 
-            if ($hasDeliveryStatuses) {
+            if (MetaWebhookPayload::hasDeliveryStatusChanges($data)) {
                 // Reuse the shared ingestion path so status mapping and ordering
                 // rules stay identical to the messages endpoint.
                 ProcessMetaDeliveryStatusWebhook::dispatch($data);
