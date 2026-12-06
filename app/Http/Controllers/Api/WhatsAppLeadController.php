@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Services\WhatsApp\MetaWebhookPayload;
+use App\Services\WhatsApp\WebhookAbuseLimiter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -65,7 +66,8 @@ class WhatsAppLeadController extends Controller
                 'ip' => $request->ip(),
             ]);
 
-            return response()->json(['error' => 'Missing signature'], 401);
+            return WebhookAbuseLimiter::guardInvalidSignature($request)
+                ?? response()->json(['error' => 'Missing signature'], 401);
         }
 
         $configuredAppSecret = config('services.meta.app_secret');
@@ -84,7 +86,8 @@ class WhatsAppLeadController extends Controller
                 'ip' => $request->ip(),
             ]);
 
-            return response()->json(['error' => 'Invalid signature'], 401);
+            return WebhookAbuseLimiter::guardInvalidSignature($request)
+                ?? response()->json(['error' => 'Invalid signature'], 401);
         }
 
         /** @var array<string, mixed> $payload */

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Jobs\ProcessMetaTemplateWebhook;
 use App\Services\WhatsApp\MetaWebhookPayload;
+use App\Services\WhatsApp\WebhookAbuseLimiter;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,7 +79,8 @@ class WhatsAppTemplateWebhookController extends Controller
             if (! $signature) {
                 Log::warning('WhatsApp template webhook missing signature header');
 
-                return response()->json(['error' => 'Missing signature'], 401);
+                return WebhookAbuseLimiter::guardInvalidSignature($request)
+                    ?? response()->json(['error' => 'Missing signature'], 401);
             }
 
             // Meta uses the same app_secret as Facebook for X-Hub-Signature-256
@@ -95,7 +97,8 @@ class WhatsAppTemplateWebhookController extends Controller
             $expectedSignature = 'sha256=' . hash_hmac('sha256', $payload, $appSecret);
 
             if (! hash_equals($expectedSignature, $signature)) {
-                return response()->json(['error' => 'Invalid signature'], 401);
+                return WebhookAbuseLimiter::guardInvalidSignature($request)
+                    ?? response()->json(['error' => 'Invalid signature'], 401);
             }
 
             // Parse the webhook payload

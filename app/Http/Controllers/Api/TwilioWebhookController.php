@@ -9,6 +9,7 @@ use App\Jobs\ProcessTwilioDeliveryStatusWebhook;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppUsageLog;
+use App\Services\WhatsApp\WebhookAbuseLimiter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -52,7 +53,8 @@ class TwilioWebhookController
                 'message_id' => WhatsAppSanitizer::maskMessageId($messageSid),
             ]);
 
-            return response()->json(['error' => 'Invalid signature'], 403);
+            return WebhookAbuseLimiter::guardInvalidSignature($request)
+                ?? response()->json(['error' => 'Invalid signature'], 403);
         }
 
         Log::info('Twilio status callback received', [
