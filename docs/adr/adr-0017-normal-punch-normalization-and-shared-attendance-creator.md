@@ -87,4 +87,4 @@ Attendance row creation was also duplicated across three ingress paths — the d
 - **REF-002**: [ADR-0001: Biometric Hardware, Access Control, and Verification System Architecture](adr-0001-biometric-implementation.md) — the retained single-sensor auto-check-out decision.
 - **REF-003**: [ADR-0004: Member Archival Lifecycle, Cryptographic Biometric Credential Erasure, and Access Revocation Architecture](adr-0004-member-archival-and-biometric-erasure-lifecycle.md) — consent, membership and erasure behavior the shared creator preserves.
 - **REF-004**: Spec #365 and ticket #370 (GitHub Issues) — problem statement, implementation decisions and documentation scope.
-- **REF-005**: `app/Biometrics/Services/AdmsEventService.php`, `app/Biometrics/Services/OfflineSyncService.php`, `app/Services/CheckInService.php`, `tests/Feature/AdmsProtocolTest.php`.
+- **REF-005**: `app/Services/Biometrics/AdmsEventService.php`, `app/Services/Biometrics/OfflineSyncService.php`, `app/Services/CheckInService.php`, `tests/Feature/AdmsProtocolTest.php`.

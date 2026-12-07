@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\BiometricProviderRegistry;
-use App\Biometrics\Contracts\BiometricProvider;
-use App\Biometrics\Services\BiometricDataDeletionService;
-use App\Biometrics\Services\BiometricDeProvisioner;
-use App\Biometrics\ValueObjects\AdmsCommandKey;
+use App\Contracts\Biometrics\BiometricProvider;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\BiometricTypeEnum;
@@ -20,6 +16,10 @@ use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\BiometricDataDeletionService;
+use App\Services\Biometrics\BiometricDeProvisioner;
+use App\Support\Biometrics\BiometricProviderRegistry;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Filament\Facades\Filament;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Http;

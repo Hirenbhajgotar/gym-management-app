@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Biometrics\Exceptions\MemberArchivedException;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\PaymentStatus;
+use App\Exceptions\Biometrics\MemberArchivedException;
 use App\Filament\Admin\Resources\GymMemberResource;
 use App\Notifications\MembershipExpiryNotification;
 use App\Observers\GymMemberObserver;
@@ -933,7 +933,7 @@ class GymMember extends Model
      * The grant-side statement of the archive invariant: an archived member is
      * access-revoked, so no producer of a biometric credential may act on them.
      * The predicate is declared once here so every producer asks the same
-     * question, the way {@see \App\Biometrics\Services\BiometricDeProvisioner}
+     * question, the way {@see \App\Services\Biometrics\BiometricDeProvisioner}
      * is the single erase-side authority.
      */
     public function mayHoldBiometricCredential(): bool

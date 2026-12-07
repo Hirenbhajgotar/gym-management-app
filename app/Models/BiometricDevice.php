@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Biometrics\ValueObjects\AdmsCommandKey;
-use App\Biometrics\ValueObjects\CommKeyAliasStripping;
-use App\Biometrics\ValueObjects\DeletionTerminalisation;
 use App\Casts\ProviderConfigCast;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\AdmsUserTableEnum;
@@ -18,6 +15,9 @@ use App\Exceptions\DeviceDeletionVetoedException;
 use App\Exceptions\UnreadableProviderConfigException;
 use App\Observers\BiometricDeviceObserver;
 use App\Traits\AssertsTransactionalAuditSink;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
+use App\ValueObjects\Biometrics\CommKeyAliasStripping;
+use App\ValueObjects\Biometrics\DeletionTerminalisation;
 use Database\Factories\BiometricDeviceFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;

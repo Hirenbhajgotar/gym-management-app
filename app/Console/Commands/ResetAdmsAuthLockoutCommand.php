@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
 use Illuminate\Console\Command;
 
 class ResetAdmsAuthLockoutCommand extends Command

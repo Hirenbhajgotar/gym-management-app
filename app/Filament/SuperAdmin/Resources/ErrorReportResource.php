@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\SuperAdmin\Resources;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Enums\DefaultRole;
 use App\Enums\ErrorPriority;
 use App\Enums\ErrorStatus;
@@ -15,6 +14,7 @@ use App\Filament\SuperAdmin\Resources\ErrorReportResource\Pages\ListErrorReports
 use App\Helpers\ClipboardHelper;
 use App\Helpers\ParserHelper;
 use App\Models\ErrorReport;
+use App\Services\Biometrics\BiometricLogRedactor;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;

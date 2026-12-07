@@ -23,13 +23,13 @@ Door access control integrates with biometric check-in to unlock physical doors 
 
 | Class / File | Responsibility |
 |---|---|
-| `DoorControlService` (`app/Biometrics/Services/DoorControlService.php`) | Core service for door operations |
-| `DoorControlResult` (`app/Biometrics/DTOs/DoorControlResult.php`) | DTO for door operation results |
+| `DoorControlService` (`app/Services/Biometrics/DoorControlService.php`) | Core service for door operations |
+| `DoorControlResult` (`app/DTOs/Biometrics/DoorControlResult.php`) | DTO for door operation results |
 | `DoorEvent` (`app/Models/DoorEvent.php`) | Audit log model for all door events |
 | `DoorControllerUnreachable` (`app/Events/DoorControllerUnreachable.php`) | Event fired when door API fails |
 | `DoorEventResource` (`app/Filament/Admin/Resources/DoorEventResource.php`) | Filament admin resource |
 | `BiometricDevice` (`app/Models/BiometricDevice.php`) | Device with door configuration |
-| `CheckInService` (`app/Biometrics/Services/CheckInService.php`) | Calls DoorControlService |
+| `CheckInService` (`app/Services/Biometrics/CheckInService.php`) | Calls DoorControlService |
 
 ### Data Flow
 

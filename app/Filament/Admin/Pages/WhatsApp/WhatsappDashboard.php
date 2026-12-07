@@ -69,7 +69,33 @@ class WhatsappDashboard extends BasePage implements HasActions, HasForms
         $this->hasWhatsAppSetup = $this->whatsappAccount?->isSetupComplete() ?? false;
     }
 
-    #[Computed(persist: true, cache: true)]
+    /**
+     * Listen for the gym-private statistics event pushed after a broadcast
+     * chunk or a delivery-status batch commits.
+     *
+     * The event name is dot-prefixed because the event declares broadcastAs().
+     *
+     * @return array<string, string>
+     */
+    protected function getListeners(): array
+    {
+        return [
+            "echo-private:gym.{$this->getGymId()}.whatsapp,.WhatsAppStatsUpdated" => 'handleWhatsAppStatsUpdated',
+        ];
+    }
+
+    /**
+     * Drop the request-scoped computed values and reload the header state so
+     * the next render reads fresh usage-log numbers from the database.
+     */
+    public function handleWhatsAppStatsUpdated(): void
+    {
+        unset($this->usageStats, $this->creditBalance, $this->whatsappAccount);
+
+        $this->loadData();
+    }
+
+    #[Computed]
     public function creditBalance(): ?WhatsAppMessageCredit
     {
         $gymId = $this->getGymId();
@@ -77,7 +103,7 @@ class WhatsappDashboard extends BasePage implements HasActions, HasForms
         return WhatsAppMessageCredit::query()->where('gym_id', $gymId)->first();
     }
 
-    #[Computed(persist: true, cache: true)]
+    #[Computed]
     public function whatsappAccount(): ?WhatsAppAccount
     {
         $gymId = $this->getGymId();
@@ -88,7 +114,7 @@ class WhatsappDashboard extends BasePage implements HasActions, HasForms
     /**
      * @return array{messages_this_month: int, delivered: int, failed: int, delivery_rate: int|float}
      */
-    #[Computed(persist: true, cache: true)]
+    #[Computed]
     public function usageStats(): array
     {
         $stats = WhatsAppUsageLog::query()->where('gym_id', $this->getGymId())

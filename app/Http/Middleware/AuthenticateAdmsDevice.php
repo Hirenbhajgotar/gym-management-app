@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
-use App\Biometrics\ValueObjects\AdmsAuthenticationFailureReason;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
+use App\ValueObjects\Biometrics\AdmsAuthenticationFailureReason;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;

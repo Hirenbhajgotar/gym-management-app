@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
-use App\Biometrics\Services\CommKeyReveal;
 use App\Exceptions\StaleDeviceSnapshotException;
 use App\Models\BiometricDevice;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
+use App\Services\Biometrics\CommKeyReveal;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;

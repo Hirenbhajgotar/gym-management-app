@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricDataDeletionService;
-use App\Biometrics\Services\BiometricDeProvisioner;
-use App\Biometrics\Services\BiometricTemplatePropagator;
-use App\Biometrics\ValueObjects\AdmsCommandKey;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDeProvisionOutcome;
 use App\Enums\BiometricTemplateSyncStatusEnum;
@@ -24,7 +20,11 @@ use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Biometrics\BiometricDataDeletionService;
+use App\Services\Biometrics\BiometricDeProvisioner;
+use App\Services\Biometrics\BiometricTemplatePropagator;
 use App\Services\MemberArchiveService;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -865,7 +865,10 @@ class BiometricErasureHardeningTest extends TestCase
         $this->assertSame(AdmsCommandKey::maxAttempts(), $command->attempt_count);
 
         // A genuinely newer credential does start another epoch and re-drives the delete.
+        // The re-enrolment needs its own live template too: the archive only de-provisions
+        // templates in a live/pending state, and the exhausted ones are already parked.
         resolve(MemberArchiveService::class)->unarchiveAsSystem($this->member->fresh());
+        $this->deliveredTemplate();
         $newerUserAdd = $this->acceptedUserAdd(stage: AdmsCommandKey::STAGE_RECONCILE);
 
         $this->assertTrue(

@@ -2,9 +2,10 @@
 table: whatsapp_broadcasts
 feature: WhatsApp Integration
 status: draft
-last_updated: 2026-05-29
 related_docs:
   - ../feature/whatsapp-overview.md
+  - whatsapp-broadcast-recipients-fields.md
+  - whatsapp-usage-logs-fields.md
 ---
 
 # whatsapp_broadcasts
@@ -75,6 +76,14 @@ DRAFT → (dispatch) → SENDING → (all sent) → COMPLETED
                           ↓
                       CANCELLED / FAILED (Triggers automatic credit refund)
 ```
+
+## Usage Ledger Relationship
+
+`sent_count` and `failed_count` are broadcast progress counters written by `SendMessageChunkJob`. They are not the dashboard's source of truth: the WhatsApp dashboard reads monthly figures from `whatsapp_usage_logs`, which receives one row per accepted send and per API failure.
+
+Each chunk records its accepted and failed outcomes against the broadcast's `gym_id` and `whatsapp_template_id`, alongside the recipient row. A completed broadcast therefore has a ledger row per send attempt, including failures that consumed no credits.
+
+Broadcasts sent before the ledger existed can be adopted with `php artisan whatsapp:backfill-usage-ledger`. The backfill reads recipients that carry a provider message id and creates the missing usage-log rows; it does not create recipients, resend messages or change broadcast counters.
 
 ## Migration History
 

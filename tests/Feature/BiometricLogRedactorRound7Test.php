@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricLogRedactor;
+use App\Services\Biometrics\BiometricLogRedactor;
 use Tests\LightweightTestCase;
 
 class BiometricLogRedactorRound7Test extends LightweightTestCase

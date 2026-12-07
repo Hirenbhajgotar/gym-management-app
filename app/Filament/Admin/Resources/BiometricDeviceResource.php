@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources;
 
-use App\Biometrics\Services\AdmsDeviceAuthenticator;
-use App\Biometrics\Services\CommKeyReveal;
-use App\Biometrics\Services\DeviceTokenReveal;
-use App\Biometrics\Services\WebhookSecretReveal;
-use App\Biometrics\Services\WebhookSecretRotationService;
-use App\Biometrics\Support\StaffCredentialPolicy;
 use App\Enums\AdmsUserTableEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -24,6 +18,12 @@ use App\Filament\BaseResources\BaseResource;
 use App\Helpers\ClipboardHelper;
 use App\Models\BiometricDevice;
 use App\Models\User;
+use App\Services\Biometrics\AdmsDeviceAuthenticator;
+use App\Services\Biometrics\CommKeyReveal;
+use App\Services\Biometrics\DeviceTokenReveal;
+use App\Services\Biometrics\WebhookSecretReveal;
+use App\Services\Biometrics\WebhookSecretRotationService;
+use App\Support\Biometrics\StaffCredentialPolicy;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Actions\Action as FormAction;
@@ -1758,6 +1758,21 @@ class BiometricDeviceResource extends BaseResource
     public static function providerConfigCommonFields(): array
     {
         return ['webhook_signature_header'];
+    }
+
+    /**
+     * ADMS terminal-state fields rendered only while ADMS is enabled.
+     *
+     * Like `adms_user_table`, the staff admin privilege is terminal state rather
+     * than provider configuration, so it stays out of the common/provider maps.
+     * The edit page hydrates these explicitly and the form drift test derives its
+     * baseline from this list, so a rendered field cannot silently fall out of both.
+     *
+     * @return array<int, string>
+     */
+    public static function admsTerminalStateFormFields(): array
+    {
+        return ['adms_user_table', StaffCredentialPolicy::CONFIG_KEY];
     }
 
     /**

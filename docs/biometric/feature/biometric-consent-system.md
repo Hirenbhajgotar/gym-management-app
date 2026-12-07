@@ -38,9 +38,9 @@ The biometric consent system ensures GDPR compliance by requiring members to exp
 | `BiometricConsentController` (`app/Http/Controllers/BiometricConsentController.php`) | Handles consent form GET/POST (`consent.biometric.show`) |
 | `BiometricConsentStoreRequest` (`app/Http/Requests/BiometricConsentStoreRequest.php`) | Form request validation |
 | `BiometricConsent` (`app/Models/BiometricConsent.php`) | Consent record model |
-| `MembershipGuard` (`app/Biometrics/Services/MembershipGuard.php`) | Checks consent before allowing check-in |
-| `BiometricDataDeletionService` (`app/Biometrics/Services/BiometricDataDeletionService.php`) | Handles consent revocation & resilient multi-template erasure |
-| `BiometricDeProvisioner` (`app/Biometrics/Services/BiometricDeProvisioner.php`) | Coordinates hardware command queuing, cloud provider deletion, and epoch tracking |
+| `MembershipGuard` (`app/Services/Biometrics/MembershipGuard.php`) | Checks consent before allowing check-in |
+| `BiometricDataDeletionService` (`app/Services/Biometrics/BiometricDataDeletionService.php`) | Handles consent revocation & resilient multi-template erasure |
+| `BiometricDeProvisioner` (`app/Services/Biometrics/BiometricDeProvisioner.php`) | Coordinates hardware command queuing, cloud provider deletion, and epoch tracking |
 | `MemberArchiveService` (`app/Services/MemberArchiveService.php`) | Enforces member archival access revocation and triggers biometric credential erasure |
 | `MemberArchiveAuthorization` (`app/Services/MemberArchiveAuthorization.php`) | Asserts Spatie archive/unarchive permissions for authenticated operators |
 

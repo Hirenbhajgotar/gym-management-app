@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Listeners;
 
-use App\Biometrics\Services\BiometricDataDeletionService;
 use App\Events\BiometricConsentRevoked;
+use App\Services\Biometrics\BiometricDataDeletionService;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;

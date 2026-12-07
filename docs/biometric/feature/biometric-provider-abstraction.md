@@ -20,13 +20,13 @@ The biometric provider abstraction layer allows FluxFitness to support multiple 
 
 | Class / File | Responsibility |
 |---|---|
-| `BiometricProvider` (`app/Biometrics/Contracts/BiometricProvider.php`) | Interface defining all provider operations |
-| `BiometricProviderRegistry` (`app/Biometrics/BiometricProviderRegistry.php`) | Factory/resolver for provider instances |
-| `RekognitionProvider` (`app/Biometrics/Providers/RekognitionProvider.php`) | AWS Rekognition implementation |
-| `AzureFaceProvider` (`app/Biometrics/Providers/AzureFaceProvider.php`) | Azure Face API implementation |
-| `BioIDProvider` (`app/Biometrics/Providers/BioIDProvider.php`) | BioID liveness detection |
-| `LocalModelProvider` (`app/Biometrics/Providers/LocalModelProvider.php`) | Self-hosted DeepFace/InsightFace |
-| `CustomApiProvider` (`app/Biometrics/Providers/CustomApiProvider.php`) | Generic HTTP adapter |
+| `BiometricProvider` (`app/Contracts/Biometrics/BiometricProvider.php`) | Interface defining all provider operations |
+| `BiometricProviderRegistry` (`app/Support/Biometrics/BiometricProviderRegistry.php`) | Factory/resolver for provider instances |
+| `RekognitionProvider` (`app/Providers/Biometrics/RekognitionProvider.php`) | AWS Rekognition implementation |
+| `AzureFaceProvider` (`app/Providers/Biometrics/AzureFaceProvider.php`) | Azure Face API implementation |
+| `BioIDProvider` (`app/Providers/Biometrics/BioIDProvider.php`) | BioID liveness detection |
+| `LocalModelProvider` (`app/Providers/Biometrics/LocalModelProvider.php`) | Self-hosted DeepFace/InsightFace |
+| `CustomApiProvider` (`app/Providers/Biometrics/CustomApiProvider.php`) | Generic HTTP adapter |
 | `BiometricServiceProvider` (`app/Providers/BiometricServiceProvider.php`) | Service provider registration |
 | `config/biometrics.php` | Configuration file |
 

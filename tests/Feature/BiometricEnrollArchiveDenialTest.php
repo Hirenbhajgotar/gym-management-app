@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\BiometricProviderRegistry;
-use App\Biometrics\Contracts\BiometricProvider;
-use App\Biometrics\DTOs\TemplateRef;
-use App\Biometrics\Services\MembershipGuard;
+use App\Contracts\Biometrics\BiometricProvider;
+use App\DTOs\Biometrics\TemplateRef;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Enums\BiometricProvidersEnum;
@@ -18,7 +16,9 @@ use App\Models\BiometricDevice;
 use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Services\Biometrics\MembershipGuard;
 use App\Services\MemberArchiveService;
+use App\Support\Biometrics\BiometricProviderRegistry;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;

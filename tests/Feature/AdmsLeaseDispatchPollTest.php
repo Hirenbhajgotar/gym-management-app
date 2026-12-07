@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\ValueObjects\DeliveryLease;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -13,6 +12,7 @@ use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
 use App\Models\User;
+use App\ValueObjects\Biometrics\DeliveryLease;
 use Illuminate\Support\Facades\Log;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\Concerns\SkipsFilamentBoot;

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Contracts\HostResolverInterface;
-use App\Biometrics\Services\DoorControlService;
+use App\Contracts\Biometrics\HostResolverInterface;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
 use App\Models\BiometricDevice;
 use App\Models\Gym;
+use App\Services\Biometrics\DoorControlService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;

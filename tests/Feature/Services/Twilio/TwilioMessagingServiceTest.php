@@ -19,8 +19,10 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 use Twilio\Exceptions\RestException;
+use Twilio\Rest\Api\V2010\Account\MessageInstance;
 use Twilio\Rest\Api\V2010\Account\MessageList;
 use Twilio\Rest\Client;
+use Twilio\Version;
 
 class TwilioMessagingServiceTest extends TestCase
 {
@@ -202,6 +204,129 @@ class TwilioMessagingServiceTest extends TestCase
         $this->assertSame(400, $result['status_code'] ?? null);
         $this->assertStringContainsString('Invalid phone number provided', $result['error'] ?? '');
         $this->assertSame(100, $this->credits->refresh()->remaining_credits);
+    }
+
+    #[Test]
+    public function it_sends_a_per_message_status_callback_when_sending_a_text_message(): void
+    {
+        $messageMock = new MessageInstance(Mockery::mock(Version::class), [
+            'sid' => 'SM_text_callback',
+            'status' => 'queued',
+        ], 'ACtenant_sid');
+
+        /** @var array<string, mixed> $capturedOptions */
+        $capturedOptions = [];
+
+        /** @var Client&Mockery\MockInterface $mockClient */
+        $mockClient = Mockery::mock(Client::class);
+        /** @var MessageList&Mockery\MockInterface $mockMessages */
+        $mockMessages = Mockery::mock(MessageList::class);
+        $mockClient->messages = $mockMessages;
+        $mockMessages->shouldReceive('create')
+            ->once()
+            ->withArgs(function (string $to, array $options) use (&$capturedOptions): bool {
+                $capturedOptions = $options;
+
+                return true;
+            })
+            ->andReturn($messageMock);
+
+        /** @var TwilioContext&Mockery\MockInterface $mockContext */
+        $mockContext = Mockery::mock(TwilioContext::class, [$this->gym->id])->makePartial();
+        $mockContext->allows([
+            'getClient' => $mockClient,
+            'getSenderPhoneNumber' => '+14155551234',
+        ]);
+
+        $service = new TwilioMessagingService($mockContext, new WhatsAppCreditService($this->gym->id));
+
+        $result = $service->sendMessage('+14155559999', 'Hello world');
+
+        $this->assertTrue($result['success'], (string) json_encode($result));
+        $this->assertSame(route('api.webhooks.twilio.status'), $capturedOptions['statusCallback'] ?? null);
+        $this->assertStringStartsWith('http', (string) ($capturedOptions['statusCallback'] ?? ''));
+    }
+
+    #[Test]
+    public function it_sends_a_per_message_status_callback_when_sending_a_template_message(): void
+    {
+        $this->template->forceFill(['twilio_template_sid' => 'HX_template_123'])->save();
+
+        $messageMock = new MessageInstance(Mockery::mock(Version::class), [
+            'sid' => 'SM_template_callback',
+            'status' => 'queued',
+        ], 'ACtenant_sid');
+
+        /** @var array<string, mixed> $capturedOptions */
+        $capturedOptions = [];
+
+        /** @var Client&Mockery\MockInterface $mockClient */
+        $mockClient = Mockery::mock(Client::class);
+        /** @var MessageList&Mockery\MockInterface $mockMessages */
+        $mockMessages = Mockery::mock(MessageList::class);
+        $mockClient->messages = $mockMessages;
+        $mockMessages->shouldReceive('create')
+            ->once()
+            ->withArgs(function (string $to, array $options) use (&$capturedOptions): bool {
+                $capturedOptions = $options;
+
+                return true;
+            })
+            ->andReturn($messageMock);
+
+        /** @var TwilioContext&Mockery\MockInterface $mockContext */
+        $mockContext = Mockery::mock(TwilioContext::class, [$this->gym->id])->makePartial();
+        $mockContext->allows([
+            'getClient' => $mockClient,
+            'getSenderPhoneNumber' => '+14155551234',
+        ]);
+
+        $service = new TwilioMessagingService($mockContext, new WhatsAppCreditService($this->gym->id));
+
+        $result = $service->sendTemplateMessage('+14155559999', 'welcome_message', ['1' => 'John']);
+
+        $this->assertTrue($result['success'], (string) json_encode($result));
+        $this->assertSame(route('api.webhooks.twilio.status'), $capturedOptions['statusCallback'] ?? null);
+    }
+
+    #[Test]
+    public function it_sends_a_per_message_status_callback_when_sending_a_test_message(): void
+    {
+        $messageMock = new MessageInstance(Mockery::mock(Version::class), [
+            'sid' => 'SM_test_callback',
+            'status' => 'queued',
+        ], 'ACtenant_sid');
+
+        /** @var array<string, mixed> $capturedOptions */
+        $capturedOptions = [];
+
+        /** @var Client&Mockery\MockInterface $mockClient */
+        $mockClient = Mockery::mock(Client::class);
+        /** @var MessageList&Mockery\MockInterface $mockMessages */
+        $mockMessages = Mockery::mock(MessageList::class);
+        $mockClient->messages = $mockMessages;
+        $mockMessages->shouldReceive('create')
+            ->once()
+            ->withArgs(function (string $to, array $options) use (&$capturedOptions): bool {
+                $capturedOptions = $options;
+
+                return true;
+            })
+            ->andReturn($messageMock);
+
+        /** @var TwilioContext&Mockery\MockInterface $mockContext */
+        $mockContext = Mockery::mock(TwilioContext::class, [$this->gym->id])->makePartial();
+        $mockContext->allows([
+            'getClient' => $mockClient,
+            'getSenderPhoneNumber' => '+14155551234',
+        ]);
+
+        $service = new TwilioMessagingService($mockContext, new WhatsAppCreditService($this->gym->id));
+
+        $result = $service->sendTestMessage('+14155559999', 'Hello test');
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(route('api.webhooks.twilio.status'), $capturedOptions['statusCallback'] ?? null);
     }
 
     #[Test]

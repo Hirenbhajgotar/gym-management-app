@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Support\TestDatabaseName;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Cache;
@@ -130,18 +131,16 @@ abstract class TestCase extends BaseTestCase
     /**
      * Whether the given name is a database this suite may safely migrate and use.
      *
-     * A test database name is non-empty, is not the main `gym_app` database, and contains
-     * `test` as a whole underscore-delimited segment. A plain substring check is too loose:
-     * `contest` and `latest_gym` contain `test` but are not test databases. Names such as
-     * `gym_app_test`, `gym_app_test_r3`, and `test_gym` are accepted.
+     * Delegates to {@see TestDatabaseName::isSafe()} so the suite and the reset
+     * command share one rule: non-empty, not the main `gym_app` database, and
+     * containing `test` as a whole underscore-delimited segment. A plain substring
+     * check is too loose: `contest` and `latest_gym` contain `test` but are not
+     * test databases. Names such as `gym_app_test`, `gym_app_test_r3`, and
+     * `test_gym` are accepted.
      */
     public static function isTestDatabaseName(?string $name): bool
     {
-        if ($name === null || $name === '' || $name === 'gym_app') {
-            return false;
-        }
-
-        return preg_match('/(^|_)test($|_)/', $name) === 1;
+        return TestDatabaseName::isSafe($name);
     }
 
     /**

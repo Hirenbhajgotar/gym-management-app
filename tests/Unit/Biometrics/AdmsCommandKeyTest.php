@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Biometrics;
 
-use App\Biometrics\ValueObjects\AdmsCommandKey;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

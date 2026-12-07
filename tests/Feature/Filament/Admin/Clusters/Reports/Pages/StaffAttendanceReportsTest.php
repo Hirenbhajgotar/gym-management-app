@@ -75,6 +75,45 @@ final class StaffAttendanceReportsTest extends TestCase
     }
 
     #[Test]
+    public function staff_report_defaults_date_filters_to_the_current_month(): void
+    {
+        $this->travelTo('2026-11-02 10:00:00');
+
+        $gym = Gym::factory()->create();
+        setPermissionsTeamId($gym->id);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $ownerRole = SpatieRole::findOrCreate(DefaultRole::GYM_OWNER->value, 'web');
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $owner->gyms()->attach($gym->id, ['role' => DefaultRole::GYM_OWNER->value]);
+        $owner->assignRole($ownerRole);
+        $this->actingAs($owner);
+        Filament::setTenant($gym);
+
+        Livewire::test(StaffAttendanceReports::class)
+            ->assertSet('filters.from', '2026-11-01')
+            ->assertSet('filters.to', '2026-11-02');
+    }
+
+    #[Test]
+    public function staff_report_defaults_role_filter_to_trainer(): void
+    {
+        $gym = Gym::factory()->create();
+        setPermissionsTeamId($gym->id);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $ownerRole = SpatieRole::findOrCreate(DefaultRole::GYM_OWNER->value, 'web');
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $owner->gyms()->attach($gym->id, ['role' => DefaultRole::GYM_OWNER->value]);
+        $owner->assignRole($ownerRole);
+        $this->actingAs($owner);
+        Filament::setTenant($gym);
+
+        Livewire::test(StaffAttendanceReports::class)
+            ->assertSet('filters.role', DefaultRole::TRAINER->value);
+    }
+
+    #[Test]
     public function staff_report_page_exposes_a_pdf_export_action(): void
     {
         $gym = Gym::factory()->create();

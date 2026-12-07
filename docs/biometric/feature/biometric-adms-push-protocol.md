@@ -121,7 +121,7 @@ All ADMS endpoints are publicly accessible to terminals without session cookies,
 
 ## Event Processing Pipeline (`AdmsEventService`)
 
-The [AdmsEventService](../../../app/Biometrics/Services/AdmsEventService.php) processes incoming verified events through the following sequence:
+The [AdmsEventService](../../../app/Services/Biometrics/AdmsEventService.php) processes incoming verified events through the following sequence:
 
 ```
 Terminal Event (SN, userId, timestamp, status, verifyMode)
@@ -215,7 +215,7 @@ Server-to-device commands are managed via the [AdmsDeviceCommand](../../../app/M
 Old executed commands (`ACKNOWLEDGED` and `FAILED`) are pruned automatically using Laravel's `Prunable` trait based on `config('biometrics.adms.command_retention_days')` (default 90 days), evaluated on `acknowledged_at` (falling back to `updated_at`).
 
 ### Member Archival Deprovisioning & Hardware Credential Epoch Tracking
-When an operator archives a member (or when `app:archive-inactive-gym-members` executes the 2-year inactivity sweep), [MemberArchiveService](../../../app/Services/MemberArchiveService.php) immediately initiates physical credential revocation via [BiometricDeProvisioner](../../../app/Biometrics/Services/BiometricDeProvisioner.php):
+When an operator archives a member (or when `app:archive-inactive-gym-members` executes the 2-year inactivity sweep), [MemberArchiveService](../../../app/Services/MemberArchiveService.php) immediately initiates physical credential revocation via [BiometricDeProvisioner](../../../app/Services/Biometrics/BiometricDeProvisioner.php):
 - **Synchronous Command Queuing**: Queues a schema-negotiated `DATA DELETE` command (e.g. `C:{id}:DATA DELETE USERINFO PIN={memberId}`, or the lowercase `user` variant) for all active and pending templates across assigned hardware terminals.
 - **Hardware Credential Epoch Tracking**: To prevent dead-letter loops where a previous deletion command failed at the maximum attempt cap, [AdmsDeviceCommand](../../../app/Models/AdmsDeviceCommand.php) tracks `epoch_credential_user_add_id`. When a restored member re-enrolls, the subsequent `user_add` establishes a new credential epoch. If the member is later archived again, `BiometricDeProvisioner::hasUnconsumedHardwareCredential()` recognizes the newer epoch and safely re-drives the terminal deletion without getting blocked by previous attempt caps.
 - **Biometric Operator Attention**: Stuck or unresolvable deletions that reach the attempt cap are automatically surfaced to operators via the `BiometricOperatorAttentionWidget` and the "Needs Operator" filter on `BiometricTemplatesRelationManager`.

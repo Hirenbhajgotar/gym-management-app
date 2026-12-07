@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Biometrics\BiometricProviderRegistry;
-use App\Biometrics\Contracts\HostResolverInterface;
-use App\Biometrics\Services\AntiSpoofGuard;
-use App\Biometrics\Services\BiometricDataDeletionService;
-use App\Biometrics\Services\BiometricTemplatePropagator;
-use App\Biometrics\Services\CheckInService;
-use App\Biometrics\Services\DnsHostResolver;
-use App\Biometrics\Services\DoorControlService;
-use App\Biometrics\Services\FraudDetector;
-use App\Biometrics\Services\FusionEngine;
-use App\Biometrics\Services\MembershipGuard;
-use App\Biometrics\Services\OfflineQueueManager;
-use App\Biometrics\Services\OfflineSyncService;
+use App\Contracts\Biometrics\HostResolverInterface;
+use App\Services\Biometrics\AntiSpoofGuard;
+use App\Services\Biometrics\BiometricDataDeletionService;
+use App\Services\Biometrics\BiometricTemplatePropagator;
+use App\Services\Biometrics\CheckInService;
+use App\Services\Biometrics\DnsHostResolver;
+use App\Services\Biometrics\DoorControlService;
+use App\Services\Biometrics\FraudDetector;
+use App\Services\Biometrics\FusionEngine;
+use App\Services\Biometrics\MembershipGuard;
+use App\Services\Biometrics\OfflineQueueManager;
+use App\Services\Biometrics\OfflineSyncService;
+use App\Support\Biometrics\BiometricProviderRegistry;
 use Illuminate\Support\ServiceProvider;
 
 class BiometricServiceProvider extends ServiceProvider

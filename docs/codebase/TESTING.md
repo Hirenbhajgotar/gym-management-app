@@ -22,6 +22,16 @@ docker-compose exec app php artisan test --filter=Biometric
 # Safely reset and migrate the test database (gym_app_test) before running
 docker-compose exec app composer test:fresh
 docker-compose exec app composer test:db:reset
+
+# Focused suite with compact output
+composer test:focus -- tests/Feature/WhatsAppBroadcastChunkJobTest.php
+
+# Isolated per-worktree database: first run resets and migrates, rerun reuses it
+composer test:isolated -- tests/Feature/Path/ToTest.php
+TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php
+
+# Local quality gate: Pint, PHPStan configs and guardrail scripts
+composer check
 ```
 
 ### 2) Test Layout
@@ -32,7 +42,7 @@ docker-compose exec app composer test:db:reset
 - Naming convention: Test classes end with `Test.php` in PascalCase (e.g. `tests/Feature/BiometricEnrollmentSyncTest.php`, `tests/Feature/EnrollBiometricActionTenantIsolationTest.php`).
 - Setup files and where they run:
   - `tests/TestCase.php`: Base setup class configuring environment, bootstrapping database connections, and enforcing test safety assertion (`$this->fail()` if database is `gym_app`).
-  - `phpunit.xml`: Declares `<env name="DB_DATABASE" value="gym_app_test" force="true"/>`, `<env name="QUEUE_CONNECTION" value="sync" force="true"/>`, `<env name="CACHE_STORE" value="array"/>`.
+  - `phpunit.xml`: Declares `<env name="DB_DATABASE" value="gym_app_test" force="true"/>`, `<env name="QUEUE_CONNECTION" value="sync" force="true"/>`, `<env name="CACHE_STORE" value="array"/>`. `tests/TestCase.php` honours `DB_TEST_DATABASE` and `DB_DATABASE_TEST` for isolated runs and routes both through `App\Support\TestDatabaseName::isSafe()`.
 
 ### 3) Test Scope Matrix
 
@@ -49,7 +59,7 @@ docker-compose exec app composer test:db:reset
   - Biometric hardware push requests are verified with HTTP simulated requests posting fixture payloads and device serial/comm-key headers.
   - Asynchronous dispatches are verified using `Queue::fake()` and `Event::fake()`.
 - Isolation guarantees:
-  - Strict database isolation: Tests exclusively execute against `gym_app_test`.
+  - Strict database isolation: Tests execute against `gym_app_test`, or an isolated `gym_app_test_<suffix>` when invoked through `composer test:isolated`. The main `gym_app` database is always rejected.
   - Database transactions (`DatabaseTransactions` or fresh migrations) guarantee zero state leakage across test cases.
   - Multi-tenant query isolation tests verify that users cannot view or mutate records belonging to different `gym_id` tenants (e.g. `EnrollBiometricActionTenantIsolationTest`).
 - Common failure mode in tests: Running migrations without `--env=testing` on host systems with non-standard DB environment variables (caught and blocked by `bootstrap/app.php` and `tests/TestCase.php`).

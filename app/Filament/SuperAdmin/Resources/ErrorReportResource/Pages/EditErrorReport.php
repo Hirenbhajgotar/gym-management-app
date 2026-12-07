@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\SuperAdmin\Resources\ErrorReportResource\Pages;
 
-use App\Models\ErrorReport;
 use App\Filament\SuperAdmin\Resources\ErrorReportResource;
+use App\Models\ErrorReport;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;

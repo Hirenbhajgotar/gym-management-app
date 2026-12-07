@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricDataDeletionService;
-use App\Biometrics\Services\BiometricTemplatePropagator;
-use App\Biometrics\ValueObjects\AdmsCommandKey;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricDevicePurpose;
 use App\Enums\BiometricDeviceStatusEnum;
@@ -25,7 +22,10 @@ use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Permission;
 use App\Models\User;
+use App\Services\Biometrics\BiometricDataDeletionService;
+use App\Services\Biometrics\BiometricTemplatePropagator;
 use App\Services\MemberArchiveService;
+use App\ValueObjects\Biometrics\AdmsCommandKey;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables\Table;

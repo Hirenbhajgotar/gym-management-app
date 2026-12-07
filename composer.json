@@ -116,6 +116,47 @@
             "@php artisan config:clear --ansi",
             "@php artisan app:test-db-fresh --env=testing --seed --no-interaction",
             "@php artisan test"
+        ],
+        "test:focus": [
+            "@php artisan test --compact"
+        ],
+        "test:isolated": [
+            "php scripts/test-isolated.php"
+        ],
+        "worktree:bootstrap": [
+            "php scripts/worktree-bootstrap.php"
+        ],
+        "lint": [
+            "vendor/bin/pint --test"
+        ],
+        "lint:fix": [
+            "vendor/bin/pint"
+        ],
+        "phpstan:dtos": [
+            "vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress"
+        ],
+        "phpstan:attendance": [
+            "vendor/bin/phpstan analyse -c phpstan.neon --level=0 --no-progress --memory-limit=1024M app/Filament/Admin/Clusters/Attendances app/Filament/Admin/Clusters/Reports/Widgets app/Services/ReportCacheService.php app/Traits/ListensToAttendanceStatsUpdates.php"
+        ],
+        "phpstan:imports": [
+            "vendor/bin/phpstan analyse -c phpstan-imports.neon --no-progress --memory-limit=1024M app/Filament app/Http app/Services app/Jobs app/Models app/Console app/Livewire app/Providers app/Traits app/Support"
+        ],
+        "guardrails": [
+            "php scripts/check-livewire-action-downloads.php app/Filament app/Traits app/Livewire resources/views/livewire"
+        ],
+        "guardrails:source-inspection": [
+            "php scripts/check-source-inspection-tests.php"
+        ],
+        "check": [
+            "@lint",
+            "@phpstan:dtos",
+            "@phpstan:attendance",
+            "@phpstan:imports",
+            "@guardrails",
+            "@guardrails:source-inspection"
+        ],
+        "hooks:install": [
+            "php scripts/install-hooks.php"
         ]
     },
     "extra": {
@@ -124,6 +165,7 @@
         }
     },
     "config": {
+        "process-timeout": 1800,
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,

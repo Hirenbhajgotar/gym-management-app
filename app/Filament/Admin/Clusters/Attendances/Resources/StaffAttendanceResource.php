@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Clusters\Attendances\Resources;
 
-use App\Biometrics\Services\ManualAttendancePunchService;
 use App\Enums\AttendancePunchStatus;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Clusters\Attendances as ClustersAttendances;
@@ -15,6 +14,7 @@ use App\Models\Attendances;
 use App\Models\StaffAttendanceSummary;
 use App\Models\User;
 use App\Services\AttendanceCorrectionService;
+use App\Services\Biometrics\ManualAttendancePunchService;
 use App\Services\ReportCacheService;
 use App\Services\StaffAttendanceService;
 use Carbon\Carbon;
@@ -368,6 +368,7 @@ class StaffAttendanceResource extends BaseResource
 
     public static function selfScopedViewerId(): ?int
     {
+        /** @var \App\Models\User|null $viewer */
         $viewer = auth()->user();
 
         if ($viewer === null
@@ -376,7 +377,7 @@ class StaffAttendanceResource extends BaseResource
             return null;
         }
 
-        return (int) $viewer->id;
+        return $viewer->id;
     }
 
     /**

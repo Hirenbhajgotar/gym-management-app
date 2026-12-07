@@ -18,6 +18,15 @@ Broadcast::channel('reports.{gymId}', function (User $user, int|string $gymId): 
         ->exists();
 });
 
+// WhatsApp statistics channel - authorize active members of the gym so one
+// tenant's delivery and usage stats never reach another tenant.
+Broadcast::channel('gym.{gymId}.whatsapp', function (User $user, int|string $gymId): bool {
+    return $user->gyms()
+        ->where('gyms.id', $gymId)
+        ->wherePivot('active', true)
+        ->exists();
+});
+
 // Real-time attendance channel - authorize active staff users for their gym's attendance
 Broadcast::channel('gym.{gymId}.attendance', function (User $user, int|string $gymId): bool {
     return $user->gyms()

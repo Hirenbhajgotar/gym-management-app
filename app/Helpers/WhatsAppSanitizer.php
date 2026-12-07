@@ -52,6 +52,23 @@ class WhatsAppSanitizer
     }
 
     /**
+     * Mask a provider message id for logs while keeping a short prefix/suffix
+     * for correlation. IDs of eight characters or fewer are fully masked.
+     */
+    public static function maskMessageId(string $messageId): string
+    {
+        $length = strlen($messageId);
+
+        if ($length <= 8) {
+            return str_repeat('*', $length);
+        }
+
+        return substr($messageId, 0, 4)
+            . str_repeat('*', $length - 8)
+            . substr($messageId, -4);
+    }
+
+    /**
      * Sanitize and truncate error messages before storing in DB or logging.
      *
      * @param  array<int, string>  $customStringsToMask

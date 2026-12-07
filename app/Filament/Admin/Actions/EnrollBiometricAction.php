@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Actions;
 
-use App\Biometrics\Exceptions\BiometricConsentRequiredException;
-use App\Biometrics\Exceptions\MemberArchivedException;
-use App\Biometrics\Services\BiometricTemplateSuperseder;
 use App\Enums\AdmsCommandStatusEnum;
 use App\Enums\BiometricProvenanceEnum;
 use App\Enums\BiometricProvidersEnum;
 use App\Enums\BiometricTemplateSyncStatusEnum;
 use App\Enums\BiometricTypeEnum;
+use App\Exceptions\Biometrics\BiometricConsentRequiredException;
+use App\Exceptions\Biometrics\MemberArchivedException;
 use App\Models\AdmsDeviceCommand;
 use App\Models\BiometricDevice;
 use App\Models\BiometricTemplate;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\BiometricTemplateSuperseder;
 use Filament\Actions\Action as PageAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Component;

@@ -1,7 +1,6 @@
 ---
 feature: WhatsApp Integration
 status: draft
-last_updated: 2026-05-29
 related_docs:
   - docs/whatsapp/database/whatsapp-accounts-fields.md
   - docs/whatsapp/database/whatsapp-templates-fields.md
@@ -214,16 +213,16 @@ Resolution is scoped to the current gym tenant.
 
 ## Usage Logging
 
-Every message sent is logged to `WhatsAppUsageLog`:
+Every WhatsApp send attempt is logged to `WhatsAppUsageLog`:
 - `recipient` — phone number
 - `template` — which template was used
-- `twilio_message_sid` — message tracking ID (column named for backward compat)
+- `twilio_message_sid` — provider message id (a Meta message id or a Twilio message SID; column named for backward compatibility)
 - `credits_used` — typically 1
 - `twilio_cost` — provider cost
-- `status` — sent / delivered / failed / undelivered
+- `status` — queued / sending / sent / delivered / failed / undelivered; a read receipt is recorded as delivered
 - `sent_at` / `delivered_at` — timestamps
 
-Monthly stats are computed by aggregating logs for the current month.
+Each accepted send and each API failure has a ledger row. The dashboard computes its monthly figures from these logs and refreshes over the gym-private `gym.{gymId}.whatsapp` channel.
 
 ## Broadcast System
 
@@ -232,7 +231,7 @@ Broadcasts allow sending a template message to multiple members at once.
 - `WhatsAppBroadcastService::dispatchBroadcast()` queues a `SendBroadcastJob`
 - Recipients are stored in `WhatsAppBroadcastRecipient` with individual status tracking
 - Credits are deducted upfront at the orchestration layer (skip-deduction mode in `WhatsAppCreditService`)
-- Each recipient tracks: pending → sending → sent/delivered/failed
+- Each recipient tracks: pending → sending → sent → delivered/read, with failed as a terminal outcome
 - Broadcast status: draft → scheduled → sending → completed/failed/cancelled
 
 ## Key Design Decisions
@@ -240,11 +239,14 @@ Broadcasts allow sending a template message to multiple members at once.
 See:
 - [[ADR-005-whatsapp-provider-abstraction]] — Why two providers and a factory pattern
 - [[ADR-006-whatsapp-broadcast-architecture]] — Why broadcast credits are deducted upfront
+- [[adr-0022-whatsapp-usage-ledger-and-delivery-status-ingestion]] — Usage-log ledger, delivery-status ingestion and the realtime channel
+
+Deployment: see [WhatsApp webhook deployment checklist](../deployment/webhooks.md).
 
 ## Known Limitations
 
 1. **Template approval latency** — Meta template approval can take days to weeks, creating friction for gym owners
 2. **Credit model complexity** — Phone number surcharges, welcome credits, and package pricing create multiple code paths
 3. **Broadcast scalability** — Current implementation dispatches a single job; no queue partitioning for very large recipient lists
-4. **No delivery webhooks** — Usage log statuses are set at send time; real-time delivery confirmation from Meta/Twilio callbacks is not integrated
+4. **Webhook configuration is external**: Delivery statuses arrive only when the Meta/Twilio console callback URL, verify token and `messages` subscription match the live environment; run `php artisan whatsapp:webhook-health` and see the deployment checklist
 5. **Provider feature parity** — Not all features are available on both providers (e.g., embedded signup is Meta-only)

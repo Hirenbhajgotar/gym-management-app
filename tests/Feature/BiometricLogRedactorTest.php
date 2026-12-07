@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Biometrics\Services\BiometricLogRedactor;
 use App\Enums\ErrorPriority;
 use App\Enums\ErrorStatus;
 use App\Models\ErrorReport;
+use App\Services\Biometrics\BiometricLogRedactor;
 use App\Services\ErrorReportService;
 use App\Services\ExceptionStorageService;
 use RuntimeException;

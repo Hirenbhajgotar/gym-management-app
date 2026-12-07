@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Biometrics\Services\MembershipGuard;
 use App\Enums\AttendanceStatus;
 use App\Models\Attendances;
 use App\Models\GymMember;
 use App\Models\User;
+use App\Services\Biometrics\MembershipGuard;
 use Carbon\Carbon;
 use Closure;
 use Exception;

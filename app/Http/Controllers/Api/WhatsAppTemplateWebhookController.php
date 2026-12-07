@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Jobs\ProcessMetaTemplateWebhook;
+use App\Services\WhatsApp\MetaWebhookPayload;
+use App\Services\WhatsApp\WebhookAbuseLimiter;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,11 +16,13 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Handles Meta WhatsApp Business API webhook for template status updates.
+ * Handles the Meta WhatsApp Business API template-status webhook.
  *
- * This controller receives real-time notifications when Meta approves,
+ * This endpoint receives real-time notifications when Meta approves,
  * rejects, or changes template statuses, updating the database instantly
  * instead of relying solely on polling (SyncWhatsAppTemplateStatusesCommand).
+ * It also accepts `field: messages` delivery-status callbacks, so whichever
+ * callback URL is configured in the Meta console can report delivery state.
  */
 class WhatsAppTemplateWebhookController extends Controller
 {
@@ -36,10 +41,10 @@ class WhatsAppTemplateWebhookController extends Controller
 
         Log::info('WhatsApp template webhook verification attempt', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => $hubVerifyToken,
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
         ]);
 
-        if ($hubMode === 'subscribe' && $hubVerifyToken === $verifyToken) {
+        if ($hubMode === 'subscribe' && is_string($hubVerifyToken) && hash_equals($verifyToken, $hubVerifyToken)) {
             Log::info('WhatsApp template webhook verified successfully');
 
             return response($hubChallenge, 200)
@@ -48,19 +53,22 @@ class WhatsAppTemplateWebhookController extends Controller
 
         Log::warning('WhatsApp template webhook verification failed', [
             'hub_mode' => $hubMode,
-            'hub_verify_token' => substr($hubVerifyToken ?? '', 0, 8) . '...',
-            'expected_token' => substr($verifyToken ?? '', 0, 8) . '...',
+            'token_provided' => is_string($hubVerifyToken) && $hubVerifyToken !== '',
+            'ip' => $request->ip(),
         ]);
 
         return response()->json(['error' => 'Verification failed'], 403);
     }
 
     /**
-     * Handle POST request for template status webhook events.
+     * Handle POST request for template status and delivery status events.
      *
-     * Meta sends POST with X-Hub-Signature-256 header for authentication.
-     * Payload contains message_template_status_update events with template
-     * status changes (APPROVED, REJECTED, PENDING, etc.).
+     * Meta sends POST with X-Hub-Signature-256 header for authentication. The
+     * payload may contain `message_template_status_update` events with template
+     * status changes (APPROVED, REJECTED, PENDING, etc.), `messages` delivery
+     * status callbacks, or both. Template events are queued to
+     * ProcessMetaTemplateWebhook; delivery statuses are queued to the shared
+     * ProcessMetaDeliveryStatusWebhook so both branches can run independently.
      */
     public function handleTemplateStatusWebhook(Request $request): JsonResponse
     {
@@ -71,7 +79,8 @@ class WhatsAppTemplateWebhookController extends Controller
             if (! $signature) {
                 Log::warning('WhatsApp template webhook missing signature header');
 
-                return response()->json(['error' => 'Missing signature'], 401);
+                return WebhookAbuseLimiter::guardInvalidSignature($request)
+                    ?? response()->json(['error' => 'Missing signature'], 401);
             }
 
             // Meta uses the same app_secret as Facebook for X-Hub-Signature-256
@@ -88,10 +97,12 @@ class WhatsAppTemplateWebhookController extends Controller
             $expectedSignature = 'sha256=' . hash_hmac('sha256', $payload, $appSecret);
 
             if (! hash_equals($expectedSignature, $signature)) {
-                return response()->json(['error' => 'Invalid signature'], 401);
+                return WebhookAbuseLimiter::guardInvalidSignature($request)
+                    ?? response()->json(['error' => 'Invalid signature'], 401);
             }
 
             // Parse the webhook payload
+            /** @var array<string, mixed> $data */
             $data = $request->all();
 
             if (! isset($data['entry']) || ! is_array($data['entry'])) {
@@ -100,31 +111,41 @@ class WhatsAppTemplateWebhookController extends Controller
                 return response()->json(['status' => 'success'], 200);
             }
 
-            // Process each entry
+            // Process each entry. A single envelope can carry template status
+            // changes and delivery statuses, so each change is routed by field
+            // instead of letting one branch short-circuit the other.
             foreach ($data['entry'] as $entry) {
-                if (! isset($entry['changes']) || ! is_array($entry['changes'])) {
+                if (! is_array($entry) || ! isset($entry['changes']) || ! is_array($entry['changes'])) {
                     continue;
                 }
 
-                $wabaId = ($entry['id'] ?? '');
-
-                if ($wabaId === '') {
-                    Log::warning('WhatsApp template webhook: missing entry id');
-
-                    continue;
-                }
+                $wabaId = is_string($entry['id'] ?? null) ? $entry['id'] : '';
 
                 foreach ($entry['changes'] as $change) {
-                    if (! isset($change['field']) || ! isset($change['value']) || ! isset($change['value']['message_template_id'])) {
+                    if (! is_array($change)) {
                         continue;
                     }
 
-                    // Only process message_template_status_update field
-                    if (($change['field'] ?? '') !== 'message_template_status_update') {
+                    $field = $change['field'] ?? null;
+
+                    // Delivery status callbacks share the `messages` field with
+                    // the messages endpoint. They are applied by the shared
+                    // ingestion service after the whole envelope is validated.
+                    if ($field === 'messages') {
                         continue;
                     }
 
-                    $value = $change['value'] ?? [];
+                    if ($field !== 'message_template_status_update' || ! isset($change['value']['message_template_id'])) {
+                        continue;
+                    }
+
+                    if ($wabaId === '') {
+                        Log::warning('WhatsApp template webhook: missing entry id');
+
+                        continue;
+                    }
+
+                    $value = $change['value'];
 
                     // Extract template status information
                     $metaTemplateId = $value['message_template_id'] ?? null;
@@ -150,6 +171,12 @@ class WhatsAppTemplateWebhookController extends Controller
                     // Dispatch job for async processing
                     dispatch(new ProcessMetaTemplateWebhook($wabaId, $metaTemplateId, $event, $reason, $previousEvent));
                 }
+            }
+
+            if (MetaWebhookPayload::hasDeliveryStatusChanges($data)) {
+                // Reuse the shared ingestion path so status mapping and ordering
+                // rules stay identical to the messages endpoint.
+                ProcessMetaDeliveryStatusWebhook::dispatch($data);
             }
 
             return response()->json(['status' => 'success'], 200);
