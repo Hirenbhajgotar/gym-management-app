@@ -64,7 +64,12 @@ final class WhatsAppWebhookHealth extends Command
                 'hub_challenge' => $challenge,
             ]);
         } catch (Throwable $e) {
-            $this->error('Verification request failed: ' . $e->getMessage());
+            // Never echo the exception message: connection exceptions include the
+            // request URL, whose query string carries hub_verify_token.
+            $this->error(sprintf(
+                'Verification request failed (%s). Details suppressed to avoid leaking the webhook verify token.',
+                $e::class,
+            ));
 
             return self::FAILURE;
         }

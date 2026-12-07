@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Support\TestDatabaseName;
 use Illuminate\Console\Command;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
@@ -15,23 +16,24 @@ use function Laravel\Prompts\confirm;
 final class TestDbFresh extends Command
 {
     protected $signature = 'app:test-db-fresh
-        {--database= : Target isolated test database (defaults to DB_TEST_DATABASE or gym_app_test)}
+        {--test-database= : Target isolated test database (defaults to DB_TEST_DATABASE or gym_app_test)}
         {--seed : Run seeders after migrating}
         {--seeder= : Specific seeder class to run}
         {--drop-views : Drop all database views}
         {--drop-types : Drop all database types (Postgres only)}';
 
-    protected $description = 'Safely reset an isolated TEST database (gym_app_test or gym_app_test_<suffix>) and re-run migrations. Refuses to run against the main database.';
-
-    private const EXPECTED_TEST_DATABASE_NAME = 'gym_app_test';
+    protected $description = 'Safely reset an isolated TEST database (any name accepted by TestDatabaseName::isSafe) and re-run migrations. Refuses to run against the main database.';
 
     /**
-     * Only these names may be reset. The suffix form is used by worktree and
-     * concurrent-agent test runs; the main database is never accepted.
+     * Only names accepted by {@see TestDatabaseName::isSafe()} may be reset.
+     *
+     * That rule is intentionally broader than the `gym_app_test*` convention so
+     * existing names such as `test_gym` keep working; the command warns before
+     * resetting one of those non-canonical names.
      */
-    public static function isAllowedTestDatabaseName(string $database): bool
+    public static function isAllowedTestDatabaseName(?string $database): bool
     {
-        return preg_match('/^gym_app_test(_[a-z0-9]+)*$/', $database) === 1;
+        return TestDatabaseName::isSafe($database);
     }
 
     public function handle(): int
@@ -41,10 +43,24 @@ final class TestDbFresh extends Command
         if (! self::isAllowedTestDatabaseName($database)) {
             $this->error('  ABORTED: Refusing to reset a database that is not an isolated test database.');
             $this->error("  Resolved database: '{$database}'");
-            $this->line('  Allowed names: gym_app_test or gym_app_test_<suffix>.');
+            $this->line('  Allowed names: any name accepted by App\Support\TestDatabaseName::isSafe -');
+            $this->line('  a non-empty database other than gym_app that contains "test" as a whole segment.');
+            $this->line('  Examples: gym_app_test, gym_app_test_<suffix>, test_gym.');
             $this->newLine();
 
             return self::FAILURE;
+        }
+
+        if (! $this->isCanonicalTestDatabaseName($database)) {
+            $this->warn("  WARNING: '{$database}' is a test database but does not follow the gym_app_test convention.");
+            $this->warn('  The canonical names are gym_app_test or gym_app_test_<suffix>; double-check the target.');
+            $this->newLine();
+
+            if (! $this->option('no-interaction') && ! confirm('  Continue anyway?', default: false)) {
+                $this->info('  Aborted by user.');
+
+                return self::FAILURE;
+            }
         }
 
         if (! $this->ensureDatabaseExists($database)) {
@@ -136,7 +152,7 @@ final class TestDbFresh extends Command
 
     private function resolveTargetDatabase(): string
     {
-        $requested = $this->option('database');
+        $requested = $this->option('test-database');
 
         if (is_string($requested) && $requested !== '') {
             return $requested;
@@ -146,7 +162,19 @@ final class TestDbFresh extends Command
 
         return is_string($configured) && $configured !== ''
             ? $configured
-            : self::EXPECTED_TEST_DATABASE_NAME;
+            : TestDatabaseName::DEFAULT;
+    }
+
+    /**
+     * The `gym_app_test` / `gym_app_test_<suffix>` naming convention.
+     *
+     * This is a warning aid, not the safety rule: reset is allowed for any name
+     * accepted by {@see TestDatabaseName::isSafe()}. Anything else only reaches
+     * this check after the safety gate has already rejected it.
+     */
+    private function isCanonicalTestDatabaseName(string $database): bool
+    {
+        return preg_match('/^gym_app_test(_[a-z0-9]+)*$/', $database) === 1;
     }
 
     private function ensureDatabaseExists(string $database): bool

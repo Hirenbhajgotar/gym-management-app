@@ -65,6 +65,44 @@ final class AgentGuardrailsTest extends TestCase
     }
 
     #[Test]
+    public function source_inspection_guardrail_passes_on_the_current_tests(): void
+    {
+        $script = base_path('scripts/check-source-inspection-tests.php');
+
+        $result = Process::run(PHP_BINARY . ' ' . escapeshellarg($script));
+
+        $this->assertSame(0, $result->exitCode(), $result->output() . $result->errorOutput());
+    }
+
+    #[Test]
+    public function source_inspection_guardrail_fails_on_a_test_that_reads_source_files(): void
+    {
+        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'source-inspection-' . uniqid();
+        mkdir($directory);
+
+        $fixture = $directory . DIRECTORY_SEPARATOR . 'ReadsSourceTest.php';
+
+        // Built from fragments so this test file does not itself trip the scan
+        // for the two markers it asserts on.
+        $reflectionMarker = 'new Reflection' . 'Class(App\Example::class))->getFile' . 'Name();';
+        file_put_contents(
+            $fixture,
+            "<?php\n\$path = ({$reflectionMarker}\n\$source = file_get_contents(\$path);\n"
+        );
+
+        try {
+            $script = base_path('scripts/check-source-inspection-tests.php');
+            $result = Process::run(PHP_BINARY . ' ' . escapeshellarg($script) . ' ' . escapeshellarg($directory));
+
+            $this->assertSame(1, $result->exitCode(), $result->output());
+            $this->assertStringContainsString('ReadsSourceTest.php', $result->errorOutput());
+        } finally {
+            @unlink($fixture);
+            @rmdir($directory);
+        }
+    }
+
+    #[Test]
     public function livewire_action_download_guardrail_fails_on_binary_response_inside_an_action(): void
     {
         $fixture = tempnam(sys_get_temp_dir(), 'guardrail') . '.php';

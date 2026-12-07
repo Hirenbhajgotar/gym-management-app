@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Console\Commands;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -64,5 +66,32 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
         ])
             ->assertFailed()
             ->expectsOutputToContain('Verification FAILED');
+    }
+
+    #[Test]
+    public function it_does_not_leak_the_verify_token_when_the_request_fails(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'super-secret-token');
+
+        Http::fake(function (): void {
+            throw new ConnectionException(
+                'cURL error 28: Failed to connect to '
+                . 'https://example.test/api/webhooks/whatsapp/templates-status'
+                . '?hub_verify_token=super-secret-token'
+            );
+        });
+
+        $exitCode = Artisan::call('whatsapp:webhook-health', [
+            '--check' => true,
+            '--url' => 'https://example.test/api/webhooks/whatsapp/templates-status',
+        ]);
+
+        $output = Artisan::output();
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString(ConnectionException::class, $output);
+        $this->assertStringContainsString('Details suppressed', $output);
+        $this->assertStringNotContainsString('super-secret-token', $output);
     }
 }

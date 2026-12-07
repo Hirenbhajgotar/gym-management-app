@@ -6,7 +6,7 @@ Use one worktree per ticket, based on the current integration branch. Bootstrap 
 php scripts/worktree-bootstrap.php ../<slug> ticket/<slug> integration/<branch>
 ```
 
-The script creates the worktree, copies `.env` and `.env.testing`, and prepares `vendor/`. On Windows it copies `vendor/` with multi-threaded robocopy; never use a directory junction because `git worktree remove` follows it and can delete the primary checkout's vendor. On Unix it creates a symlink, which `git worktree remove` safely unlinks. If a new class is not autoloaded in a worktree, run `composer dump-autoload` in the primary checkout.
+The script creates the worktree, copies `.env` and `.env.testing`, and prepares `vendor/`. On Windows it copies `vendor/` with multi-threaded robocopy; never use a directory junction because `git worktree remove` follows it and can delete the primary checkout's vendor. On Unix it creates a symlink, which `git worktree remove` safely unlinks. If a new class is not autoloaded: on Windows (the worktree owns a copied vendor) run `composer dump-autoload` in the worktree; on Unix (the worktree shares the primary vendor symlink) run it in the primary checkout, and only when the class exists there.
 
 Do not copy `graphify-out/`: it stays in the primary checkout. In a worktree, read files directly instead of running `graphify query`.
 
@@ -19,7 +19,14 @@ cd ../<slug>
 composer test:isolated -- tests/Feature/Path/ToTest.php
 ```
 
-The script creates and migrates `gym_app_test_<suffix>` and runs the tests with `DB_TEST_DATABASE` set. The suffix comes from `TEST_DB_SUFFIX`, or from the branch name when the variable is absent. Reuse the same suffix for a rerun so the schema is reused; `app:test-db-fresh --database=<name>` also accepts an explicit isolated database name.
+The first run creates and migrates `gym_app_test_<suffix>` through `app:test-db-fresh` and runs the tests with `DB_TEST_DATABASE` set. The suffix comes from `TEST_DB_SUFFIX`, or from the branch name when the variable is absent; a detached HEAD falls back to the short commit SHA. Reruns should reuse the schema: pass `--no-reset` or set `TEST_DB_NO_RESET=1` to skip the reset and run against the existing database.
+
+```bash
+TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php
+composer test:isolated -- --no-reset tests/Feature/Path/ToTest.php
+```
+
+`app:test-db-fresh --test-database=<name>` also accepts an explicit isolated database name. Only names accepted by `App\Support\TestDatabaseName::isSafe` are allowed; `gym_app` is always rejected.
 
 ## Testing from a worktree
 
@@ -30,7 +37,7 @@ DB_HOST=127.0.0.1 DB_PORT=3307 DB_USERNAME=root DB_PASSWORD=root \
   php artisan test --env=testing --compact <path-or-filter>
 ```
 
-`phpunit.xml` defaults to `gym_app_test`; `tests/TestCase.php` honours `DB_TEST_DATABASE` and `DB_DATABASE_TEST` for isolated runs, and the safety guards still reject `gym_app`. Never run `migrate:fresh`, `migrate:reset` or `db:seed` without `--env=testing`.
+`phpunit.xml` forces `DB_DATABASE=gym_app_test`; `tests/TestCase.php` honours `DB_TEST_DATABASE`/`DB_DATABASE_TEST` for isolated runs, and the safety guards still reject `gym_app`. Never run `migrate:fresh`, `migrate:reset` or `db:seed` without `--env=testing`.
 
 ## Subagent batches
 

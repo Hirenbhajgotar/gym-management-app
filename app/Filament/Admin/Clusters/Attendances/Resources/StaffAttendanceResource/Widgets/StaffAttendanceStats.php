@@ -44,6 +44,7 @@ class StaffAttendanceStats extends BaseWidget implements HasFilamentPermissions
     {
         $gymId = $this->getGymId();
 
+        /** @var \App\Models\User|null $viewer */
         $viewer = auth()->user();
         $viewerId = $viewer !== null && ! $viewer->can('view_any_staff_attendance')
             ? $viewer->id

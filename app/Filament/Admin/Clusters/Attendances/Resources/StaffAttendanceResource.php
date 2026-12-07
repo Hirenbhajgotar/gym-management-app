@@ -368,6 +368,7 @@ class StaffAttendanceResource extends BaseResource
 
     public static function selfScopedViewerId(): ?int
     {
+        /** @var \App\Models\User|null $viewer */
         $viewer = auth()->user();
 
         if ($viewer === null

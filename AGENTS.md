@@ -37,6 +37,10 @@ docker-compose exec app php artisan db:seed --env=testing
 # Acceptable: safe custom artisan command
 docker-compose exec app php artisan app:test-db-fresh --env=testing
 docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
+docker-compose exec app php artisan app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>
+
+# Per-worktree isolated test database (run from the worktree itself, not via docker-compose exec)
+composer test:isolated -- tests/Feature/Path/ToTest.php
 ```
 
 ### Defense-in-depth: existing safety mechanisms
@@ -51,6 +55,8 @@ docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
 
 - `composer test` / `php artisan test` → safe (uses gym_app_test via phpunit.xml).
 - `composer test:fresh` / `composer test:db:reset` → safe (forces --env=testing, runs safety command).
+- `composer test:isolated` → safe (creates/migrates `gym_app_test_<suffix>`; `TEST_DB_NO_RESET=1` reuses it).
+- `app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>` → safe (only names accepted by `App\Support\TestDatabaseName::isSafe`; `gym_app` is always rejected).
 - `php artisan migrate:fresh` (no flag) → DANGEROUS, hits gym_app.
 - `php artisan migrate:fresh --env=testing` → safe (loads .env.testing).
 

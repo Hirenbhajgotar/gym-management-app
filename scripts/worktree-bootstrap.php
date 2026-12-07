@@ -3,15 +3,20 @@
 declare(strict_types=1);
 
 /**
- * Bootstrap an isolated worktree without copying the 450MB vendor tree.
+ * Bootstrap an isolated worktree and prepare its vendor directory.
  *
  * Usage:
  *   php scripts/worktree-bootstrap.php ../ticket-123
  *   php scripts/worktree-bootstrap.php ../ticket-123 ticket/123 integration/main
  *
- * Creates the worktree, copies .env/.env.testing, and links vendor to the
- * primary checkout. Run Composer only from the primary checkout: the vendor
- * directory is shared, so a worktree composer command would modify it.
+ * Creates the worktree and copies .env/.env.testing. On Windows it copies vendor
+ * with multi-threaded robocopy because a directory junction is followed by
+ * `git worktree remove`, which can delete the primary checkout's vendor tree.
+ * On Unix it symlinks vendor, and `git worktree remove` safely unlinks the link.
+ *
+ * Consequence for Composer: a Windows worktree owns its copied vendor, so run
+ * `composer dump-autoload` there. A Unix worktree shares the primary vendor, so
+ * run Composer in the primary checkout (and only when the class exists there).
  */
 $root = dirname(__DIR__);
 
@@ -85,4 +90,5 @@ if (is_dir($sourceVendor) && ! file_exists($targetVendor)) {
 
 echo "Worktree ready: {$worktreePath}\n";
 echo "Next: cd {$worktreePath} && composer test:isolated -- <paths>\n";
-echo "Note: on Windows vendor is copied; run Composer only in the primary checkout.\n";
+echo "Note: Windows worktrees own a copied vendor, so run composer dump-autoload in the worktree.\n";
+echo "Note: Unix worktrees share the primary vendor symlink; run composer dump-autoload in the primary checkout (only when the class exists there).\n";
