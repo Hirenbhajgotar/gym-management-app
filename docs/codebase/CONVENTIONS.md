@@ -22,8 +22,9 @@
   - Model attribute casting using the `casts(): array` method rather than the legacy `$casts` property.
   - Soft delete convention: `BiometricTemplate` uses `SoftDeletes` with index on `deleted_at` and `superseded_reason` discriminator.
 - Run commands:
-  - `vendor/bin/pint --dirty` (formats modified PHP files)
-  - `vendor/bin/phpstan analyse` (runs strict PHP static analysis)
+  - `composer check` (CI mirror: Pint, PHPStan configs and guardrail scripts)
+  - `composer lint:fix` (formats PHP files with Pint)
+  - `composer hooks:install` (installs the staged-file pre-commit hook)
 
 ### 3) Import and Module Conventions
 

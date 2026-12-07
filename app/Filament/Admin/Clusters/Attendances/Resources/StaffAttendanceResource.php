@@ -376,7 +376,7 @@ class StaffAttendanceResource extends BaseResource
             return null;
         }
 
-        return (int) $viewer->id;
+        return $viewer->id;
     }
 
     /**

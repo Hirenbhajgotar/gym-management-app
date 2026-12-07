@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
+use PDO;
 use Throwable;
 
 use function Laravel\Prompts\confirm;
@@ -13,28 +15,50 @@ use function Laravel\Prompts\confirm;
 final class TestDbFresh extends Command
 {
     protected $signature = 'app:test-db-fresh
+        {--database= : Target isolated test database (defaults to DB_TEST_DATABASE or gym_app_test)}
         {--seed : Run seeders after migrating}
         {--seeder= : Specific seeder class to run}
         {--drop-views : Drop all database views}
         {--drop-types : Drop all database types (Postgres only)}';
 
-    protected $description = 'Safely reset the TEST database (gym_app_test) and re-run migrations. Refuses to run against the main database.';
-
-    private const PRODUCTION_DATABASE_NAME = 'gym_app';
+    protected $description = 'Safely reset an isolated TEST database (gym_app_test or gym_app_test_<suffix>) and re-run migrations. Refuses to run against the main database.';
 
     private const EXPECTED_TEST_DATABASE_NAME = 'gym_app_test';
 
+    /**
+     * Only these names may be reset. The suffix form is used by worktree and
+     * concurrent-agent test runs; the main database is never accepted.
+     */
+    public static function isAllowedTestDatabaseName(string $database): bool
+    {
+        return preg_match('/^gym_app_test(_[a-z0-9]+)*$/', $database) === 1;
+    }
+
     public function handle(): int
     {
-        DB::purge('mysql');
-        putenv('DB_DATABASE=' . self::EXPECTED_TEST_DATABASE_NAME);
-        $_ENV['DB_DATABASE'] = self::EXPECTED_TEST_DATABASE_NAME;
-        $_SERVER['DB_DATABASE'] = self::EXPECTED_TEST_DATABASE_NAME;
+        $database = $this->resolveTargetDatabase();
 
-        $this->laravel->make('config')->set('database.connections.mysql.database', self::EXPECTED_TEST_DATABASE_NAME);
+        if (! self::isAllowedTestDatabaseName($database)) {
+            $this->error('  ABORTED: Refusing to reset a database that is not an isolated test database.');
+            $this->error("  Resolved database: '{$database}'");
+            $this->line('  Allowed names: gym_app_test or gym_app_test_<suffix>.');
+            $this->newLine();
+
+            return self::FAILURE;
+        }
+
+        if (! $this->ensureDatabaseExists($database)) {
+            return self::FAILURE;
+        }
+
+        DB::purge('mysql');
+        putenv('DB_DATABASE=' . $database);
+        $_ENV['DB_DATABASE'] = $database;
+        $_SERVER['DB_DATABASE'] = $database;
+
+        $this->laravel->make('config')->set('database.connections.mysql.database', $database);
         DB::reconnect('mysql');
 
-        $database = (string) config('database.connections.mysql.database');
         $environment = (string) $this->laravel->environment();
 
         $this->newLine();
@@ -45,30 +69,6 @@ final class TestDbFresh extends Command
         $this->line("  Database    : <info>{$database}</info>");
         $this->line('  Host        : <info>' . config('database.connections.mysql.host') . '</info>');
         $this->newLine();
-
-        if ($database === self::PRODUCTION_DATABASE_NAME) {
-            $this->error('  ABORTED: This command refuses to run against the production database.');
-            $this->error("  Resolved database: '{$database}'");
-            $this->newLine();
-            $this->line('  Use one of the following instead:');
-            $this->line('    • <comment>composer test:db:reset</comment>');
-            $this->line('    • <comment>docker-compose exec app php artisan app:test-db-fresh --env=testing</comment>');
-            $this->line('    • <comment>docker-compose exec app php artisan migrate:fresh --env=testing</comment>');
-            $this->newLine();
-
-            return self::FAILURE;
-        }
-
-        if ($database !== self::EXPECTED_TEST_DATABASE_NAME) {
-            $this->warn("  WARNING: Resolved database '{$database}' is not the expected test database '" . self::EXPECTED_TEST_DATABASE_NAME . "'.");
-            $this->warn('  Proceeding because the resolved database is not the production database.');
-
-            if (! $this->option('no-interaction') && ! confirm('  Continue?', default: false)) {
-                $this->info('  Aborted by user.');
-
-                return self::FAILURE;
-            }
-        }
 
         if ($environment !== 'testing') {
             $this->warn("  WARNING: Application environment is '{$environment}', not 'testing'.");
@@ -132,5 +132,54 @@ final class TestDbFresh extends Command
         }
 
         return $exitCode;
+    }
+
+    private function resolveTargetDatabase(): string
+    {
+        $requested = $this->option('database');
+
+        if (is_string($requested) && $requested !== '') {
+            return $requested;
+        }
+
+        $configured = Env::get('DB_TEST_DATABASE');
+
+        return is_string($configured) && $configured !== ''
+            ? $configured
+            : self::EXPECTED_TEST_DATABASE_NAME;
+    }
+
+    private function ensureDatabaseExists(string $database): bool
+    {
+        $connection = config('database.connections.mysql');
+
+        try {
+            $dsn = sprintf(
+                'mysql:host=%s;port=%s;charset=utf8mb4',
+                (string) ($connection['host'] ?? '127.0.0.1'),
+                (string) ($connection['port'] ?? '3306'),
+            );
+
+            $pdo = new PDO(
+                $dsn,
+                (string) ($connection['username'] ?? ''),
+                (string) ($connection['password'] ?? ''),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION],
+            );
+
+            $pdo->exec(sprintf(
+                'CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci',
+                str_replace('`', '``', $database),
+            ));
+        } catch (Throwable $e) {
+            $this->error('  ABORTED: Cannot create or connect to the test database.');
+            $this->error('  ' . $e->getMessage());
+            $this->newLine();
+            $this->line('  Tip: Run <comment>docker-compose up -d db</comment> and wait for MySQL to be ready.');
+
+            return false;
+        }
+
+        return true;
     }
 }

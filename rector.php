@@ -56,4 +56,8 @@ return RectorConfig::configure()
         EmptyToBlankAndFilledFuncRector::class,
         DeclareStrictTypesRector::class,
     ])
-    ->withImportNames(importDocBlockNames: true, importShortClasses: false, removeUnusedImports: true);
+    // Keep unused imports: an agent commonly adds a `use` statement before the
+    // reference that needs it, and an editor-run Rector must not delete the
+    // not-yet-referenced import in between. Missing imports are caught by the
+    // phpstan-imports.neon guardrail instead.
+    ->withImportNames(importDocBlockNames: true, importShortClasses: false, removeUnusedImports: false);
