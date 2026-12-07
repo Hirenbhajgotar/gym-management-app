@@ -15,6 +15,9 @@ use App\Providers\MetaWhatsAppProvider;
 use App\Providers\TwilioWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Meta\MetaTemplateService;
+use App\Services\WhatsApp\BroadcastUsageLedger;
+use App\Services\WhatsApp\WhatsAppStatsPublisher;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Batchable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -103,7 +106,7 @@ class SendMessageChunkJob implements ShouldQueue
      */
     public function handle(): void
     {
-        $broadcast = DB::table('whatsapp_broadcasts')->where('id', $this->broadcastId)->first(['id', 'gym_id']);
+        $broadcast = DB::table('whatsapp_broadcasts')->where('id', $this->broadcastId)->first(['id', 'gym_id', 'whatsapp_template_id']);
         if (! $broadcast || ! is_numeric($broadcast->gym_id) || (int) $broadcast->gym_id !== $this->gymId) {
             Log::warning('SendMessageChunkJob aborted: broadcast missing or gym_id mismatch', [
                 'broadcast_id' => $this->broadcastId,
@@ -135,7 +138,25 @@ class SendMessageChunkJob implements ShouldQueue
         $recipientMembers = WhatsAppBroadcastRecipient::query()
             ->with('member:id,is_archived,allow_whatsapp_marketing')
             ->whereIn('id', $chunkIds)
-            ->get(['id', 'member_id']);
+            ->get(['id', 'member_id', 'status']);
+
+        // Capture recipients that had already reached a terminal state before this
+        // invocation. Accepted rows are normally protected by the unique provider
+        // message id, but a provider can accept a send without returning an id, and
+        // failure rows have no provider id at all, so this prevents a rerun of the
+        // same chunk from appending duplicate usage-log entries in both cases.
+        $alreadyTerminalIds = [];
+        foreach ($recipientMembers as $recipientRow) {
+            $status = $recipientRow->status;
+            $statusValue = $status instanceof WhatsAppBroadcastRecipientStatusEnum ? $status->value : $status;
+
+            if (in_array($statusValue, [
+                WhatsAppBroadcastRecipientStatusEnum::SENT->value,
+                WhatsAppBroadcastRecipientStatusEnum::FAILED->value,
+            ], true)) {
+                $alreadyTerminalIds[$recipientRow->id] = true;
+            }
+        }
 
         $optedOutIds = [];
         foreach ($recipientMembers as $recipientRow) {
@@ -219,8 +240,40 @@ class SendMessageChunkJob implements ShouldQueue
             }
         }
 
-        $this->bulkUpdateRecipientStatuses($successIds, $failedIds, $failureReasons, $messageSids);
-        $this->updateBroadcastCounts(count($successIds), count($failedIds));
+        $chunkSentAt = now();
+        $templateId = is_numeric($broadcast->whatsapp_template_id) ? (int) $broadcast->whatsapp_template_id : null;
+
+        // Recipient state and the usage ledger commit together: a ledger write
+        // failure must not leave recipients marked terminal with no ledger row,
+        // because retries skip already-terminal recipients.
+        DB::transaction(function () use (
+            $successIds,
+            $failedIds,
+            $failureReasons,
+            $messageSids,
+            $chunkSentAt,
+            $templateId,
+            $alreadyTerminalIds,
+        ): void {
+            $this->bulkUpdateRecipientStatuses($successIds, $failedIds, $failureReasons, $messageSids, $chunkSentAt);
+            $this->updateBroadcastCounts(count($successIds), count($failedIds));
+
+            $this->recordUsageLogOutcomes(
+                templateId: $templateId,
+                successIds: $successIds,
+                failedIds: $failedIds,
+                failureReasons: $failureReasons,
+                messageSids: $messageSids,
+                alreadyTerminalIds: $alreadyTerminalIds,
+                sentAt: $chunkSentAt,
+            );
+        });
+
+        // The ledger rows are committed: ask for one coalesced realtime refresh
+        // so an open dashboard reflects this chunk without a manual reload.
+        if ($successIds !== [] || $failedIds !== []) {
+            resolve(WhatsAppStatsPublisher::class)->request($this->gymId);
+        }
 
         if ($rateLimitError !== null && $this->attempts() < $this->tries) {
             throw new RateLimitExceededException("Rate limited: {$rateLimitError}", $this->getRetryAfter($rateLimitError), $rateLimitException);
@@ -669,6 +722,75 @@ class SendMessageChunkJob implements ShouldQueue
     }
 
     /**
+     * Write this chunk's accepted and failed sends to the usage-log ledger.
+     *
+     * This runs once per chunk, after response classification, so the Meta
+     * concurrent HTTP pool never performs a per-message database write.
+     *
+     * @param  int[]  $successIds
+     * @param  int[]  $failedIds
+     * @param  array<int, string>  $failureReasons
+     * @param  array<int, string|null>  $messageSids
+     * @param  array<int, bool>  $alreadyTerminalIds
+     */
+    private function recordUsageLogOutcomes(
+        ?int $templateId,
+        array $successIds,
+        array $failedIds,
+        array $failureReasons,
+        array $messageSids,
+        array $alreadyTerminalIds,
+        CarbonInterface $sentAt,
+    ): void {
+        if ($successIds === [] && $failedIds === []) {
+            return;
+        }
+
+        $recipientPhones = [];
+        foreach ($this->recipientChunk as $recipient) {
+            $recipientPhones[$recipient['id']] = $recipient['phone_number'];
+        }
+
+        $accepted = [];
+        foreach ($successIds as $id) {
+            // A recipient that was already terminal before this invocation is
+            // skipped here too: accepted rows with no provider id cannot be
+            // deduplicated by the unique index, so a chunk rerun must not
+            // append a second accepted row for it.
+            if (isset($alreadyTerminalIds[$id]) || ! isset($recipientPhones[$id])) {
+                continue;
+            }
+
+            $accepted[] = [
+                'recipient_id' => $id,
+                'recipient' => $recipientPhones[$id],
+                'message_id' => $messageSids[$id] ?? null,
+            ];
+        }
+
+        $failed = [];
+        foreach ($failedIds as $id) {
+            if (isset($alreadyTerminalIds[$id]) || ! isset($recipientPhones[$id])) {
+                continue;
+            }
+
+            $failed[] = [
+                'recipient_id' => $id,
+                'recipient' => $recipientPhones[$id],
+                'error' => $this->sanitizeError($failureReasons[$id] ?? 'Unknown error'),
+            ];
+        }
+
+        resolve(BroadcastUsageLedger::class)->recordChunkOutcomes(
+            gymId: $this->gymId,
+            templateId: $templateId,
+            accepted: $accepted,
+            failed: $failed,
+            sentAt: $sentAt,
+        );
+    }
+
+    /**
      * Update recipient statuses using grouped update queries.
      *
      * @param  int[]  $successIds
@@ -681,12 +803,13 @@ class SendMessageChunkJob implements ShouldQueue
         array $failedIds,
         array $failureReasons,
         array $messageSids,
+        ?CarbonInterface $sentAt = null,
     ): void {
         if (blank($successIds) && blank($failedIds)) {
             return;
         }
 
-        $now = now();
+        $now = $sentAt ?? now();
 
         if (filled($successIds)) {
             $hasSids = false;

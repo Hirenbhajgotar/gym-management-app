@@ -107,6 +107,7 @@ A modern, multi-tenant **Gym Management & Operations Platform** built with **Lar
   * Broadcast to filtered member groups (e.g., expiring this week, inactive 14+ days, VIP members).
   * High-throughput background processing with chunking, throttling, and queue job distribution.
   * WhatsApp failure classification and delivery reporting (sent, delivered, read, failed).
+  * Delivery tracking writes every accepted and failed send to the usage log, ingests Meta and Twilio status callbacks, and refreshes the dashboard over a gym-private channel.
 * **Automated Transactional Notifications**:
   * Welcome messages & member onboarding packs
   * Instant payment and renewal receipts

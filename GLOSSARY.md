@@ -43,3 +43,15 @@ _Avoid_: attended day, attendance day
 **Terminal admin privilege**:
 The elevated privilege granted to a staff member's biometric credential on a terminal, enabling administrative functions at the terminal; distinct from the app roles of manager, receptionist, and trainer.
 _Avoid_: device admin role, super user
+
+**Provider message id**:
+The identifier a WhatsApp provider assigns to an accepted message, used to match later delivery reports to that send. It is a Meta message id or a Twilio message SID, depending on the provider.
+_Avoid_: Twilio SID, message SID, external id
+
+**WhatsApp usage log**:
+The gym-scoped record of each WhatsApp send attempt, whether the provider accepted or rejected it.
+_Avoid_: message log, send history, billing log
+
+**Delivery status**:
+The provider-reported state of an accepted WhatsApp message: sent, delivered, read, failed or undelivered. It moves forward only, a read receipt implies delivery, and failure ends the sequence.
+_Avoid_: message state, callback status, receipt

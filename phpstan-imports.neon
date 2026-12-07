@@ -11,9 +11,16 @@ parameters:
 
     # Known pre-existing findings that are not missing imports. This config's
     # only job is to catch unresolved classes/imports in the surfaces where
-    # agents most often edit Filament resources, actions, controllers and jobs.
-    # The two method.abstract findings are suppressed inline in their files so
-    # a missing import there is still reported.
+    # agents most often edit Filament resources, actions, controllers, jobs,
+    # models, console commands, Livewire components, providers, traits and
+    # support classes. The two method.abstract findings are suppressed inline
+    # in their files so a missing import there is still reported.
     ignoreErrors:
         - '#Unsafe usage of new static\(\)#'
         - '#Class App\\Models\\WhatsAppTemplate referenced with incorrect case#'
+        # Not an import finding: the report chart widgets inherit
+        # HasReportFilters, whose export-title fallback reads the static
+        # $title/$navigationLabel that report *pages* declare. Widgets have no
+        # such statics, and the fallback never renders on a chart. Suppressed
+        # for that widget namespace only, so a missing import is still reported.
+        - '#Access to an undefined static property static\(App\\Filament\\Admin\\Clusters\\Reports\\Widgets\\[^)]+\)::\$(?:title|navigationLabel)#'

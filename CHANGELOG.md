@@ -8,7 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v1.9.0] - 2026-12-07 (Current GitHub Release)
+
 ### Added
+- **WhatsApp delivery tracking now updates the dashboard from real send and callback data.**
+  - A completed broadcast writes accepted and failed sends to the usage log in one bulk operation; the dashboard reads Messages Sent, Delivered, Failed and Delivery Rate from that ledger for the current month.
+  - Meta and Twilio delivery callbacks are signature-verified, queued and applied to both the broadcast recipient and the usage log. Only status payloads queue work, and a rank guard keeps duplicate and out-of-order callbacks from downgrading state.
+  - The dashboard refreshes in place over the gym-private `gym.{gymId}.whatsapp` channel; persisted computed values are removed and no polling loop was added.
+  - A read receipt counts as delivered in the usage log, and the opt-in `whatsapp:backfill-usage-ledger` command adopts sends recorded before the ledger existed.
+  - See [ADR-0022](docs/adr/adr-0022-whatsapp-usage-ledger-and-delivery-status-ingestion.md).
+  - Known issue: with no polling, a missed broadcast leaves an open dashboard stale until the next event or a page reload.
+- **Webhook health check and deployment checklist added for WhatsApp.**
+  - `php artisan whatsapp:webhook-health` reports whether the Meta app secret and verify token are set and prints the callback URL expected by the app; `--check` performs the Meta GET verification and compares the returned challenge.
+  - Verification errors suppress the verify token so logs do not leak it.
+  - The deployment checklist in `docs/whatsapp/deployment/webhooks.md` records the callback URL, field subscriptions, environment keys and response meanings.
 - **Developer encrypt/decrypt console command (`dev:crypt`) added.**
   - Added `App\Console\Commands\Developer\CryptValueCommand` (`php artisan dev:crypt {value} {action}`) to encrypt or decrypt values via Laravel `Crypt::encrypt()` and `Crypt::decrypt()` and print the result to stdout.
   - Accepts `encrypt` or `decrypt` (case-insensitive) for `action`, returning a non-zero exit code on invalid actions or `DecryptException` failures, and is covered by `Tests\Feature\Developer\CryptValueCommandTest`.
@@ -56,6 +69,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Enables bidirectional terminal synchronization and remote user display name storage.
 
 ### Changed
+- **Agent guardrails and local quality commands tightened.**
+  - `composer check` mirrors the CI quality job: Pint, PHPStan DTO, attendance and imports checks, the Livewire guardrail and the test source-inspection check. `composer hooks:install` adds a pre-commit hook for staged PHP files.
+  - `composer test:focus -- <paths>` runs a focused suite; `composer test:isolated -- <paths>` uses a `gym_app_test_<suffix>` database and accepts `--no-reset` or `TEST_DB_NO_RESET=1` on reruns. `app:test-db-fresh` uses `--test-database` to name an isolated database.
+  - The test memory limit is 1G. Worktree bootstrap copies vendor on Windows because a directory junction can be followed by `git worktree remove` and delete the primary checkout's vendor.
+  - Rector and Pint no longer remove unused imports during agent edits; the `phpstan-imports` guardrail covers the surfaces where agents edit.
+  - Known issue: the full-suite CI job remains red on pre-existing failures; the quality job passes.
 - **Page scans now catch server errors across every Filament and non-Filament page.**
   - A new `PageScanSmokeTest` walks all three Filament panels and the non-Filament GET pages with panel-specific users, tenant context, synthetic records for parameterized routes, and faked external HTTP.
   - Expected 403, 404, and redirect responses are ignored; an HTTP 500 or unhandled exception fails one aggregated assertion that lists every broken page and the total visited count.
@@ -98,7 +117,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
-## [v1.8.10] - 2026-11-04 (Current GitHub Release)
+## [v1.8.10]
 
 ### Breaking Changes
 - **ADMS Communication Key Enforcement Is Now Opt-In (`ADMS_REQUIRE_COMM_KEY=false`)**:

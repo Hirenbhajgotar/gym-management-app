@@ -171,6 +171,16 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perSecond(30)->by($gymId);
         });
 
+        RateLimiter::for('whatsapp-webhooks', function (Request $request) {
+            $limit = (int) config('services.whatsapp.webhook_throttle_per_minute', 600);
+
+            if ($limit <= 0) {
+                return Limit::none();
+            }
+
+            return Limit::perMinute($limit)->by($request->ip() ?? 'unknown');
+        });
+
         RateLimiter::for('biometric-api', function (Request $request) {
             // IP-keyed rate limiter prevents pre-auth rate limit bypass via SN manipulation
             $limit = config('biometrics.device_throttle');

@@ -56,4 +56,10 @@ return RectorConfig::configure()
         EmptyToBlankAndFilledFuncRector::class,
         DeclareStrictTypesRector::class,
     ])
-    ->withImportNames(importDocBlockNames: true, importShortClasses: false, removeUnusedImports: true);
+    // Keep unused imports: both Rector and Pint are prevented from removing them.
+    // An agent commonly adds a `use` statement before the reference that needs it,
+    // and an editor-run formatter must not delete the not-yet-referenced import in
+    // between. Rector is disabled here via `removeUnusedImports: false`; Pint's
+    // laravel preset enables `no_unused_imports`, so `pint.json` turns it off
+    // explicitly. Missing imports are caught by the phpstan-imports.neon guardrail.
+    ->withImportNames(importDocBlockNames: true, importShortClasses: false, removeUnusedImports: false);

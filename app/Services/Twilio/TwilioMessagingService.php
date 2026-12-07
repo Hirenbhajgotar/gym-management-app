@@ -83,6 +83,7 @@ class TwilioMessagingService implements MessagingInterface
                         ->create("whatsapp:$to", [
                             'from' => "whatsapp:$phoneNumber",
                             'body' => $message,
+                            'statusCallback' => $this->statusCallbackUrl(),
                         ]);
 
                     return [
@@ -184,6 +185,7 @@ class TwilioMessagingService implements MessagingInterface
                             'from' => "whatsapp:$phoneNumber",
                             'contentSid' => $template->twilio_template_sid,
                             'contentVariables' => json_encode($variables),
+                            'statusCallback' => $this->statusCallbackUrl(),
                         ]);
 
                     return [
@@ -233,6 +235,7 @@ class TwilioMessagingService implements MessagingInterface
                 ->create("whatsapp:$to", [
                     'from' => "whatsapp:$phoneNumber",
                     'body' => $message,
+                    'statusCallback' => $this->statusCallbackUrl(),
                 ]);
 
             return [
@@ -263,6 +266,15 @@ class TwilioMessagingService implements MessagingInterface
             'success' => false,
             'error' => 'Message status tracking via API is not supported. Use webhooks.',
         ];
+    }
+
+    /**
+     * Absolute per-message callback URL so Twilio reports delivery without any
+     * console-side configuration.
+     */
+    private function statusCallbackUrl(): string
+    {
+        return route('api.webhooks.twilio.status');
     }
 
     private function logUsage(string $recipient, WhatsAppTemplate $template, string $messageSid): void

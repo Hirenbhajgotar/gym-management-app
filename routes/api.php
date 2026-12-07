@@ -58,16 +58,21 @@ Route::prefix('webhooks')->group(function () {
         // WhatsApp Template Status Webhook
         Route::get('/templates-status', [WhatsAppTemplateWebhookController::class, 'verifyMetaWebhook']);
 
+        // Generous global per-IP limit plus an invalid-signature-only limiter
+        // inside the controller, so signed provider bursts are not throttled.
         Route::post('/templates-status', [WhatsAppTemplateWebhookController::class, 'handleTemplateStatusWebhook'])
-            ->middleware('throttle:60,1');
+            ->middleware('throttle:whatsapp-webhooks');
 
         // WhatsApp Business API Webhook
-        Route::post('/messages', [WhatsAppLeadController::class, 'handleWebhook']);
+        Route::post('/messages', [WhatsAppLeadController::class, 'handleWebhook'])
+            ->middleware('throttle:whatsapp-webhooks');
     });
 
     Route::prefix('/twilio')->group(function () {
         // Twilio Delivery Status Webhook
-        Route::post('/status', [TwilioWebhookController::class, 'handleStatusCallback']);
+        Route::post('/status', [TwilioWebhookController::class, 'handleStatusCallback'])
+            ->middleware('throttle:whatsapp-webhooks')
+            ->name('api.webhooks.twilio.status');
 
         // Twilio Template Status Webhook
         Route::post('/templates-status', [TwilioTemplateWebhookController::class, 'handleTemplateStatusWebhook'])
