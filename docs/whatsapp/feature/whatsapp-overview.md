@@ -240,11 +240,14 @@ Broadcasts allow sending a template message to multiple members at once.
 See:
 - [[ADR-005-whatsapp-provider-abstraction]] — Why two providers and a factory pattern
 - [[ADR-006-whatsapp-broadcast-architecture]] — Why broadcast credits are deducted upfront
+- [[adr-0022-whatsapp-usage-ledger-and-delivery-status-ingestion]] — Usage-log ledger, delivery-status ingestion and the realtime channel
+
+Deployment: see [WhatsApp webhook deployment checklist](../deployment/webhooks.md).
 
 ## Known Limitations
 
 1. **Template approval latency** — Meta template approval can take days to weeks, creating friction for gym owners
 2. **Credit model complexity** — Phone number surcharges, welcome credits, and package pricing create multiple code paths
 3. **Broadcast scalability** — Current implementation dispatches a single job; no queue partitioning for very large recipient lists
-4. **No delivery webhooks** — Usage log statuses are set at send time; real-time delivery confirmation from Meta/Twilio callbacks is not integrated
+4. **Webhook configuration is external** — Delivery statuses arrive only when the Meta/Twilio console callback URL, verify token and `messages` subscription match the live environment; run `php artisan whatsapp:webhook-health` and see the deployment checklist
 5. **Provider feature parity** — Not all features are available on both providers (e.g., embedded signup is Meta-only)

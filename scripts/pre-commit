@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+#
+# Fast local guardrail: run on staged PHP files before the commit is created.
+# Install with: composer hooks:install
+set -e
+
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.php')
+
+[ -z "$files" ] && exit 0
+
+vendor/bin/pint --test $files
+
+app_files=$(printf '%s\n' "$files" | grep -E '^app/' || true)
+
+if [ -n "$app_files" ]; then
+    vendor/bin/phpstan analyse -c phpstan-imports.neon --no-progress --memory-limit=1024M $app_files
+fi

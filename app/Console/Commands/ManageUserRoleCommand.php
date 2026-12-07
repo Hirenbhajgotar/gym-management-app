@@ -398,8 +398,18 @@ class ManageUserRoleCommand extends Command
             'change' => $this->changeRole($user, $roleOption, $gymId),
             'remove' => $this->removeRoles($user, [$roleOption], true),
             'list' => $this->displayUserInfo($user),
-            default => $this->error("Invalid action: {$action}") ?? Command::FAILURE,
+            default => $this->reportInvalidAction((string) $action),
         };
+    }
+
+    /**
+     * Report an unrecognised action and fail the command.
+     */
+    private function reportInvalidAction(string $action): int
+    {
+        $this->error("Invalid action: {$action}");
+
+        return Command::FAILURE;
     }
 
     /**

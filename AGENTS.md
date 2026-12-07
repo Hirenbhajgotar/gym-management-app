@@ -37,6 +37,10 @@ docker-compose exec app php artisan db:seed --env=testing
 # Acceptable: safe custom artisan command
 docker-compose exec app php artisan app:test-db-fresh --env=testing
 docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
+docker-compose exec app php artisan app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>
+
+# Per-worktree isolated test database (run from the worktree itself, not via docker-compose exec)
+composer test:isolated -- tests/Feature/Path/ToTest.php
 ```
 
 ### Defense-in-depth: existing safety mechanisms
@@ -51,6 +55,8 @@ docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
 
 - `composer test` / `php artisan test` → safe (uses gym_app_test via phpunit.xml).
 - `composer test:fresh` / `composer test:db:reset` → safe (forces --env=testing, runs safety command).
+- `composer test:isolated` → safe (creates/migrates `gym_app_test_<suffix>`; `TEST_DB_NO_RESET=1` reuses it).
+- `app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>` → safe (only names accepted by `App\Support\TestDatabaseName::isSafe`; `gym_app` is always rejected).
 - `php artisan migrate:fresh` (no flag) → DANGEROUS, hits gym_app.
 - `php artisan migrate:fresh --env=testing` → safe (loads .env.testing).
 
@@ -59,7 +65,9 @@ docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
 ## Build/Lint/Test Commands
 - **Build**: `npm run build` (Vite) or `composer run dev` (full stack)
 - **Lint**: `vendor/bin/pint --dirty --format agent` (PHP formatting)
+- **Check**: `composer check` (Pint, PHPStan configs and guardrail scripts)
 - **Test**: `composer run test` or `docker-compose exec app php artisan test`
+- **Focused test**: `composer test:focus -- tests/Feature/Path/ToTest.php`
 - **Test DB reset**: `docker-compose exec app composer test:db:reset` (uses --env=testing, hits gym_app_test)
 - **Test + reset**: `docker-compose exec app composer test:fresh` (reset test DB, then run phpunit)
 - **Single test**: `docker-compose exec app php artisan test --filter=TestName`
@@ -86,8 +94,11 @@ docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
 ## Agent workflow
 
 - **Before any commit, merge or push**: ask for explicit authorization; leave changes in the working tree until then.
+- **Autonomous runs** (`implement`, `implement-spec`, `spec`): ask once at the start for commit/merge/push authorization; that answer covers the run. If declined, leave changes in the working tree.
+- **Local quality gate**: run `composer check` before review or commit; install the pre-commit hook once with `composer hooks:install`.
 - **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
-- **Isolated worktrees and subagent batches**: see `docs/agents/worktrees.md` for bootstrap, host test commands, and the two-subagent limit.
+- **Webhook changes**: read `docs/agents/webhooks.md` before adding or changing a provider webhook.
+- **Isolated worktrees and subagent batches**: see `docs/agents/worktrees.md` for bootstrap, isolated test databases, host test commands, and the two-subagent limit.
 - **Page changes**: when a change touches any page (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` as the **last verification step**, after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. It takes several minutes, which is why it runs last. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
 
 Before Laravel/PHP work: read `.cursor/rules/laravel-boost.mdc` (source of truth for version-specific conventions) and activate the relevant domain skills.
@@ -99,7 +110,8 @@ This project has a local knowledge graph at graphify-out/ with god nodes, commun
 When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
 
 Rules:
-- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- When graphify-out/graph.json exists in the primary checkout, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Worktrees do not copy `graphify-out/`; when working in a worktree, read files directly instead of running `graphify query`.
 - Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.

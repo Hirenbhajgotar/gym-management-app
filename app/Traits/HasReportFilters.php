@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use App\DTOs\Reports\ReportExportPayload;
 use App\Models\Gym;
 use App\Models\SavedReportFilter;
 use App\Models\ScheduledReport;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Excel;
+use Maatwebsite\Excel\Facades\Excel as ExcelFacade;
 
 /**
  * Trait for report pages with common caching and filtering functionality.
