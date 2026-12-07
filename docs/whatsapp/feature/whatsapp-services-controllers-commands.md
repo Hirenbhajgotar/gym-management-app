@@ -284,6 +284,20 @@ Migrates existing tenants from a shared WABA (WhatsApp Business Account) to indi
 
 **Requires:** `WabaMigrationService` for actual migration logic.
 
+### BackfillWhatsAppUsageLedgerCommand
+
+**File:** `app/Console/Commands/BackfillWhatsAppUsageLedgerCommand.php`
+**Signature:** `whatsapp:backfill-usage-ledger {--execute}`
+
+Reports broadcast recipients that carry a provider message id and have no usage-log row. With `--execute` it creates the missing ledger rows in chunks. Without that option it writes nothing. Reruns do not duplicate rows.
+
+### WhatsAppWebhookHealth
+
+**File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
+**Signature:** `whatsapp:webhook-health {--url=} {--check}`
+
+Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app and names the `messages` field that must be subscribed. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+
 ---
 
 ## Integration Map

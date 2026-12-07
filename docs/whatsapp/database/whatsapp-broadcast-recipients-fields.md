@@ -2,7 +2,6 @@
 table: whatsapp_broadcast_recipients
 feature: WhatsApp Integration
 status: draft
-last_updated: 2026-12-05
 related_docs:
   - ../feature/whatsapp-overview.md
   - whatsapp-usage-logs-fields.md

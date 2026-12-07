@@ -1,7 +1,6 @@
 ---
 feature: WhatsApp Integration
 status: draft
-last_updated: 2026-12-05
 related_docs:
   - docs/whatsapp/database/whatsapp-accounts-fields.md
   - docs/whatsapp/database/whatsapp-templates-fields.md
@@ -249,5 +248,5 @@ Deployment: see [WhatsApp webhook deployment checklist](../deployment/webhooks.m
 1. **Template approval latency** — Meta template approval can take days to weeks, creating friction for gym owners
 2. **Credit model complexity** — Phone number surcharges, welcome credits, and package pricing create multiple code paths
 3. **Broadcast scalability** — Current implementation dispatches a single job; no queue partitioning for very large recipient lists
-4. **Webhook configuration is external** — Delivery statuses arrive only when the Meta/Twilio console callback URL, verify token and `messages` subscription match the live environment; run `php artisan whatsapp:webhook-health` and see the deployment checklist
+4. **Webhook configuration is external**: Delivery statuses arrive only when the Meta/Twilio console callback URL, verify token and `messages` subscription match the live environment; run `php artisan whatsapp:webhook-health` and see the deployment checklist
 5. **Provider feature parity** — Not all features are available on both providers (e.g., embedded signup is Meta-only)
