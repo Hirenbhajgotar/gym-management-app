@@ -64,9 +64,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     protected static ?string $navigationIcon = 'heroicon-o-paper-airplane';
 
-    protected static ?string $navigationLabel = 'Bulk SMS';
+    protected static ?string $navigationLabel = 'Broadcast';
 
-    protected static ?string $title = 'Bulk SMS';
+    protected static ?string $title = 'Broadcast';
 
     protected static ?string $navigationGroup = 'WhatsApp';
 
@@ -102,6 +102,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     /** @var array<int, int> */
     public array $selectedMemberIds = [];
+
+    /** @var array<int, int> */
+    public array $excludedMemberIds = [];
 
     protected BroadcastOrchestrator $broadcastOrchestrator;
 
@@ -142,6 +145,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     private function initializeForm(): void
     {
         $this->data = [
+            'broadcast_mode' => 'filter',
             'template_id' => '',
             'variables' => [],
             'schedule_type' => 'now',
@@ -156,6 +160,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         $this->selectedTemplate = [];
         $this->selectedMemberIds = [];
+        $this->excludedMemberIds = [];
         $this->targetCount = 0;
         $this->filtersApplied = false;
 
@@ -234,6 +239,21 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $this->resetValidation();
     }
 
+    public function switchMode(string $mode): void
+    {
+        if (! in_array($mode, ['filter', 'member'], true)) {
+            return;
+        }
+
+        $this->data['broadcast_mode'] = $mode;
+        $this->selectedMemberIds = [];
+        $this->excludedMemberIds = [];
+        $this->targetCount = 0;
+        $this->filtersApplied = false;
+        $this->resetValidation();
+        $this->resetErrorBag();
+    }
+
     public function form(Form $form): Form
     {
         return $form
@@ -243,6 +263,16 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                         Section::make('Audience Filtering')
                             ->icon('heroicon-o-funnel')
                             ->schema([
+                                Radio::make('broadcast_mode')
+                                    ->label('Audience Mode')
+                                    ->options([
+                                        'filter' => 'Audience filter',
+                                        'member' => 'Single member',
+                                    ])
+                                    ->default('filter')
+                                    ->live()
+                                    ->afterStateUpdated(fn (?string $state) => $this->switchMode((string) $state)),
+
                                 Group::make()
                                     ->schema([
                                         Grid::make(2)
