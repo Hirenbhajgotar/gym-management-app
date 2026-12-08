@@ -23,6 +23,7 @@ use App\Services\WhatsApp\BroadcastRateLimiter;
 use App\Services\WhatsAppBillingService;
 use App\Services\WhatsAppVariableResolver;
 use Exception;
+use Filament\Actions\Action as PageAction;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Facades\Filament;
@@ -43,6 +44,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\IconPosition;
+use Filament\Tables\Actions\Action as TableAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -187,16 +189,37 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         if ($this->isSingleMemberMode()) {
             /** @var mixed $memberId */
             $memberId = $this->data['selected_member_id'] ?? null;
-
-            return BroadcastMemberQuery::build($this->getGymId(), [
+            $query = BroadcastMemberQuery::build($this->getGymId(), [
                 'member_id' => filled($memberId) && is_scalar($memberId) ? (int) $memberId : 0,
             ]);
+        } else {
+            /** @var array<string, mixed> $filters */
+            $filters = (array) ($this->data['filters'] ?? []);
+            $query = BroadcastMemberQuery::build($this->getGymId(), $filters);
         }
 
-        /** @var array<string, mixed> $filters */
-        $filters = (array) ($this->data['filters'] ?? []);
+        if ($this->excludedMemberIds !== []) {
+            $query->whereNotIn('id', $this->excludedMemberIds);
+        }
 
-        return BroadcastMemberQuery::build($this->getGymId(), $filters);
+        return $query;
+    }
+
+    /**
+     * Recompute the authoritative recipient IDs and count from the current
+     * mode, filters and exclusions. Count, modal table and dispatch all read
+     * from this shared path.
+     */
+    private function recomputeRecipients(): void
+    {
+        /** @var array<int, int> $ids */
+        $ids = array_map(
+            static fn (mixed $id): int => (int) $id,
+            $this->getRecipientQuery()->pluck('id')->toArray(),
+        );
+
+        $this->selectedMemberIds = $ids;
+        $this->targetCount = count($ids);
     }
 
     /**
@@ -206,14 +229,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      */
     private function resolveSingleMember(): void
     {
-        /** @var array<int, int> $ids */
-        $ids = array_map(
-            fn (int $id): int => $id,
-            $this->getRecipientQuery()->pluck('id')->toArray(),
-        );
+        $this->recomputeRecipients();
 
-        $this->selectedMemberIds = $ids;
-        $this->targetCount = count($ids);
         $this->filtersApplied = $this->targetCount > 0;
     }
 
@@ -227,7 +244,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         $this->resolveSingleMember();
 
-        if ($this->targetCount === 0) {
+        /** @var mixed $selectedMemberId */
+        $selectedMemberId = $this->data['selected_member_id'] ?? null;
+
+        if ($this->targetCount === 0 && ! in_array((int) $selectedMemberId, $this->excludedMemberIds, true)) {
             throw ValidationException::withMessages([
                 'data.selected_member_id' => 'The selected member is not eligible for WhatsApp broadcasts.',
             ]);
@@ -258,10 +278,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ]);
         }
 
-        /** @var array<int, int> $ids */
-        $ids = array_map(fn ($id) => $id, $this->getRecipientQuery()->pluck('id')->toArray());
-        $this->selectedMemberIds = $ids;
-        $this->targetCount = count($this->selectedMemberIds);
+        $this->recomputeRecipients();
 
         if ($this->targetCount === 0) {
             throw ValidationException::withMessages([
@@ -287,6 +304,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         ];
 
         $this->filtersApplied = false;
+        $this->excludedMemberIds = [];
         /** @var Form $form */
         $form = $this->form;
         $form->fill($this->data);
@@ -312,6 +330,79 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $this->filtersApplied = false;
         $this->resetValidation();
         $this->resetErrorBag();
+    }
+
+    /**
+     * Excluded members stay in page state only; a filter change or a member
+     * re-selection cannot bring them back until they are restored or the
+     * exclusions are cleared by Clear Filters / a mode switch.
+     */
+    public function excludeMember(int $memberId): void
+    {
+        if (! in_array($memberId, $this->excludedMemberIds, true)) {
+            $this->excludedMemberIds[] = $memberId;
+        }
+
+        $this->recomputeRecipients();
+        $this->resetErrorBag();
+    }
+
+    public function restoreMember(int $memberId): void
+    {
+        $this->excludedMemberIds = array_values(array_filter(
+            $this->excludedMemberIds,
+            static fn (int $id): bool => $id !== $memberId,
+        ));
+
+        $this->recomputeRecipients();
+    }
+
+    /**
+     * @return Collection<int, GymMember>
+     */
+    public function getExcludedMembers(): Collection
+    {
+        return GymMember::query()
+            ->where('gym_id', $this->getGymId())
+            ->whereIn('id', $this->excludedMemberIds)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * The table view includes its own action modals. Mark them as rendered
+     * while building the recipients modal so the embedded table cannot render
+     * the modal that contains it again.
+     */
+    private function prepareRecipientModalRendering(): void
+    {
+        $this->hasActionsModalRendered = true;
+        $this->hasTableModalRendered = true;
+        $this->hasFormsModalRendered = true;
+    }
+
+    private function renderRecipientModalContent(): \Illuminate\Contracts\View\View
+    {
+        $this->prepareRecipientModalRendering();
+
+        return view('filament.tenant.pages.broadcast-recipients', ['page' => $this]);
+    }
+
+    /**
+     * Registered as a page action so the recipients modal can also be opened
+     * programmatically, in addition to the button beside the summary card.
+     */
+    public function viewRecipientsAction(): PageAction
+    {
+        return PageAction::make('viewRecipients')
+            ->label('View recipients')
+            ->button()
+            ->icon('heroicon-o-list-bullet')
+            ->modalHeading(fn (): string => 'Recipients (' . number_format($this->targetCount) . ')')
+            ->modalWidth('4xl')
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalContent(fn () => $this->renderRecipientModalContent());
     }
 
     public function form(Form $form): Form
@@ -402,37 +493,52 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     ]),
                             ]),
 
-                        SummaryStatCard::make('')
-                            ->icon('heroicon-o-user-group')
-                            ->color('success')
-                            ->stats(function (Get $get): string {
-                                $count = count($this->selectedMemberIds);
-                                $isSelfManaged = WhatsAppAccount::query()
-                                    ->where('gym_id', $this->getGymId())
-                                    ->selfManageBillingMode()
-                                    ->exists();
+                        Grid::make(['default' => 1, 'sm' => 2])
+                            ->schema([
+                                SummaryStatCard::make('')
+                                    ->icon('heroicon-o-user-group')
+                                    ->color('success')
+                                    ->stats(function (Get $get): string {
+                                        $count = count($this->selectedMemberIds);
+                                        $isSelfManaged = WhatsAppAccount::query()
+                                            ->where('gym_id', $this->getGymId())
+                                            ->selfManageBillingMode()
+                                            ->exists();
 
-                                if ($isSelfManaged) {
-                                    $templateId = $get('template_id') ?? $this->data['template_id'] ?? null;
-                                    $category = null;
+                                        if ($isSelfManaged) {
+                                            $templateId = $get('template_id') ?? $this->data['template_id'] ?? null;
+                                            $category = null;
 
-                                    if (filled($templateId)) {
-                                        /** @var TemplateCategoryEnum|null $category */
-                                        $category = WhatsAppTemplate::query()->where('id', $templateId)->value('category');
-                                    }
+                                            if (filled($templateId)) {
+                                                /** @var TemplateCategoryEnum|null $category */
+                                                $category = WhatsAppTemplate::query()->where('id', $templateId)->value('category');
+                                            }
 
-                                    $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost($category);
-                                    $expectedCost = $count * $perMessageCost;
+                                            $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost($category);
+                                            $expectedCost = $count * $perMessageCost;
 
-                                    $costFormatted = $expectedCost > 0 && $expectedCost < 0.01
-                                        ? number_format($expectedCost, 3)
-                                        : number_format($expectedCost, 2);
+                                            $costFormatted = $expectedCost > 0 && $expectedCost < 0.01
+                                                ? number_format($expectedCost, 3)
+                                                : number_format($expectedCost, 2);
 
-                                    return 'Total Recipients: ' . number_format($count) . ' | Expected Cost: $' . $costFormatted;
-                                }
+                                            return 'Total Recipients: ' . number_format($count) . ' | Expected Cost: $' . $costFormatted;
+                                        }
 
-                                return 'Total Recipients: ' . number_format($count) . ' | Required Credits: ' . number_format($count);
-                            }),
+                                        return 'Total Recipients: ' . number_format($count) . ' | Required Credits: ' . number_format($count);
+                                    }),
+
+                                Actions::make([
+                                    Action::make('viewRecipients')
+                                        ->label('View recipients')
+                                        ->button()
+                                        ->icon('heroicon-o-list-bullet')
+                                        ->modalHeading(fn (): string => 'Recipients (' . number_format($this->targetCount) . ')')
+                                        ->modalWidth('4xl')
+                                        ->modalSubmitAction(false)
+                                        ->modalCancelActionLabel('Close')
+                                        ->modalContent(fn () => $this->renderRecipientModalContent()),
+                                ]),
+                            ]),
 
                         Section::make('Template Selection')
                             ->icon('heroicon-o-squares-2x2')
@@ -602,6 +708,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         return $table
             ->query($this->getRecipientQuery())
+            ->defaultPaginationPageOption(10)
+            ->paginated([10, 25, 50])
             ->columns([
                 TextColumn::make('name')
                     ->searchable()
@@ -609,6 +717,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                 TextColumn::make('email')
                     ->searchable(),
                 TextColumn::make('phone')
+                    ->searchable(),
+                TextColumn::make('membershipPlan.name')
+                    ->label('Plan')
                     ->searchable(),
                 TextColumn::make('membership_type')
                     ->badge()
@@ -629,6 +740,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                     ->label('Joined')
                     ->date()
                     ->sortable(),
+            ])
+            ->actions([
+                TableAction::make('removeRecipient')
+                    ->label('Remove')
+                    ->icon('heroicon-o-x-mark')
+                    ->color('danger')
+                    ->action(fn (GymMember $record) => $this->excludeMember($record->id)),
             ])
             ->emptyStateHeading('No members found')
             ->emptyStateDescription('Try adjusting your filters.');
