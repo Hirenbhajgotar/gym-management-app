@@ -171,9 +171,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     }
 
     /**
+     * Single source of truth for Recipient selection. The count, recipient
+     * table and dispatch path all resolve members through this query.
+     *
      * @return Builder<GymMember>
      */
-    private function getFilteredMembers(): Builder
+    private function getRecipientQuery(): Builder
     {
         /** @var array<string, mixed> $filters */
         $filters = (array) ($this->data['filters'] ?? []);
@@ -183,7 +186,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     public function getFilteredMemberCount(): int
     {
-        return $this->getFilteredMembers()->count();
+        return $this->getRecipientQuery()->count();
     }
 
     public function applyFilters(): void
@@ -200,7 +203,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         /** @var array<int, int> $ids */
-        $ids = array_map(fn ($id) => $id, $this->getFilteredMembers()->pluck('id')->toArray());
+        $ids = array_map(fn ($id) => $id, $this->getRecipientQuery()->pluck('id')->toArray());
         $this->selectedMemberIds = $ids;
         $this->targetCount = count($this->selectedMemberIds);
 
@@ -279,10 +282,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             ->schema([
                                                 Select::make('filters.plans')
                                                     ->label('Membership Plan')
+                                                    ->multiple()
                                                     ->options(fn () => MembershipPlan::query()->where('gym_id', $this->getGymId())->isActive()->pluck('name', 'id')),
 
                                                 Select::make('filters.trainers')
                                                     ->label('Trainer')
+                                                    ->multiple()
                                                     ->options(fn () => Trainer::query()->where('gym_id', $this->getGymId())->pluck('name', 'id')),
                                             ]),
 
@@ -290,6 +295,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             ->schema([
                                                 Select::make('filters.membership_type')
                                                     ->label('Active / Inactive')
+                                                    ->multiple()
                                                     ->options([
                                                         'active' => 'Active (Membership Valid)',
                                                         'inactive' => 'Inactive (Membership Expired)',
@@ -297,6 +303,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
                                                 Select::make('filters.payment_status')
                                                     ->label('Payment Status')
+                                                    ->multiple()
                                                     ->options([
                                                         'pending' => 'Pending',
                                                         'completed' => 'Completed',
@@ -349,10 +356,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ? number_format($expectedCost, 3)
                                         : number_format($expectedCost, 2);
 
-                                    return 'Total Filtered Members: ' . number_format($count) . ' | Expected Cost: $' . $costFormatted;
+                                    return 'Total Recipients: ' . number_format($count) . ' | Expected Cost: $' . $costFormatted;
                                 }
 
-                                return 'Total Filtered Members: ' . number_format($count) . ' | Required Credits: ' . number_format($count);
+                                return 'Total Recipients: ' . number_format($count) . ' | Required Credits: ' . number_format($count);
                             }),
 
                         Section::make('Template Selection')
@@ -518,7 +525,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->query($this->getFilteredMembers())
+            ->query($this->getRecipientQuery())
             ->columns([
                 TextColumn::make('name')
                     ->searchable()
@@ -565,7 +572,6 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             $this->selectedTemplate = $templateArray;
         } else {
             $this->selectedTemplate = [];
-            $this->targetCount = 0;
         }
     }
 

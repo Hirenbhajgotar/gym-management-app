@@ -6,10 +6,18 @@ namespace App\Services\WhatsApp;
 
 use App\Models\GymMember;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 class BroadcastMemberQuery
 {
     /**
+     * Build the authoritative Audience filter query for a gym.
+     *
+     * Values inside one filter are combined with OR, while different filters
+     * are combined with AND. Scalar values remain supported for callers that
+     * still pass a single value. Eligibility (marketing consent, not archived)
+     * and a non-empty phone are always applied.
+     *
      * @param  array<string, mixed>  $filters
      * @return Builder<GymMember>
      */
@@ -21,28 +29,47 @@ class BroadcastMemberQuery
             ->whereNotNull('phone')
             ->where('phone', '!=', '');
 
-        if (isset($filters['membership_type']) && $filters['membership_type']) {
-            if ($filters['membership_type'] === 'active') {
-                $query->membershipActive();
+        $membershipTypes = self::normalizeValues($filters['membership_type'] ?? null);
+
+        if ($membershipTypes !== []) {
+            $query->where(function (Builder $query) use ($membershipTypes): void {
+                foreach ($membershipTypes as $membershipType) {
+                    $query->orWhere(function (Builder $nested) use ($membershipType): void {
+                        if ($membershipType === 'active') {
+                            $nested->membershipActive();
+                        }
+
+                        if ($membershipType === 'inactive') {
+                            $nested->membershipExpired();
+                        }
+                    });
+                }
+            });
+        }
+
+        /** @var array<string, string> $filterColumns */
+        $filterColumns = [
+            'plans' => 'gym_membership_plan_id',
+            'trainers' => 'trainer_id',
+            'payment_status' => 'payment_status',
+        ];
+
+        foreach ($filterColumns as $filterKey => $column) {
+            $values = self::normalizeValues($filters[$filterKey] ?? null);
+
+            if ($values !== []) {
+                $query->whereIn($column, $values);
             }
-
-            if ($filters['membership_type'] === 'inactive') {
-                $query->membershipExpired();
-            }
-        }
-
-        if (isset($filters['plans']) && $filters['plans']) {
-            $query->where('gym_membership_plan_id', $filters['plans']);
-        }
-
-        if (isset($filters['payment_status']) && $filters['payment_status']) {
-            $query->where('payment_status', $filters['payment_status']);
-        }
-
-        if (isset($filters['trainers']) && $filters['trainers']) {
-            $query->where('trainer_id', $filters['trainers']);
         }
 
         return $query;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private static function normalizeValues(mixed $value): array
+    {
+        return array_values(array_filter(Arr::wrap($value), fn (mixed $item): bool => filled($item)));
     }
 }
