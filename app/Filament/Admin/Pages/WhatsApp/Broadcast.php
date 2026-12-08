@@ -52,6 +52,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -405,6 +407,30 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->modalContent(fn () => $this->renderRecipientModalContent());
     }
 
+    /**
+     * The single dispatch control, registered as a page action so it is
+     * mountable from the page view and testable through mountAction().
+     */
+    public function sendBroadcastAction(): PageAction
+    {
+        return PageAction::make('sendBroadcastAction')
+            ->label('Send Broadcast')
+            ->icon('heroicon-o-paper-airplane')
+            ->color('primary')
+            ->requiresConfirmation()
+            ->disabled(fn (): bool => blank($this->data['template_id'] ?? null) || $this->targetCount === 0)
+            ->tooltip(fn (): ?string => blank($this->data['template_id'] ?? null) || $this->targetCount === 0
+                ? $this->getSendBlockedGuidance()
+                : null)
+            ->modalHeading('Confirm Broadcast Dispatch')
+            ->modalDescription(fn (): string => $this->getBroadcastSummary())
+            ->modalSubmitActionLabel('Yes, Send Broadcast')
+            ->visible(fn (): bool => ! config('services.twilio.use_sandbox'))
+            ->action(function (): void {
+                $this->sendBroadcast();
+            });
+    }
+
     public function form(Form $form): Form
     {
         return $form
@@ -498,33 +524,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                 SummaryStatCard::make('')
                                     ->icon('heroicon-o-user-group')
                                     ->color('success')
-                                    ->stats(function (Get $get): string {
+                                    ->stats(function (): string {
                                         $count = count($this->selectedMemberIds);
-                                        $isSelfManaged = WhatsAppAccount::query()
-                                            ->where('gym_id', $this->getGymId())
-                                            ->selfManageBillingMode()
-                                            ->exists();
 
-                                        if ($isSelfManaged) {
-                                            $templateId = $get('template_id') ?? $this->data['template_id'] ?? null;
-                                            $category = null;
-
-                                            if (filled($templateId)) {
-                                                /** @var TemplateCategoryEnum|null $category */
-                                                $category = WhatsAppTemplate::query()->where('id', $templateId)->value('category');
-                                            }
-
-                                            $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost($category);
-                                            $expectedCost = $count * $perMessageCost;
-
-                                            $costFormatted = $expectedCost > 0 && $expectedCost < 0.01
-                                                ? number_format($expectedCost, 3)
-                                                : number_format($expectedCost, 2);
-
-                                            return 'Total Recipients: ' . number_format($count) . ' | Expected Cost: $' . $costFormatted;
-                                        }
-
-                                        return 'Total Recipients: ' . number_format($count) . ' | Required Credits: ' . number_format($count);
+                                        return 'Total Recipients: ' . number_format($count) . ' | ' . $this->getBillingSummary($count);
                                     }),
 
                                 Actions::make([
@@ -591,21 +594,6 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                             ->visible(fn (callable $get) => $get('schedule_type') === 'later')
                             ->minDate(now())
                             ->required(fn (callable $get) => $get('schedule_type') === 'later'),
-
-                        Actions::make([
-                            Action::make('sendBroadcastAction')
-                                ->label('Send Broadcast')
-                                ->icon('heroicon-o-paper-airplane')
-                                ->color('primary')
-                                ->requiresConfirmation()
-                                ->modalHeading('Confirm Broadcast Dispatch')
-                                ->modalDescription(fn (): string => 'Are you sure you want to send this WhatsApp broadcast to ' . number_format($this->targetCount) . ' member(s)? Message credits will be deducted.')
-                                ->modalSubmitActionLabel('Yes, Send Broadcast')
-                                ->visible(fn () => ! config('services.twilio.use_sandbox'))
-                                ->action(function () {
-                                    $this->sendBroadcast();
-                                }),
-                        ]),
                     ]),
                     Section::make([
                         // Rate Limit Quota Display
@@ -632,7 +620,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
                                             $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
                                             $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
-                                            $cooldownText = "<div class='text-amber-600 dark:text-amber-400 text-xs mt-1'>⏱ Next broadcast available in {$minutesLeft} minute(s)</div>";
+                                            $clockIcon = Blade::render('<x-filament::icon icon="heroicon-o-clock" class="h-3.5 w-3.5 shrink-0" />');
+                                            $cooldownText = "<div class='flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs mt-1'>{$clockIcon}<span>Next broadcast available in {$minutesLeft} minute(s)</span></div>";
                                         }
 
                                         $statusColor = (is_int($remaining) ? $remaining : 0) > 0 ? 'emerald' : 'red';
@@ -641,7 +630,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         return new HtmlString("
                                             <div class='flex items-center gap-4'>
                                                 <div class='flex items-center gap-2'>
-                                                    <span class='text-sm text-gray-600 dark:text-gray-400'>Today's Quota:</span>
+                                                    <span class='text-sm text-gray-600 dark:text-gray-400'>Today&#039;s Quota:</span>
                                                     <span class='font-bold text-{$statusColor}-600 dark:text-{$statusColor}-400'>{$remainingText}/2 remaining</span>
                                                 </div>
                                             </div>
@@ -767,6 +756,106 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         } else {
             $this->selectedTemplate = [];
         }
+    }
+
+    /**
+     * Shared billing line so the summary card and the confirmation modal
+     * cannot show different cost or credit figures for the same audience.
+     */
+    private function getBillingSummary(int $count): string
+    {
+        $isSelfManaged = WhatsAppAccount::query()
+            ->where('gym_id', $this->getGymId())
+            ->selfManageBillingMode()
+            ->exists();
+
+        if (! $isSelfManaged) {
+            return 'Required Credits: ' . number_format($count);
+        }
+
+        $templateId = $this->data['template_id'] ?? null;
+
+        /** @var mixed $category */
+        $category = filled($templateId)
+            ? WhatsAppTemplate::query()->where('id', $templateId)->value('category')
+            : null;
+
+        $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost(
+            $category instanceof TemplateCategoryEnum || is_string($category) ? $category : null,
+        );
+        $expectedCost = $count * $perMessageCost;
+
+        $costFormatted = $expectedCost > 0 && $expectedCost < 0.01
+            ? number_format($expectedCost, 3)
+            : number_format($expectedCost, 2);
+
+        return 'Expected Cost: $' . $costFormatted;
+    }
+
+    public function getSendBlockedGuidance(): string
+    {
+        $hasTemplate = filled($this->data['template_id'] ?? null);
+        $hasRecipients = $this->targetCount > 0;
+
+        if (! $hasTemplate && ! $hasRecipients) {
+            return 'Select an approved template and add at least one recipient to enable sending.';
+        }
+
+        if (! $hasTemplate) {
+            return 'Select an approved template to enable sending.';
+        }
+
+        return 'Add at least one recipient by applying audience filters or selecting a member.';
+    }
+
+    /**
+     * Human-readable summary rendered in the send confirmation modal. Billing
+     * comes from getBillingSummary() so it matches the summary card exactly.
+     */
+    public function getBroadcastSummary(): string
+    {
+        $templateId = $this->data['template_id'] ?? null;
+        $template = filled($templateId)
+            ? WhatsAppTemplate::query()->find($templateId)
+            : null;
+
+        $templateLabel = $template
+            ? (filled($template->display_name) ? $template->display_name : $template->name)
+            : 'Not selected';
+
+        if ($template?->category instanceof TemplateCategoryEnum) {
+            $templateLabel .= ' (' . $template->category->getLabel() . ')';
+        }
+
+        $lines = [
+            'Recipients: ' . number_format($this->targetCount),
+            'Template: ' . $templateLabel,
+            'Schedule: ' . $this->getScheduleSummary(),
+            $this->getBillingSummary($this->targetCount),
+        ];
+
+        $excludedCount = count($this->excludedMemberIds);
+
+        if ($excludedCount > 0) {
+            $lines[] = 'Excluded: ' . number_format($excludedCount) . ' recipient(s)';
+        }
+
+        return implode(' · ', $lines);
+    }
+
+    private function getScheduleSummary(): string
+    {
+        if (($this->data['schedule_type'] ?? 'now') !== 'later') {
+            return 'Send now';
+        }
+
+        $scheduledAt = $this->data['scheduled_at'] ?? null;
+
+        if (blank($scheduledAt)) {
+            return 'Scheduled for not set';
+        }
+
+        return 'Scheduled for ' . Carbon::parse($scheduledAt)->format('M d, Y g:i A');
     }
 
     public function sendBroadcast(): void

@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Models\Gym;
@@ -13,6 +14,7 @@ use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
@@ -223,5 +225,59 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
 
         $page = $this->createTestPage();
         $page->assertSee('Expected Cost');
+    }
+
+    #[Test]
+    public function it_disables_send_until_template_and_recipients_are_present(): void
+    {
+        $page = $this->createTestPage();
+        $page->assertActionDisabled('sendBroadcastAction');
+
+        $page->fillForm(['template_id' => $this->template->id]);
+        $page->assertActionDisabled('sendBroadcastAction');
+
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+        $page->assertActionEnabled('sendBroadcastAction');
+    }
+
+    #[Test]
+    public function it_summarises_the_broadcast_in_the_confirmation_modal(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'now',
+        ]);
+        $page->set('targetCount', 2);
+        $page->set('selectedMemberIds', [1, 2]);
+        $page->set('excludedMemberIds', [3]);
+
+        $page->mountAction('sendBroadcastAction')
+            ->assertSee('Recipients: 2')
+            ->assertSee('Template: Test Template')
+            ->assertSee('Schedule: Send now')
+            ->assertSee('Required Credits: 2')
+            ->assertSee('Excluded: 1 recipient(s)');
+    }
+
+    #[Test]
+    public function it_shows_the_quota_cooldown_without_an_emoji(): void
+    {
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->assertSee("Today's Quota")
+            ->assertSee('Next broadcast available')
+            ->assertDontSee('⏱');
     }
 }
