@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
  * TemplatePicker
  *
  * A custom Filament field component for selecting a WhatsApp template
- * from a list of template models/arrays inside a horizontal carousel.
+ * from a list of template models/arrays inside a searchable responsive grid.
  * Operates as a single Field instance named 'template_id' to prevent duplicate field wrapper error messages.
  */
 class TemplatePicker extends Field
@@ -61,6 +61,8 @@ class TemplatePicker extends Field
 
     /**
      * Set the number of items per carousel page.
+     *
+     * @deprecated The picker renders a responsive grid; this setting no longer affects rendering.
      */
     public function itemsPerPage(int|Closure $count): static
     {
@@ -160,27 +162,13 @@ class TemplatePicker extends Field
 
     /**
      * Get items per page count.
+     *
+     * @deprecated The picker renders a responsive grid; this setting no longer affects rendering.
      */
     public function getItemsPerPage(): int
     {
         $val = $this->evaluate($this->itemsPerPage);
 
         return is_numeric($val) ? (int) $val : 2;
-    }
-
-    /**
-     * Get resolved visible items mapping for responsiveness.
-     *
-     * @return array<string, int>
-     */
-    public function getVisibleItems(): array
-    {
-        $count = $this->getItemsPerPage();
-
-        return [
-            'default' => 1,
-            'md' => $count,
-            'lg' => $count,
-        ];
     }
 }

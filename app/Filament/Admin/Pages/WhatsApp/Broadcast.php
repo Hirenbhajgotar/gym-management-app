@@ -389,7 +389,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                 return [
                                     TemplatePicker::make('template_id')
                                         ->options($this->templates)
-                                        ->itemsPerPage(2)
+                                        ->searchable()
                                         ->required()
                                         ->live()
                                         ->afterStateUpdated(fn () => $this->updateTemplatePreview()),
@@ -477,6 +477,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                             ->schema([
                                 TemplatePreview::make('template_preview')
                                     ->template(fn () => $this->data['template_id'] ?? $this->selectedTemplate['id'] ?? null)
+                                    ->sampleContext(fn (): array => [
+                                        'custom' => $this->data['variables'] ?? [],
+                                    ])
                                     ->live(),
                             ])
                             ->compact(),
@@ -510,7 +513,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     $fields[] = TextInput::make("variables.{$varKey}")
                                         ->label($label)
                                         ->placeholder($placeholder)
-                                        ->required();
+                                        ->required()
+                                        ->live();
                                 }
 
                                 return $fields;
