@@ -1,18 +1,71 @@
 @php
+    use App\Enums\TemplateCategoryEnum;
+    use Illuminate\Support\Str;
+
     $statePath = $getStatePath();
     $name = $getName();
-    $templates = $getTemplates();
     $hasError = $errors->has($statePath) || $errors->has($name) || $errors->has("data.{$name}") || $errors->has("data.{$statePath}");
+    $selectedId = (string) ($getState() ?? '');
 
-    $visibleItems = $getVisibleItems();
-    $defaultN = (int) ($visibleItems['default'] ?? 1);
-    $mdN = (int) ($visibleItems['md'] ?? 2);
-    $lgN = (int) ($visibleItems['lg'] ?? $mdN);
+    $cards = collect($getTemplates())->map(function ($template) {
+        $extract = static function (string $key, mixed $default = '') use ($template): mixed {
+            if (is_array($template)) {
+                return $template[$key] ?? $default;
+            }
 
-    // Calc width formulas (gap is 1rem / 16px)
-    $wDefault = "calc((100% - " . max(0, $defaultN - 1) . "rem) / " . max(1, $defaultN) . ")";
-    $wMd = "calc((100% - " . max(0, $mdN - 1) . "rem) / " . max(1, $mdN) . ")";
-    $wLg = "calc((100% - " . max(0, $lgN - 1) . "rem) / " . max(1, $lgN) . ")";
+            if ($template instanceof \ArrayAccess && isset($template[$key])) {
+                return $template[$key];
+            }
+
+            return $default;
+        };
+
+        $id = (string) ($extract('id') ?? '');
+        $title = (string) ($extract('display_name') ?: $extract('name') ?: 'Template');
+        $body = (string) ($extract('body') ?: $extract('content') ?: '');
+        $category = $extract('category');
+
+        $badgeText = (string) ($extract('badge') ?? '');
+        $colorName = 'gray';
+        if ($category instanceof TemplateCategoryEnum) {
+            $badgeText = $category->getLabel();
+            $colorName = $category->getColor();
+        } elseif (is_string($category) && $category !== '') {
+            $case = TemplateCategoryEnum::tryFrom(strtolower($category));
+            if ($case !== null) {
+                $badgeText = $case->getLabel();
+                $colorName = $case->getColor();
+            } elseif ($badgeText === '') {
+                $badgeText = ucfirst($category);
+            }
+        }
+
+        $badgeClasses = match ($colorName) {
+            'success' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200',
+            'warning' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200',
+            'info' => 'bg-sky-100 text-sky-800 dark:bg-sky-900/70 dark:text-sky-200',
+            'danger' => 'bg-red-100 text-red-800 dark:bg-red-900/70 dark:text-red-200',
+            default => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
+        };
+
+        $placeholders = $extract('variable_placeholder', []);
+        $variableCount = $extract('variable_count');
+        if (blank($variableCount)) {
+            $variableCount = is_array($placeholders) ? count($placeholders) : 0;
+        }
+
+        return [
+            'id' => $id,
+            'title' => $title,
+            'body' => Str::limit($body, 140),
+            'badge' => $badgeText,
+            'badge_classes' => $badgeClasses,
+            'variable_count' => (int) $variableCount,
+            'search_text' => Str::lower("{$title} {$body} {$badgeText}"),
+        ];
+    })->all();
+
+    $searchTexts = collect($cards)->pluck('search_text')->all();
 @endphp
 
 <x-dynamic-component
@@ -20,246 +73,107 @@
     :field="$field"
     class="w-full min-w-0"
 >
-    <div class="w-full min-w-0">
-        <div
-            x-data="{
-                scrollContainer: null,
-                canScrollLeft: false,
-                canScrollRight: false,
-                init() {
-                    this.scrollContainer = $refs.container;
-                    this.$nextTick(() => this.checkScroll());
-                    if (this.scrollContainer) {
-                        this.scrollContainer.addEventListener('scroll', () => this.checkScroll());
-                    }
-                    window.addEventListener('resize', () => this.checkScroll());
-                },
-                checkScroll() {
-                    if (!this.scrollContainer) return;
-                    this.canScrollLeft = this.scrollContainer.scrollLeft > 10;
-                    this.canScrollRight = Math.ceil(this.scrollContainer.scrollLeft + this.scrollContainer.clientWidth) < (this.scrollContainer.scrollWidth - 10);
-                },
-                scrollLeft() {
-                    if (this.scrollContainer) {
-                        const amount = this.scrollContainer.clientWidth;
-                        this.scrollContainer.scrollBy({ left: -amount, behavior: 'smooth' });
-                    }
-                },
-                scrollRight() {
-                    if (this.scrollContainer) {
-                        const amount = this.scrollContainer.clientWidth;
-                        this.scrollContainer.scrollBy({ left: amount, behavior: 'smooth' });
-                    }
-                }
-            }"
-            class="relative group/carousel w-full py-1"
-        >
-            <!-- Carousel Navigation Header Control Bar -->
-            <div class="flex items-center justify-between gap-2 mb-2 px-0.5">
-                <div class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Scroll or swipe to explore templates
-                </div>
+    <div
+        x-data="{
+            search: '',
+            searchTexts: @js($searchTexts),
+            matches(text) {
+                const term = this.search.trim().toLowerCase();
 
-                <!-- Prev / Next Navigation Buttons -->
-                <div class="flex items-center gap-1.5">
-                    <button
-                        type="button"
-                        x-show="canScrollLeft"
-                        x-cloak
-                        @click="scrollLeft()"
-                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 active:scale-95 transition shadow-2xs"
-                        aria-label="Previous Template"
-                        title="Previous"
-                    >
-                        <x-filament::icon icon="heroicon-o-chevron-left" class="h-4 w-4" />
-                    </button>
+                return term === '' || text.toLowerCase().includes(term);
+            },
+            get visibleCount() {
+                return this.searchTexts.filter((text) => this.matches(text)).length;
+            },
+        }"
+        class="w-full min-w-0"
+    >
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <label class="sr-only" for="template-search-{{ $name }}">Search templates</label>
+            <input
+                id="template-search-{{ $name }}"
+                type="search"
+                x-model="search"
+                placeholder="Search templates"
+                autocomplete="off"
+                class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 hover:border-emerald-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-emerald-500 dark:focus:border-emerald-400"
+            />
 
-                    <button
-                        type="button"
-                        x-show="canScrollRight"
-                        x-cloak
-                        @click="scrollRight()"
-                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 active:scale-95 transition shadow-2xs"
-                        aria-label="Next Template"
-                        title="Next"
-                    >
-                        <x-filament::icon icon="heroicon-o-chevron-right" class="h-4 w-4" />
-                    </button>
-                </div>
-            </div>
-
-            <!-- Horizontal Scroll Container -->
-            <div
-                x-ref="container"
-                class="flex items-start gap-4 overflow-x-auto pt-0.5 px-0.5 scroll-smooth snap-x snap-mandatory scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] w-full min-w-0"
-                style="-webkit-overflow-scrolling: touch; padding-bottom: 28px; margin-bottom: 4px;"
-            >
-                @foreach ($templates as $template)
-                    @php
-                        $id = (string) ($template['id'] ?? $template->id ?? '');
-                        $title = (string) ($template['display_name'] ?? $template['name'] ?? 'Template');
-                        $body = (string) ($template['body'] ?? '');
-                        $categoryEnum = isset($template['category']) ? \App\Enums\TemplateCategoryEnum::tryFrom(is_string($template['category']) ? $template['category'] : ($template['category']->value ?? '')) : null;
-                        $badge = $categoryEnum?->getLabel();
-                        $color = $categoryEnum?->getColor() ?? 'primary';
-
-                        $palette = \Filament\Support\Colors\Color::Emerald;
-                        if ($color === 'info') $palette = \Filament\Support\Colors\Color::Blue;
-                        elseif ($color === 'warning') $palette = \Filament\Support\Colors\Color::Amber;
-                        elseif ($color === 'danger') $palette = \Filament\Support\Colors\Color::Red;
-                        elseif ($color === 'secondary') $palette = \Filament\Support\Colors\Color::Gray;
-
-                        $accentRgb = "rgb(" . ($palette[600] ?? $palette[500] ?? '22, 163, 74') . ")";
-                        $accentDarkRgb = "rgb(" . ($palette[400] ?? $palette[300] ?? '74, 222, 128') . ")";
-
-                        $unselectedBorderLight = $hasError ? "rgb(239, 68, 68)" : "rgba(" . ($palette[300] ?? '167, 243, 208') . ", 0.7)";
-                        $unselectedBorderDark = $hasError ? "rgb(248, 113, 113)" : "rgba(" . ($palette[600] ?? '5, 150, 105') . ", 0.45)";
-                        $unselectedBgLight = $hasError ? "rgba(254, 242, 242, 0.6)" : "rgba(" . ($palette[50] ?? '240, 253, 244') . ", 0.35)";
-                        $unselectedBgDark = $hasError ? "rgba(69, 10, 10, 0.4)" : "rgba(31, 41, 55, 0.9)";
-
-                        $selectedBorder = $hasError ? "rgb(239, 68, 68)" : "rgb(" . ($palette[600] ?? $palette[500] ?? '22, 163, 74') . ")";
-                        $selectedBgLight = "rgba(" . ($palette[100] ?? '220, 252, 231') . ", 0.75)";
-                        $selectedBgDark = "rgba(" . ($palette[950] ?? '6, 78, 59') . ", 0.65)";
-
-                        $selectedBtnBg = "rgb(" . ($palette[600] ?? $palette[700] ?? '22, 163, 74') . ")";
-                        $unselectedBtnBorder = $hasError ? "rgb(239, 68, 68)" : "rgb(" . ($palette[600] ?? $palette[500] ?? '22, 163, 74') . ")";
-                        $unselectedBtnText = $hasError ? "rgb(220, 38, 38)" : "rgb(" . ($palette[700] ?? $palette[600] ?? '21, 128, 61') . ")";
-
-                        $badgeBgLight = "rgba(" . ($palette[100] ?? '220, 252, 231') . ", 0.95)";
-                        $badgeBgDark = "rgba(" . ($palette[900] ?? '6, 78, 59') . ", 0.85)";
-                        $badgeTextLight = "rgb(" . ($palette[800] ?? '22, 101, 52') . ")";
-                        $badgeTextDark = "rgb(" . ($palette[300] ?? '134, 239, 172') . ")";
-                    @endphp
-
-                    <div
-                        class="carousel-item-wrapper shrink-0 snap-start min-w-0"
-                        style="
-                            --item-w-default: {{ $wDefault }};
-                            --item-w-md: {{ $wMd }};
-                            --item-w-lg: {{ $wLg }};
-                        "
-                    >
-                        <div
-                            x-data="{
-                                value: $wire.entangle('{{ $statePath }}'),
-                                get isCardSelected() {
-                                    return String(this.value ?? '') === String(@js($id));
-                                }
-                            }"
-                            @click="value = @js($id); $wire.set('{{ $statePath }}', @js($id))"
-                            class="group relative flex w-full min-w-0 flex-col justify-between rounded-xl p-4 transition-all duration-200 cursor-pointer select-none box-border"
-                            :class="isCardSelected ? 'shadow-md dark:bg-[var(--card-selected-bg-dark)]' : 'shadow-2xs dark:bg-[var(--card-unselected-bg-dark)] hover:shadow-xs'"
-                            :style="isCardSelected
-                                ? 'border: 2px solid {{ $selectedBorder }}; background-color: {{ $selectedBgLight }}; --card-selected-bg-dark: {{ $selectedBgDark }}; min-width: 0; width: 100%;'
-                                : 'border: 1.5px solid {{ $unselectedBorderLight }}; background-color: {{ $unselectedBgLight }}; --card-unselected-bg-dark: {{ $unselectedBgDark }}; border-color: var(--unselected-border-dark, {{ $unselectedBorderLight }}); --unselected-border-dark: {{ $unselectedBorderDark }}; min-width: 0; width: 100%;'"
-                        >
-                            <!-- Accessible Hidden Radio Input -->
-                            <input
-                                type="radio"
-                                name="{{ $getName() }}"
-                                value="{{ $id }}"
-                                :checked="isCardSelected"
-                                class="sr-only"
-                            />
-
-                            <div class="space-y-2.5 w-full min-w-0">
-                                <!-- Header Row: Category Badge & Checkmark -->
-                                <div class="flex items-center justify-between gap-2 min-h-[22px] w-full min-w-0">
-                                    <div>
-                                        @if ($badge)
-                                            <span
-                                                class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider dark:bg-[var(--badge-bg-dark)] dark:text-[var(--badge-text-dark)]"
-                                                style="
-                                                    background-color: {{ $badgeBgLight }};
-                                                    color: {{ $badgeTextLight }};
-                                                    --badge-bg-dark: {{ $badgeBgDark }};
-                                                    --badge-text-dark: {{ $badgeTextDark }};
-                                                "
-                                            >
-                                                {{ $badge }}
-                                            </span>
-                                        @endif
-                                    </div>
-
-                                    <!-- Checkmark Icon when selected -->
-                                    <div
-                                        x-show="isCardSelected"
-                                        x-cloak
-                                        class="flex shrink-0 items-center justify-center dark:text-[var(--accent-dark)]"
-                                        style="color: {{ $accentRgb }}; --accent-dark: {{ $accentDarkRgb }};"
-                                    >
-                                        <x-filament::icon
-                                            icon="heroicon-s-check-circle"
-                                            class="h-6 w-6"
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- Title Row -->
-                                <div class="flex items-center gap-2 w-full min-w-0">
-                                    <h4 class="font-bold tracking-tight text-gray-900 dark:text-white text-base truncate w-full min-w-0">
-                                        {{ $title }}
-                                    </h4>
-                                </div>
-
-                                <!-- Body Content Snippet -->
-                                @if ($body)
-                                    <div
-                                        class="w-full min-w-0 break-words whitespace-normal rounded-lg border border-gray-200/80 dark:border-gray-700/60 bg-white/80 dark:bg-gray-900/70 p-3 mt-2 text-xs leading-relaxed text-gray-700 dark:text-gray-200"
-                                        style="height: 110px; min-height: 110px; max-height: 110px; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none;"
-                                    >
-                                        {{ $body }}
-                                    </div>
-                                @endif
-                            </div>
-
-                            <!-- Footer Action Button -->
-                            <div class="mt-4 w-full">
-                                <div
-                                    x-show="isCardSelected"
-                                    x-cloak
-                                    class="w-full rounded-lg py-2 text-center text-xs font-extrabold text-white shadow-2xs"
-                                    style="background-color: {{ $selectedBtnBg }};"
-                                >
-                                    Selected
-                                </div>
-
-                                <div
-                                    x-show="! isCardSelected"
-                                    class="w-full rounded-lg py-2 text-center text-xs font-bold transition duration-150 shadow-2xs hover:bg-gray-50 dark:bg-gray-800/90 dark:hover:bg-gray-700/70 dark:text-[var(--unselected-btn-text-dark)] dark:border-[var(--unselected-btn-border-dark)]"
-                                    style="
-                                        border: 1.5px solid {{ $unselectedBtnBorder }};
-                                        color: {{ $unselectedBtnText }};
-                                        background-color: rgba(255, 255, 255, 0.9);
-                                        --unselected-btn-text-dark: {{ $accentDarkRgb }};
-                                        --unselected-btn-border-dark: {{ $accentDarkRgb }};
-                                    "
-                                >
-                                    Select
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
+            <p class="text-xs text-gray-600 dark:text-gray-300">
+                {{ count($cards) }} {{ count($cards) === 1 ? 'template' : 'templates' }} available
+            </p>
         </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            @foreach ($cards as $card)
+                @php
+                    $isSelected = $selectedId !== '' && $selectedId === $card['id'];
+                    $variableCount = $card['variable_count'];
+                @endphp
+
+                <div
+                    x-show="matches(@js($card['search_text']))"
+                    x-cloak
+                    class="min-w-0"
+                >
+                    <button
+                        type="button"
+                        aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
+                        @click="$wire.set('{{ $statePath }}', @js($card['id']))"
+                        class="group flex h-full w-full min-w-0 flex-col gap-3 rounded-xl border p-4 text-left shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-gray-900 {{ $isSelected ? 'border-emerald-500 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950/60' : ($hasError ? 'border-red-400 bg-red-50/60 dark:border-red-500 dark:bg-red-950/30' : 'border-gray-200 bg-white hover:border-emerald-400 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-emerald-500') }}"
+                    >
+                        <div class="flex w-full items-center justify-between gap-2">
+                            @if ($card['badge'] !== '')
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider {{ $card['badge_classes'] }}">
+                                    {{ $card['badge'] }}
+                                </span>
+                            @else
+                                <span></span>
+                            @endif
+
+                            @if ($isSelected)
+                                <span class="flex shrink-0 items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                                    <x-filament::icon icon="heroicon-s-check-circle" class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                            @endif
+                        </div>
+
+                        <h4 class="w-full min-w-0 truncate text-base font-bold tracking-tight text-gray-900 dark:text-white">
+                            {{ $card['title'] }}
+                        </h4>
+
+                        @if ($card['body'] !== '')
+                            <p class="w-full min-w-0 break-words rounded-lg border border-gray-200/80 bg-white/80 p-3 text-xs leading-relaxed text-gray-700 dark:border-gray-700/60 dark:bg-gray-900/70 dark:text-gray-200">
+                                {{ $card['body'] }}
+                            </p>
+                        @endif
+
+                        <div class="mt-auto flex w-full items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                                {{ $variableCount }} {{ $variableCount === 1 ? 'variable' : 'variables' }}
+                            </span>
+
+                            @if ($isSelected)
+                                <span class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-extrabold text-white dark:bg-emerald-500">Selected</span>
+                            @else
+                                <span class="rounded-lg border border-emerald-600 px-3 py-1.5 text-xs font-bold text-emerald-700 transition group-hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:group-hover:bg-emerald-950/60">Select</span>
+                            @endif
+                        </div>
+                    </button>
+                </div>
+            @endforeach
+        </div>
+
+        @if ($cards !== [])
+            <div
+                x-show="visibleCount === 0"
+                x-cloak
+                class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-gray-600 dark:bg-gray-900/60"
+            >
+                <x-filament::icon icon="heroicon-o-magnifying-glass" class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">No templates match your search</p>
+                <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Try another name, category or snippet.</p>
+            </div>
+        @endif
     </div>
 </x-dynamic-component>
-
-<style>
-    .carousel-item-wrapper {
-        width: var(--item-w-default, 100%);
-        flex-shrink: 0;
-        min-width: 0;
-    }
-    @media (min-width: 768px) {
-        .carousel-item-wrapper {
-            width: var(--item-w-md, 50%);
-        }
-    }
-    @media (min-width: 1024px) {
-        .carousel-item-wrapper {
-            width: var(--item-w-lg, 50%);
-        }
-    }
-</style>

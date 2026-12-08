@@ -113,11 +113,28 @@ class TemplatePreview extends Field
         $templateService = resolve(WhatsAppTemplateService::class);
 
         $evalContext = $this->evaluate($this->sampleContext);
+        /** @var array<string, mixed> $context */
+        $context = is_array($evalContext) ? $evalContext : [];
         /** @var array<string, mixed> $customContext */
-        $customContext = is_array($evalContext) ? $evalContext : [];
+        $customContext = is_array($context['custom'] ?? null) ? $context['custom'] : [];
 
         // Resolve template variables with sample or context data
-        $resolvedVariables = $resolver->resolve($template, $customContext);
+        $resolvedVariables = $resolver->resolve($template, $context);
+
+        $placeholders = $template->getVariablePlaceholders();
+        $missingVariables = [];
+        foreach ($placeholders as $key => $varData) {
+            $source = is_array($varData) ? ($varData['source'] ?? 'custom') : 'custom';
+            if ($source !== 'custom') {
+                continue;
+            }
+
+            $keyStr = (string) $key;
+            $typedValue = $customContext[$keyStr] ?? $customContext[$key] ?? null;
+            if ($typedValue === null || (is_string($typedValue) && trim($typedValue) === '')) {
+                $missingVariables[] = $keyStr;
+            }
+        }
 
         // Format message body with resolved variable values
         $body = $template->body ?? '';
@@ -142,7 +159,6 @@ class TemplatePreview extends Field
             $highlightedBody = str_replace($search, $highlightReplace, e($body));
         }
 
-        $placeholders = $template->getVariablePlaceholders();
         $variableMappings = [];
         $dataSources = WhatsAppVariableResolver::getAvailableDataSources();
 
@@ -192,7 +208,8 @@ class TemplatePreview extends Field
             'variable_count' => $template->variable_count ?? count($placeholders),
             'variable_mappings' => $variableMappings,
             'has_custom_variables' => WhatsAppVariableResolver::hasCustomVariables($template),
-            'is_valid_variables' => $templateService->validateVariables($template, $resolvedVariables),
+            'missing_variables' => $missingVariables,
+            'is_valid_variables' => $templateService->validateVariables($template, $resolvedVariables) && $missingVariables === [],
             'meta_template_id' => $template->meta_template_id,
             'twilio_template_sid' => $template->twilio_template_sid,
         ];
@@ -258,6 +275,7 @@ class TemplatePreview extends Field
             'variable_count' => count($placeholders),
             'variable_mappings' => $variableMappings,
             'has_custom_variables' => false,
+            'missing_variables' => [],
             'is_valid_variables' => true,
             'meta_template_id' => $raw['meta_template_id'] ?? null,
             'twilio_template_sid' => $raw['twilio_template_sid'] ?? null,
