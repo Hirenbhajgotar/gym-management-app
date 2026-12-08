@@ -27,7 +27,8 @@ class BroadcastMemberQuery
             ->whatsappMarketingAllowed()
             ->where('gym_id', $gymId)
             ->whereNotNull('phone')
-            ->where('phone', '!=', '');
+            ->where('phone', '!=', '')
+            ->orderBy('id');
 
         $membershipTypes = self::normalizeValues($filters['membership_type'] ?? null);
 
