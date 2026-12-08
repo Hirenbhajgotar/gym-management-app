@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
+use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\BroadcastOrchestrator;
 use Filament\Facades\Filament;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\WhatsAppSetupTestCase;
@@ -150,6 +155,67 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
 
         $page->assertSet('targetCount', 1)
             ->assertSet('selectedMemberIds', [$chosen->id]);
+    }
+
+    #[Test]
+    public function it_dispatches_single_member_mode_with_the_member_filter_payload(): void
+    {
+        $member = $this->createMember();
+        $template = WhatsAppTemplate::query()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'single_member_template',
+            'display_name' => 'Single Member Template',
+            'body' => 'Hello member',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        /** @var array{data: array<string, mixed>, ids: array<int, int>}|null $captured */
+        $captured = null;
+
+        $this->mock(BroadcastOrchestrator::class, function (MockInterface $mock) use (&$captured): void {
+            $mock->shouldReceive('createAndDispatch')
+                ->once()
+                ->withArgs(function (array $data, int $gymId, array $ids) use (&$captured): bool {
+                    $captured = ['data' => $data, 'ids' => $ids];
+
+                    return $gymId > 0;
+                })
+                ->andReturn(WhatsAppBroadcast::factory()->make([
+                    'gym_id' => $this->gym->id,
+                    'target_count' => 1,
+                ]));
+        });
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'broadcast_mode' => 'member',
+            'selected_member_id' => $member->id,
+            'template_id' => $template->id,
+            'schedule_type' => 'now',
+        ]);
+        $page->call('applyFilters')->assertHasNoFormErrors();
+        $page->call('sendBroadcast')->assertNotified('Broadcast Started!');
+
+        self::assertNotNull($captured);
+        self::assertSame(['member_id' => $member->id], $captured['data']['filters']);
+        self::assertContains($member->id, $captured['ids']);
+        self::assertNotSame([], $captured['ids']);
+    }
+
+    #[Test]
+    public function it_rejects_a_member_that_is_already_excluded(): void
+    {
+        $chosen = $this->createMember();
+
+        $page = $this->createTestPage();
+        $page->fillForm(['broadcast_mode' => 'member']);
+        $page->call('excludeMember', $chosen->id);
+        $page->fillForm(['selected_member_id' => $chosen->id]);
+
+        $page->call('applyFilters')
+            ->assertHasFormErrors(['selected_member_id'])
+            ->assertSet('targetCount', 0);
     }
 
     #[Test]

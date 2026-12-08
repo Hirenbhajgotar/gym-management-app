@@ -53,7 +53,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -204,7 +203,34 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             $query->whereNotIn('id', $this->excludedMemberIds);
         }
 
-        return $query;
+        return $query->with('membershipPlan');
+    }
+
+    /**
+     * Resolve the currently selected template inside the current gym scope.
+     * Mirrors the scope used by templates() so summary, billing and preview
+     * lookups can never read a template belonging to another gym.
+     */
+    private function getSelectedTemplate(): ?WhatsAppTemplate
+    {
+        $templateId = $this->data['template_id'] ?? null;
+
+        if (blank($templateId)) {
+            return null;
+        }
+
+        /** @var WhatsAppTemplate|null $template */
+        $template = WhatsAppTemplate::query()
+            ->where(function ($query) {
+                $query->where('gym_id', $this->getGymId());
+
+                if (config('services.twilio.use_sandbox')) {
+                    $query->orWhereNull('gym_id');
+                }
+            })
+            ->find($templateId);
+
+        return $template;
     }
 
     /**
@@ -225,11 +251,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     }
 
     /**
-     * Resolve the single selected member into the authoritative recipient IDs
-     * and count. The eligibility guards live in BroadcastMemberQuery, so the
-     * summary and the eventual dispatch list cannot drift apart.
+     * Recompute the single selected member into the authoritative recipient
+     * IDs and count without validating. The eligibility guards live in
+     * BroadcastMemberQuery, so the summary and the eventual dispatch list
+     * cannot drift apart.
      */
-    private function resolveSingleMember(): void
+    private function recomputeSingleMemberSelection(): void
     {
         $this->recomputeRecipients();
 
@@ -244,23 +271,28 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ]);
         }
 
-        $this->resolveSingleMember();
+        $this->recomputeSingleMemberSelection();
 
         /** @var mixed $selectedMemberId */
         $selectedMemberId = $this->data['selected_member_id'] ?? null;
 
-        if ($this->targetCount === 0 && ! in_array((int) $selectedMemberId, $this->excludedMemberIds, true)) {
+        if ($this->targetCount === 0) {
+            if (in_array((int) $selectedMemberId, $this->excludedMemberIds, true)) {
+                throw ValidationException::withMessages([
+                    'data.selected_member_id' => 'The selected member is excluded. Restore them or choose another member.',
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'data.selected_member_id' => 'The selected member is not eligible for WhatsApp broadcasts.',
             ]);
         }
     }
 
-    public function getFilteredMemberCount(): int
-    {
-        return $this->getRecipientQuery()->count();
-    }
-
+    /**
+     * Apply the active audience filters (or the single-member selection) and
+     * recompute the recipient count shown by the summary and table.
+     */
     public function applyFilters(): void
     {
         $this->resetValidation();
@@ -318,6 +350,11 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $this->resetValidation();
     }
 
+    /**
+     * Switch between audience-filter and single-member modes, clearing every
+     * derived selection, exclusion, filter value and validation error so the
+     * two modes cannot leak state into one another.
+     */
     public function switchMode(string $mode): void
     {
         if (! in_array($mode, ['filter', 'member'], true)) {
@@ -326,6 +363,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         $this->data['broadcast_mode'] = $mode;
         $this->data['selected_member_id'] = null;
+        $this->data['filters'] = [
+            'plans' => null,
+            'trainers' => null,
+            'membership_type' => null,
+            'payment_status' => null,
+        ];
         $this->selectedMemberIds = [];
         $this->excludedMemberIds = [];
         $this->targetCount = 0;
@@ -349,6 +392,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $this->resetErrorBag();
     }
 
+    /**
+     * Lift an exclusion so the member can become a recipient again, then
+     * recompute the audience from the current filters or member selection.
+     */
     public function restoreMember(int $memberId): void
     {
         $this->excludedMemberIds = array_values(array_filter(
@@ -463,9 +510,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     })
                                     ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'member')
                                     ->live()
-                                    ->afterStateUpdated(fn () => $this->resolveSingleMember()),
+                                    ->afterStateUpdated(fn () => $this->recomputeSingleMemberSelection()),
 
                                 Group::make()
+                                    ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'filter')
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
@@ -530,17 +578,11 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         return 'Total Recipients: ' . number_format($count) . ' | ' . $this->getBillingSummary($count);
                                     }),
 
-                                Actions::make([
-                                    Action::make('viewRecipients')
-                                        ->label('View recipients')
-                                        ->button()
-                                        ->icon('heroicon-o-list-bullet')
-                                        ->modalHeading(fn (): string => 'Recipients (' . number_format($this->targetCount) . ')')
-                                        ->modalWidth('4xl')
-                                        ->modalSubmitAction(false)
-                                        ->modalCancelActionLabel('Close')
-                                        ->modalContent(fn () => $this->renderRecipientModalContent()),
-                                ]),
+                                Placeholder::make('view_recipients')
+                                    ->hiddenLabel()
+                                    ->content(fn (): HtmlString => new HtmlString(
+                                        view('filament.tenant.pages.broadcast-view-recipients')->render(),
+                                    )),
                             ]),
 
                         Section::make('Template Selection')
@@ -601,7 +643,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                             ->schema([
                                 Placeholder::make('quota_info')
                                     ->label('')
-                                    ->content(function () {
+                                    ->content(function (): HtmlString {
                                         $gymId = $this->getGymId();
 
                                         $rateLimiter = resolve(BroadcastRateLimiter::class);
@@ -616,26 +658,18 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             ->latest()
                                             ->first();
 
-                                        $cooldownText = '';
+                                        $minutesLeft = null;
                                         if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
                                             $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
                                             $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
-                                            $clockIcon = Blade::render('<x-filament::icon icon="heroicon-o-clock" class="h-3.5 w-3.5 shrink-0" />');
-                                            $cooldownText = "<div class='flex items-center gap-1 text-amber-600 dark:text-amber-400 text-xs mt-1'>{$clockIcon}<span>Next broadcast available in {$minutesLeft} minute(s)</span></div>";
                                         }
 
-                                        $statusColor = (is_int($remaining) ? $remaining : 0) > 0 ? 'emerald' : 'red';
-                                        $remainingText = is_int($remaining) ? $remaining : 0;
-
-                                        return new HtmlString("
-                                            <div class='flex items-center gap-4'>
-                                                <div class='flex items-center gap-2'>
-                                                    <span class='text-sm text-gray-600 dark:text-gray-400'>Today&#039;s Quota:</span>
-                                                    <span class='font-bold text-{$statusColor}-600 dark:text-{$statusColor}-400'>{$remainingText}/2 remaining</span>
-                                                </div>
-                                            </div>
-                                            {$cooldownText}
-                                        ");
+                                        return new HtmlString(
+                                            view('filament.tenant.pages.broadcast-quota', [
+                                                'remaining' => is_int($remaining) ? $remaining : 0,
+                                                'minutesLeft' => $minutesLeft,
+                                            ])->render(),
+                                        );
                                     }),
                             ])
                             ->compact(),
@@ -643,7 +677,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                         Section::make('Template Preview')
                             ->schema([
                                 TemplatePreview::make('template_preview')
-                                    ->template(fn () => $this->data['template_id'] ?? $this->selectedTemplate['id'] ?? null)
+                                    ->template(fn () => $this->getSelectedTemplate())
                                     ->sampleContext(fn (): array => [
                                         'custom' => $this->data['variables'] ?? [],
                                     ])
@@ -652,23 +686,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                             ->compact(),
 
                         Section::make('Template Variables')
-                            ->visible(function (Get $get): bool {
-                                $templateId = $get('template_id');
-                                if (blank($templateId)) {
-                                    return false;
-                                }
-                                /** @var WhatsAppTemplate|null $tpl */
-                                $tpl = WhatsAppTemplate::query()->find($templateId);
+                            ->visible(function (): bool {
+                                $template = $this->getSelectedTemplate();
 
-                                return $tpl !== null && WhatsAppVariableResolver::hasCustomVariables($tpl);
+                                return $template !== null && WhatsAppVariableResolver::hasCustomVariables($template);
                             })
-                            ->schema(function (Get $get): array {
-                                $templateId = $get('template_id');
-                                if (blank($templateId)) {
-                                    return [];
-                                }
-                                /** @var WhatsAppTemplate|null $template */
-                                $template = WhatsAppTemplate::query()->find($templateId);
+                            ->schema(function (): array {
+                                $template = $this->getSelectedTemplate();
                                 if (! $template) {
                                     return [];
                                 }
@@ -743,14 +767,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     private function updateTemplatePreview(): void
     {
-        $templateId = $this->data['template_id'] ?? null;
+        $template = $this->getSelectedTemplate();
 
-        if ($templateId) {
-            $template = WhatsAppTemplate::query()->find($templateId);
+        if ($template !== null) {
             /** @var array<string, mixed> $templateArray */
-            $templateArray = is_array($arr = $template?->toArray()) ? $arr : [];
+            $templateArray = is_array($arr = $template->toArray()) ? $arr : [];
 
-            $templateArray['formatted_body'] = $template?->formatted_body ?? $template?->body;
+            $templateArray['formatted_body'] = $template->formatted_body ?? $template->body;
 
             $this->selectedTemplate = $templateArray;
         } else {
@@ -773,12 +796,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Required Credits: ' . number_format($count);
         }
 
-        $templateId = $this->data['template_id'] ?? null;
-
         /** @var mixed $category */
-        $category = filled($templateId)
-            ? WhatsAppTemplate::query()->where('id', $templateId)->value('category')
-            : null;
+        $category = $this->getSelectedTemplate()?->category;
 
         $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost(
             $category instanceof TemplateCategoryEnum || is_string($category) ? $category : null,
@@ -792,6 +811,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         return 'Expected Cost: $' . $costFormatted;
     }
 
+    /**
+     * Explain what the user still needs to provide before Send is enabled.
+     */
     public function getSendBlockedGuidance(): string
     {
         $hasTemplate = filled($this->data['template_id'] ?? null);
@@ -814,10 +836,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      */
     public function getBroadcastSummary(): string
     {
-        $templateId = $this->data['template_id'] ?? null;
-        $template = filled($templateId)
-            ? WhatsAppTemplate::query()->find($templateId)
-            : null;
+        $template = $this->getSelectedTemplate();
 
         $templateLabel = $template
             ? (filled($template->display_name) ? $template->display_name : $template->name)
@@ -836,9 +855,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         $excludedCount = count($this->excludedMemberIds);
 
-        if ($excludedCount > 0) {
-            $lines[] = 'Excluded: ' . number_format($excludedCount) . ' recipient(s)';
-        }
+        $lines[] = 'Excluded: ' . number_format($excludedCount) . ' recipient(s)';
 
         return implode(' · ', $lines);
     }
@@ -852,7 +869,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $scheduledAt = $this->data['scheduled_at'] ?? null;
 
         if (blank($scheduledAt)) {
-            return 'Scheduled for not set';
+            return 'not set';
         }
 
         return 'Scheduled for ' . Carbon::parse($scheduledAt)->format('M d, Y g:i A');
@@ -889,12 +906,16 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         try {
+            $filters = $this->isSingleMemberMode()
+                ? ['member_id' => (int) ($this->data['selected_member_id'] ?? 0)]
+                : (array) ($this->data['filters'] ?? []);
+
             $data = [
                 'template_id' => $this->data['template_id'],
                 'variables' => $this->data['variables'] ?? [],
                 'schedule_type' => $this->data['schedule_type'] ?? 'now',
                 'scheduled_at' => $this->data['scheduled_at'] ?? null,
-                'filters' => $this->data['filters'] ?? [],
+                'filters' => $filters,
             ];
 
             $scheduleType = $this->data['schedule_type'] ?? 'now';

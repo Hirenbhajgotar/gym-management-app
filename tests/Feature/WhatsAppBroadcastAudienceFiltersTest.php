@@ -261,4 +261,34 @@ final class WhatsAppBroadcastAudienceFiltersTest extends WhatsAppSetupTestCase
             ->assertSet('filtersApplied', false)
             ->assertSeeText('0 members match the selected criteria');
     }
+
+    #[Test]
+    public function it_clears_filters_and_hides_the_filter_controls_in_member_mode(): void
+    {
+        $this->createMember();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'filters' => [
+                'membership_type' => ['active'],
+            ],
+        ]);
+        $page->call('applyFilters')->assertHasNoFormErrors();
+        $page->assertSee('Apply Filters')
+            ->assertSee('Membership Plan');
+
+        $page->fillForm(['broadcast_mode' => 'member']);
+
+        $page->assertSet('data.filters.plans', null)
+            ->assertSet('data.filters.trainers', null)
+            ->assertSet('data.filters.membership_type', null)
+            ->assertSet('data.filters.payment_status', null)
+            ->assertDontSee('Apply Filters')
+            ->assertDontSee('Membership Plan');
+
+        $page->fillForm(['broadcast_mode' => 'filter']);
+
+        $page->assertSee('Apply Filters')
+            ->assertSee('Membership Plan');
+    }
 }

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Forms\Components;
 
+use App\Enums\TemplateCategoryEnum;
+use ArrayAccess;
 use Closure;
 use Filament\Forms\Components\Field;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * TemplatePicker
@@ -21,8 +24,6 @@ class TemplatePicker extends Field
 
     /** @var array<int|string, mixed>|Collection<*, *>|Closure */
     protected array|Collection|Closure $templates = [];
-
-    protected int|Closure $itemsPerPage = 2;
 
     protected bool|Closure $isSearchable = false;
 
@@ -57,18 +58,6 @@ class TemplatePicker extends Field
     public function options(array|Collection|Closure $options): static
     {
         return $this->templates($options);
-    }
-
-    /**
-     * Set the number of items per carousel page.
-     *
-     * @deprecated The picker renders a responsive grid; this setting no longer affects rendering.
-     */
-    public function itemsPerPage(int|Closure $count): static
-    {
-        $this->itemsPerPage = $count;
-
-        return $this;
     }
 
     /**
@@ -161,14 +150,83 @@ class TemplatePicker extends Field
     }
 
     /**
-     * Get items per page count.
+     * Normalise the resolved templates into the card view models rendered by
+     * the picker (title, body snippet, category badge, variable count and
+     * lower-cased search text).
      *
-     * @deprecated The picker renders a responsive grid; this setting no longer affects rendering.
+     * @return array<int, array{
+     *     id: string,
+     *     title: string,
+     *     body: string,
+     *     badge: string,
+     *     badge_classes: string,
+     *     variable_count: int,
+     *     search_text: string
+     * }>
      */
-    public function getItemsPerPage(): int
+    public function getCards(): array
     {
-        $val = $this->evaluate($this->itemsPerPage);
+        $cards = array_map(function (mixed $template): array {
+            $extract = static function (string $key, mixed $default = '') use ($template): mixed {
+                if (is_array($template)) {
+                    return $template[$key] ?? $default;
+                }
 
-        return is_numeric($val) ? (int) $val : 2;
+                if ($template instanceof ArrayAccess && isset($template[$key])) {
+                    return $template[$key];
+                }
+
+                return $default;
+            };
+
+            $id = (string) ($extract('id') ?? '');
+            $title = (string) ($extract('display_name') ?: $extract('name') ?: 'Template');
+            $body = (string) ($extract('body') ?: $extract('content') ?: '');
+            $category = $extract('category');
+
+            $badgeText = (string) ($extract('badge') ?? '');
+            $colorName = 'gray';
+
+            if ($category instanceof TemplateCategoryEnum) {
+                $badgeText = $category->getLabel();
+                $colorName = $category->getColor();
+            } elseif (is_string($category) && $category !== '') {
+                $case = TemplateCategoryEnum::tryFrom(strtolower($category));
+
+                if ($case !== null) {
+                    $badgeText = $case->getLabel();
+                    $colorName = $case->getColor();
+                } elseif ($badgeText === '') {
+                    $badgeText = ucfirst($category);
+                }
+            }
+
+            $badgeClasses = match ($colorName) {
+                'success' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200',
+                'warning' => 'bg-amber-100 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200',
+                'info' => 'bg-sky-100 text-sky-800 dark:bg-sky-900/70 dark:text-sky-200',
+                'danger' => 'bg-red-100 text-red-800 dark:bg-red-900/70 dark:text-red-200',
+                default => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
+            };
+
+            $placeholders = $extract('variable_placeholder', []);
+            $variableCount = $extract('variable_count');
+
+            if (blank($variableCount)) {
+                $variableCount = is_array($placeholders) ? count($placeholders) : 0;
+            }
+
+            return [
+                'id' => $id,
+                'title' => $title,
+                'body' => Str::limit($body, 140),
+                'badge' => $badgeText,
+                'badge_classes' => $badgeClasses,
+                'variable_count' => (int) $variableCount,
+                'search_text' => Str::lower("{$title} {$body} {$badgeText}"),
+            ];
+        }, $this->getTemplates());
+
+        return array_values($cards);
     }
 }

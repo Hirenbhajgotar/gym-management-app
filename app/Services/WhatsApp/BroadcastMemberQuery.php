@@ -38,9 +38,18 @@ class BroadcastMemberQuery
             $query->where('id', (int) $memberId);
         }
 
-        $membershipTypes = self::normalizeValues($filters['membership_type'] ?? null);
+        /** @var array<int, string> $suppliedMembershipTypes */
+        $suppliedMembershipTypes = array_map(
+            static fn (mixed $value): string => is_scalar($value) ? (string) $value : '',
+            self::normalizeValues($filters['membership_type'] ?? null),
+        );
+        $membershipTypes = array_values(array_intersect($suppliedMembershipTypes, ['active', 'inactive']));
 
-        if ($membershipTypes !== []) {
+        if ($suppliedMembershipTypes !== [] && $membershipTypes === []) {
+            // Values were supplied but none are recognised; do not widen the
+            // audience by silently dropping the constraint.
+            $query->whereRaw('1 = 0');
+        } elseif ($membershipTypes !== []) {
             $query->where(function (Builder $query) use ($membershipTypes): void {
                 foreach ($membershipTypes as $membershipType) {
                     $query->orWhere(function (Builder $nested) use ($membershipType): void {

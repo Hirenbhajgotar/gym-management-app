@@ -34,28 +34,30 @@
             </h3>
         </div>
 
-        @forelse ($excludedMembers as $member)
+        @if ($excludedMembers->isNotEmpty())
             <ul class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <li class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-gray-900 sm:flex-row sm:items-center sm:justify-between">
-                    <span class="text-sm text-gray-700 dark:text-gray-200">{{ $member->name }}</span>
+                @foreach ($excludedMembers as $member)
+                    <li class="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-gray-900 sm:flex-row sm:items-center sm:justify-between">
+                        <span class="text-sm text-gray-700 dark:text-gray-200">{{ $member->name }}</span>
 
-                    <button
-                        type="button"
-                        wire:click="restoreMember({{ $member->id }})"
-                        class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400 dark:hover:bg-primary-500/10 dark:focus-visible:ring-primary-400"
-                    >
-                        <x-filament::icon
-                            icon="heroicon-o-arrow-uturn-left"
-                            class="h-4 w-4"
-                        />
-                        Restore
-                    </button>
-                </li>
+                        <button
+                            type="button"
+                            wire:click="restoreMember({{ $member->id }})"
+                            class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400 dark:hover:bg-primary-500/10 dark:focus-visible:ring-primary-400"
+                        >
+                            <x-filament::icon
+                                icon="heroicon-o-arrow-uturn-left"
+                                class="h-4 w-4"
+                            />
+                            Restore
+                        </button>
+                    </li>
+                @endforeach
             </ul>
-        @empty
+        @else
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
                 No recipients are excluded. Use Remove on a row to exclude someone.
             </p>
-        @endforelse
+        @endif
     </div>
 </div>

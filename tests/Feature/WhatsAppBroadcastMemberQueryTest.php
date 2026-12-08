@@ -175,6 +175,24 @@ final class WhatsAppBroadcastMemberQueryTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_matches_nothing_when_membership_validity_values_are_unknown(): void
+    {
+        $gym = Gym::factory()->create();
+        $active = $this->createMember($gym, ['membership_end' => now()->addMonth()]);
+        $this->createMember($gym, ['membership_end' => now()->subDay()]);
+
+        $this->assertSameMemberIds(
+            [],
+            BroadcastMemberQuery::build($gym->id, ['membership_type' => ['bogus']])->get(),
+        );
+
+        $this->assertSameMemberIds(
+            [$active->id],
+            BroadcastMemberQuery::build($gym->id, ['membership_type' => ['bogus', 'active']])->get(),
+        );
+    }
+
+    #[Test]
     public function it_returns_only_the_selected_member_in_single_member_mode(): void
     {
         $gym = Gym::factory()->create();

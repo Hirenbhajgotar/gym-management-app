@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
+use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -264,6 +265,79 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->assertSee('Schedule: Send now')
             ->assertSee('Required Credits: 2')
             ->assertSee('Excluded: 1 recipient(s)');
+    }
+
+    #[Test]
+    public function it_always_shows_the_excluded_count_even_when_zero(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $this->template->id,
+                'schedule_type' => 'now',
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->set('excludedMemberIds', [])
+            ->mountAction('sendBroadcastAction')
+            ->assertSee('Excluded: 0 recipient(s)');
+    }
+
+    #[Test]
+    public function it_labels_an_unscheduled_later_broadcast_clearly(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $this->template->id,
+                'schedule_type' => 'later',
+                'scheduled_at' => null,
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->mountAction('sendBroadcastAction')
+            ->assertSee('Schedule: not set')
+            ->assertDontSee('Scheduled for not set');
+    }
+
+    #[Test]
+    public function it_does_not_use_a_template_belonging_to_another_gym_in_the_summary(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::SELF_MANAGED,
+        ]);
+
+        $otherGym = Gym::factory()->create();
+        $foreignTemplate = WhatsAppTemplate::query()->create([
+            'gym_id' => $otherGym->id,
+            'name' => 'foreign_template',
+            'display_name' => 'Other Gym Secret',
+            'body' => 'Secret body',
+            'category' => TemplateCategoryEnum::MARKETING,
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $foreignTemplate->id,
+                'schedule_type' => 'now',
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->mountAction('sendBroadcastAction')
+            ->assertSee('Template: Not selected')
+            ->assertDontSee('Other Gym Secret')
+            ->assertDontSee('$0.01');
     }
 
     #[Test]
