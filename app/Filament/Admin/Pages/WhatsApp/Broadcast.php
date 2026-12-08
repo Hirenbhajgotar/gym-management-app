@@ -146,6 +146,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         $this->data = [
             'broadcast_mode' => 'filter',
+            'selected_member_id' => null,
             'template_id' => '',
             'variables' => [],
             'schedule_type' => 'now',
@@ -170,6 +171,11 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $this->resetValidation();
     }
 
+    private function isSingleMemberMode(): bool
+    {
+        return ($this->data['broadcast_mode'] ?? 'filter') === 'member';
+    }
+
     /**
      * Single source of truth for Recipient selection. The count, recipient
      * table and dispatch path all resolve members through this query.
@@ -178,10 +184,54 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      */
     private function getRecipientQuery(): Builder
     {
+        if ($this->isSingleMemberMode()) {
+            /** @var mixed $memberId */
+            $memberId = $this->data['selected_member_id'] ?? null;
+
+            return BroadcastMemberQuery::build($this->getGymId(), [
+                'member_id' => filled($memberId) && is_scalar($memberId) ? (int) $memberId : 0,
+            ]);
+        }
+
         /** @var array<string, mixed> $filters */
         $filters = (array) ($this->data['filters'] ?? []);
 
         return BroadcastMemberQuery::build($this->getGymId(), $filters);
+    }
+
+    /**
+     * Resolve the single selected member into the authoritative recipient IDs
+     * and count. The eligibility guards live in BroadcastMemberQuery, so the
+     * summary and the eventual dispatch list cannot drift apart.
+     */
+    private function resolveSingleMember(): void
+    {
+        /** @var array<int, int> $ids */
+        $ids = array_map(
+            fn (int $id): int => $id,
+            $this->getRecipientQuery()->pluck('id')->toArray(),
+        );
+
+        $this->selectedMemberIds = $ids;
+        $this->targetCount = count($ids);
+        $this->filtersApplied = $this->targetCount > 0;
+    }
+
+    private function applySingleMember(): void
+    {
+        if (blank($this->data['selected_member_id'] ?? null)) {
+            throw ValidationException::withMessages([
+                'data.selected_member_id' => 'Member selection required: Please select a member before applying.',
+            ]);
+        }
+
+        $this->resolveSingleMember();
+
+        if ($this->targetCount === 0) {
+            throw ValidationException::withMessages([
+                'data.selected_member_id' => 'The selected member is not eligible for WhatsApp broadcasts.',
+            ]);
+        }
     }
 
     public function getFilteredMemberCount(): int
@@ -192,6 +242,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     public function applyFilters(): void
     {
         $this->resetValidation();
+
+        if ($this->isSingleMemberMode()) {
+            $this->applySingleMember();
+
+            return;
+        }
 
         $filters = $this->data['filters'] ?? [];
         $activeFilters = array_filter((array) $filters, fn ($value) => filled($value));
@@ -249,6 +305,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         $this->data['broadcast_mode'] = $mode;
+        $this->data['selected_member_id'] = null;
         $this->selectedMemberIds = [];
         $this->excludedMemberIds = [];
         $this->targetCount = 0;
@@ -275,6 +332,21 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     ->default('filter')
                                     ->live()
                                     ->afterStateUpdated(fn (?string $state) => $this->switchMode((string) $state)),
+
+                                Select::make('selected_member_id')
+                                    ->label('Select Member')
+                                    ->searchable()
+                                    ->options(function (): array {
+                                        /** @var array<int, string> $options */
+                                        $options = BroadcastMemberQuery::build($this->getGymId(), [])
+                                            ->pluck('name', 'id')
+                                            ->toArray();
+
+                                        return $options;
+                                    })
+                                    ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'member')
+                                    ->live()
+                                    ->afterStateUpdated(fn () => $this->resolveSingleMember()),
 
                                 Group::make()
                                     ->schema([

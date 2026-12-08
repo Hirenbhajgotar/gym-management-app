@@ -173,4 +173,53 @@ final class WhatsAppBroadcastMemberQueryTest extends WhatsAppSetupTestCase
             ])->get(),
         );
     }
+
+    #[Test]
+    public function it_returns_only_the_selected_member_in_single_member_mode(): void
+    {
+        $gym = Gym::factory()->create();
+        $plan = MembershipPlan::factory()->create(['gym_id' => $gym->id]);
+
+        $chosen = $this->createMember($gym, ['gym_membership_plan_id' => $plan->id]);
+        $this->createMember($gym, ['gym_membership_plan_id' => $plan->id]);
+        $this->createMember($gym);
+
+        $this->assertSameMemberIds(
+            [$chosen->id],
+            BroadcastMemberQuery::build($gym->id, ['member_id' => $chosen->id])->get(),
+        );
+
+        $this->assertSameMemberIds(
+            [$chosen->id],
+            BroadcastMemberQuery::build($gym->id, [
+                'member_id' => $chosen->id,
+                'plans' => [$plan->id],
+            ])->get(),
+        );
+    }
+
+    #[Test]
+    public function it_holds_the_eligibility_guard_when_a_member_id_is_supplied_directly(): void
+    {
+        $gym = Gym::factory()->create();
+        $otherGym = Gym::factory()->create();
+
+        $eligible = $this->createMember($gym);
+        $optedOut = $this->createMember($gym, ['allow_whatsapp_marketing' => false]);
+        $phoneLess = $this->createMember($gym, ['phone' => '']);
+        $archived = $this->createMember($gym, ['is_archived' => true]);
+        $fromOtherGym = $this->createMember($otherGym);
+
+        $this->assertSameMemberIds(
+            [$eligible->id],
+            BroadcastMemberQuery::build($gym->id, ['member_id' => $eligible->id])->get(),
+        );
+
+        foreach ([$optedOut, $phoneLess, $archived, $fromOtherGym] as $ineligible) {
+            $this->assertSameMemberIds(
+                [],
+                BroadcastMemberQuery::build($gym->id, ['member_id' => $ineligible->id])->get(),
+            );
+        }
+    }
 }
