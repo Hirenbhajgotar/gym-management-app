@@ -40,3 +40,13 @@ gha-creds-*.json
 # scanner and the deploy build never have to walk it.
 graphify-out/
 .ua/
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
