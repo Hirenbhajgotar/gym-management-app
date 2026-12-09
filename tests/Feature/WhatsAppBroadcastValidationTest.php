@@ -350,7 +350,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         ]);
 
         $this->createTestPage()
-            ->assertSee("Today's Quota")
+            ->assertSee("Today's quota", escape: false)
             ->assertSee('Next broadcast available')
             ->assertDontSee('⏱');
     }

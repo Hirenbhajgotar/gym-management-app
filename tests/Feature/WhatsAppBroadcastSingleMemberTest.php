@@ -79,15 +79,15 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
-    public function it_shows_the_member_picker_only_in_single_member_mode(): void
+    public function it_shows_the_member_picker_only_in_selected_members_mode(): void
     {
         $page = $this->createTestPage();
 
-        $page->assertDontSee('Select Member');
+        $page->assertDontSee('Select Members');
 
         $page->fillForm(['broadcast_mode' => 'member']);
 
-        $page->assertSee('Select Member');
+        $page->assertSee('Select Members');
     }
 
     #[Test]
@@ -100,7 +100,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $page->fillForm([
             'broadcast_mode' => 'member',
-            'selected_member_id' => $chosen->id,
+            'selected_member_ids' => [$chosen->id],
         ]);
         $page->call('applyFilters');
 
@@ -111,6 +111,26 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
             ->assertSeeText('Total Recipients')
             ->assertSeeText('Required Credits')
             ->assertSeeText('1');
+    }
+
+    #[Test]
+    public function it_selects_multiple_eligible_members_as_recipients(): void
+    {
+        $first = $this->createMember(['name' => 'First Selected']);
+        $second = $this->createMember(['name' => 'Second Selected']);
+        $this->createMember(['name' => 'Not Selected']);
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'broadcast_mode' => 'member',
+            'selected_member_ids' => [$first->id, $second->id],
+        ]);
+        $page->call('applyFilters');
+
+        $page->assertHasNoFormErrors()
+            ->assertSet('filtersApplied', true)
+            ->assertSet('targetCount', 2)
+            ->assertSet('selectedMemberIds', [$first->id, $second->id]);
     }
 
     #[Test]
@@ -134,10 +154,10 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page->fillForm(['broadcast_mode' => 'member']);
 
         foreach ([$optedOut, $phoneLess, $archived, $fromOtherGym] as $ineligible) {
-            $page->fillForm(['selected_member_id' => $ineligible->id]);
+            $page->fillForm(['selected_member_ids' => [$ineligible->id]]);
             $page->call('applyFilters');
 
-            $page->assertHasFormErrors(['selected_member_id'])
+            $page->assertHasFormErrors(['selected_member_ids'])
                 ->assertSet('targetCount', 0)
                 ->assertSet('selectedMemberIds', []);
         }
@@ -151,7 +171,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
 
         $page = $this->createTestPage();
         $page->fillForm(['broadcast_mode' => 'member']);
-        $page->set('data.selected_member_id', $chosen->id);
+        $page->set('data.selected_member_ids', [$chosen->id]);
 
         $page->assertSet('targetCount', 1)
             ->assertSet('selectedMemberIds', [$chosen->id]);
@@ -190,7 +210,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $page->fillForm([
             'broadcast_mode' => 'member',
-            'selected_member_id' => $member->id,
+            'selected_member_ids' => [$member->id],
             'template_id' => $template->id,
             'schedule_type' => 'now',
         ]);
@@ -198,7 +218,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page->call('sendBroadcast')->assertNotified('Broadcast Started!');
 
         self::assertNotNull($captured);
-        self::assertSame(['member_id' => $member->id], $captured['data']['filters']);
+        self::assertSame(['member_ids' => [$member->id]], $captured['data']['filters']);
         self::assertContains($member->id, $captured['ids']);
         self::assertNotSame([], $captured['ids']);
     }
@@ -211,10 +231,10 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $page->fillForm(['broadcast_mode' => 'member']);
         $page->call('excludeMember', $chosen->id);
-        $page->fillForm(['selected_member_id' => $chosen->id]);
+        $page->fillForm(['selected_member_ids' => [$chosen->id]]);
 
         $page->call('applyFilters')
-            ->assertHasFormErrors(['selected_member_id'])
+            ->assertHasFormErrors(['selected_member_ids'])
             ->assertSet('targetCount', 0);
     }
 
@@ -226,7 +246,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $page->fillForm([
             'broadcast_mode' => 'member',
-            'selected_member_id' => $chosen->id,
+            'selected_member_ids' => [$chosen->id],
         ]);
         $page->call('applyFilters');
         $page->assertSet('targetCount', 1);
@@ -234,7 +254,7 @@ final class WhatsAppBroadcastSingleMemberTest extends WhatsAppSetupTestCase
         $page->fillForm(['broadcast_mode' => 'filter']);
 
         $page->assertSet('data.broadcast_mode', 'filter')
-            ->assertSet('data.selected_member_id', null)
+            ->assertSet('data.selected_member_ids', [])
             ->assertSet('selectedMemberIds', [])
             ->assertSet('targetCount', 0)
             ->assertHasNoFormErrors();

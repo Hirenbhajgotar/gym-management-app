@@ -217,6 +217,38 @@ final class WhatsAppBroadcastMemberQueryTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_returns_multiple_selected_members_in_selected_members_mode(): void
+    {
+        $gym = Gym::factory()->create();
+
+        $first = $this->createMember($gym);
+        $second = $this->createMember($gym);
+        $notSelected = $this->createMember($gym);
+        $optedOut = $this->createMember($gym, ['allow_whatsapp_marketing' => false]);
+
+        $this->assertSameMemberIds(
+            [$first->id, $second->id],
+            BroadcastMemberQuery::build($gym->id, [
+                'member_ids' => [$first->id, $second->id],
+            ])->get(),
+        );
+
+        $this->assertSameMemberIds(
+            [],
+            BroadcastMemberQuery::build($gym->id, [
+                'member_ids' => [$optedOut->id],
+            ])->get(),
+        );
+
+        $this->assertNotContains(
+            $notSelected->id,
+            BroadcastMemberQuery::build($gym->id, [
+                'member_ids' => [$first->id, $second->id],
+            ])->pluck('id')->all(),
+        );
+    }
+
+    #[Test]
     public function it_holds_the_eligibility_guard_when_a_member_id_is_supplied_directly(): void
     {
         $gym = Gym::factory()->create();

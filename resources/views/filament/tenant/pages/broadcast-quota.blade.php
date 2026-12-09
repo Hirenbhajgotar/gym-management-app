@@ -6,8 +6,8 @@
 
 <div class="flex items-center gap-4">
     <div class="flex items-center gap-2">
-        <span class="text-sm text-gray-600 dark:text-gray-400">Today&#039;s Quota:</span>
-        <span class="font-bold {{ $statusClasses }}">{{ $remaining }}/2 remaining</span>
+        <span class="text-sm text-gray-600 dark:text-gray-400">Today's quota:</span>
+        <span class="font-bold {{ $statusClasses }}">{{ $remaining }}/{{ $limit }} remaining</span>
     </div>
 </div>
 

@@ -8,9 +8,9 @@
     :component="$getFieldWrapperView()"
     :field="$field"
 >
-    <div class="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-200 dark:border-gray-700 dark:bg-gray-900">
+    <div class="mx-auto w-full max-w-sm overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-200 dark:border-white/10 dark:bg-gray-900">
         @if (! empty($data['has_template']))
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800/70">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 px-4 py-3 dark:border-white/10 dark:bg-gray-800/70">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:bg-sky-900/70 dark:text-sky-200">
                         {{ $data['category_label'] ?? 'General' }}
@@ -45,12 +45,12 @@
                 <!-- WhatsApp Message Bubble (Top Aligned in Mobile Chat Screen) -->
                 <div class="relative z-10 w-full max-w-[92%] self-start rounded-lg rounded-tl-none border border-black/5 bg-white px-3.5 py-3 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] dark:border-white/5 dark:bg-[#202c33] sm:max-w-[88%]">
                     <!-- Message Body Text -->
-                    <div class="whitespace-pre-wrap break-words text-xs font-normal leading-[1.5] text-[#111b21] dark:text-gray-100 sm:text-sm">
+                    <div class="whitespace-pre-wrap break-words text-xs font-normal leading-[1.5] text-[#111b21] dark:text-[#e9edef] sm:text-sm">
                         {{ $data['resolved_body'] }}
                     </div>
 
                     <!-- Timestamp & Blue Double Tick Icon -->
-                    <div class="mt-1.5 flex items-center justify-end gap-1 text-xs font-light text-[#667781] dark:text-gray-400">
+                    <div class="mt-1.5 flex items-center justify-end gap-1 text-xs font-light text-[#667781] dark:text-[#8696a0]">
                         <span>{{ now()->format('h:i A') }}</span>
                         <svg class="h-3.5 w-3.5 fill-current text-[#53bdeb]" viewBox="0 0 16 15">
                             <path d="M15.01 3.316l-.478-.372a.365.365 0 0 0-.51.063L8.666 9.879a.32.32 0 0 1-.484.033l-.358-.325a.319.319 0 0 0-.484.032l-.378.483a.418.418 0 0 0 .036.541l1.32 1.266c.143.14.361.125.484-.033l6.272-8.048a.366.366 0 0 0-.064-.512zm-4.1 0l-.478-.372a.365.365 0 0 0-.51.063L4.566 9.879a.32.32 0 0 1-.484.033L1.891 7.769a.366.366 0 0 0-.515.006l-.423.433a.364.364 0 0 0 .006.514l3.258 3.185c.143.14.361.125.484-.033l6.272-8.048a.366.366 0 0 0-.063-.51z"/>
@@ -64,7 +64,7 @@
                         <p class="text-xs font-bold text-gray-700 dark:text-gray-200">Variable mapping</p>
 
                         @foreach ($data['variable_mappings'] as $mapping)
-                            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200/80 bg-white/90 px-2.5 py-2 text-xs dark:border-gray-600 dark:bg-gray-800/90">
+                            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200/80 bg-white/90 px-2.5 py-2 text-xs dark:border-white/10 dark:bg-gray-800/90">
                                 <span class="rounded bg-gray-100 px-1.5 py-0.5 font-mono font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-100">{{ '{' . $mapping['key'] . '}' }}</span>
                                 <span class="font-medium text-gray-800 dark:text-gray-100">{{ $mapping['label'] }}</span>
                                 <span class="text-gray-500 dark:text-gray-400">{{ $mapping['source_label'] }}</span>

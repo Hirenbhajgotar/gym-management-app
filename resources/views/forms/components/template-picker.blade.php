@@ -36,7 +36,7 @@
                 x-model="search"
                 placeholder="Search templates"
                 autocomplete="off"
-                class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 hover:border-emerald-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-emerald-500 dark:focus:border-emerald-400"
+                class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 hover:border-emerald-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-white/10 dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400 dark:hover:border-emerald-500 dark:focus:border-emerald-400"
             />
 
             <p class="text-xs text-gray-600 dark:text-gray-300">
@@ -60,7 +60,7 @@
                         type="button"
                         aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
                         @click="$wire.set('{{ $statePath }}', @js($card['id']))"
-                        class="group flex h-full w-full min-w-0 flex-col gap-3 rounded-xl border p-4 text-left shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-gray-900 {{ $isSelected ? 'border-emerald-500 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950/60' : ($hasError ? 'border-red-400 bg-red-50/60 dark:border-red-500 dark:bg-red-950/30' : 'border-gray-200 bg-white hover:border-emerald-400 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-emerald-500') }}"
+                        class="group flex h-full w-full min-w-0 flex-col gap-3 rounded-xl border p-4 text-left shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-emerald-400 dark:focus-visible:ring-offset-gray-900 {{ $isSelected ? 'border-emerald-500 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950/60' : ($hasError ? 'border-red-400 bg-red-50/60 dark:border-red-500 dark:bg-red-950/30' : 'border-gray-200 bg-white hover:border-emerald-400 dark:border-white/10 dark:bg-gray-900 dark:hover:border-emerald-500') }}"
                     >
                         <div class="flex w-full items-center justify-between gap-2">
                             @if ($card['badge'] !== '')
@@ -83,7 +83,7 @@
                         </h4>
 
                         @if ($card['body'] !== '')
-                            <p class="w-full min-w-0 break-words rounded-lg border border-gray-200/80 bg-white/80 p-3 text-xs leading-relaxed text-gray-700 dark:border-gray-700/60 dark:bg-gray-900/70 dark:text-gray-200">
+                            <p class="w-full min-w-0 break-words rounded-lg border border-gray-200/80 bg-white/80 p-3 text-xs leading-relaxed text-gray-700 dark:border-white/10 dark:bg-gray-900/70 dark:text-gray-200">
                                 {{ $card['body'] }}
                             </p>
                         @endif
@@ -108,7 +108,7 @@
             <div
                 x-show="visibleCount === 0"
                 x-cloak
-                class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-gray-600 dark:bg-gray-900/60"
+                class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-white/10 dark:bg-gray-900/60"
             >
                 <x-filament::icon icon="heroicon-o-magnifying-glass" class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400" aria-hidden="true" />
                 <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">No templates match your search</p>

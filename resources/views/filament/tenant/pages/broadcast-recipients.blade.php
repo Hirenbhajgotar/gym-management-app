@@ -15,13 +15,29 @@
         </div>
 
         <span class="text-xs text-gray-500 dark:text-gray-400">
-            Search the list or remove a recipient without changing your filters.
+            Search the list, or remove someone without changing the audience.
         </span>
     </div>
 
-    <div class="w-full overflow-x-auto">
-        {{ $this->table }}
-    </div>
+    @if ($this->targetCount > 0)
+        <div class="w-full overflow-x-auto">
+            {{ $this->table }}
+        </div>
+    @else
+        <div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-white/10 dark:bg-gray-900/60">
+            <x-filament::icon
+                icon="heroicon-o-user-group"
+                class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400"
+                aria-hidden="true"
+            />
+            <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-200">
+                No recipients yet
+            </p>
+            <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                Apply filters or select members to see recipients.
+            </p>
+        </div>
+    @endif
 
     <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-white/5">
         <div class="flex items-center gap-2">
@@ -43,13 +59,23 @@
                         <button
                             type="button"
                             wire:click="restoreMember({{ $member->id }})"
-                            class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-primary-400 dark:hover:bg-primary-500/10 dark:focus-visible:ring-primary-400"
+                            wire:loading.attr="disabled,aria-busy"
+                            wire:target="restoreMember({{ $member->id }})"
+                            class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-primary-600 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-wait disabled:opacity-60 dark:text-primary-400 dark:hover:bg-primary-500/10 dark:focus-visible:ring-primary-400"
                         >
-                            <x-filament::icon
-                                icon="heroicon-o-arrow-uturn-left"
-                                class="h-4 w-4"
-                            />
-                            Restore
+                            <span wire:loading.remove wire:target="restoreMember({{ $member->id }})" class="inline-flex items-center gap-1">
+                                <x-filament::icon
+                                    icon="heroicon-o-arrow-uturn-left"
+                                    class="h-4 w-4"
+                                    aria-hidden="true"
+                                />
+                                Restore
+                            </span>
+
+                            <span wire:loading wire:target="restoreMember({{ $member->id }})" class="inline-flex items-center gap-1">
+                                <x-filament::loading-indicator class="h-4 w-4" />
+                                Restoring...
+                            </span>
                         </button>
                     </li>
                 @endforeach

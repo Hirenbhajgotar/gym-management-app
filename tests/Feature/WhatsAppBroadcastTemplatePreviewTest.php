@@ -118,7 +118,7 @@ final class WhatsAppBroadcastTemplatePreviewTest extends WhatsAppSetupTestCase
 
         $this->createTestPage()
             ->assertSee('Manage Templates')
-            ->assertDontSee('Selected')
+            ->assertDontSeeHtml('>Selected</span>')
             ->fillForm(['template_id' => $template->id])
             ->assertSet('data.template_id', $template->id)
             ->assertSee('Selected')

@@ -102,6 +102,20 @@ final class WhatsAppBroadcastRecipientModalTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_shows_no_members_before_an_audience_is_applied(): void
+    {
+        $first = $this->createMember(['name' => 'Should Not Appear One']);
+        $second = $this->createMember(['name' => 'Should Not Appear Two']);
+
+        $page = $this->createTestPage();
+
+        $page->mountAction('viewRecipients')
+            ->assertSeeText('Total recipients: 0')
+            ->assertSeeText('Apply filters or select members to see recipients.')
+            ->assertCanNotSeeTableRecords([$first, $second]);
+    }
+
+    #[Test]
     public function it_removes_a_recipient_from_the_table_and_reduces_the_count(): void
     {
         $removed = $this->createMember(['name' => 'Removed Member']);
@@ -110,10 +124,13 @@ final class WhatsAppBroadcastRecipientModalTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $this->applyFilterRecipients($page);
 
+        $page->assertSet('targetCount', 2)
+            ->assertTableActionVisible('removeRecipient', $removed);
+
         $page->callTableAction('removeRecipient', $removed)
+            ->assertSet('excludedMemberIds', [$removed->id])
             ->assertSet('targetCount', 1)
-            ->assertSet('selectedMemberIds', [$kept->id])
-            ->assertSet('excludedMemberIds', [$removed->id]);
+            ->assertSet('selectedMemberIds', [$kept->id]);
 
         $page->mountAction('viewRecipients')
             ->assertCanSeeTableRecords([$kept])
@@ -160,7 +177,8 @@ final class WhatsAppBroadcastRecipientModalTest extends WhatsAppSetupTestCase
             ->assertSet('targetCount', 2)
             ->assertSet('excludedMemberIds', [])
             ->assertSeeText('Total recipients: 2')
-            ->assertSeeText('Excluded (0)');
+            ->assertSeeText('Excluded (0)')
+            ->assertCanSeeTableRecords([$restored]);
     }
 
     #[Test]
@@ -203,7 +221,7 @@ final class WhatsAppBroadcastRecipientModalTest extends WhatsAppSetupTestCase
         $page = $this->createTestPage();
         $page->fillForm([
             'broadcast_mode' => 'member',
-            'selected_member_id' => $chosen->id,
+            'selected_member_ids' => [$chosen->id],
         ])->call('applyFilters')->assertHasNoFormErrors();
 
         $page->call('excludeMember', $chosen->id)

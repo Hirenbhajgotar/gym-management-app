@@ -15,10 +15,11 @@ class BroadcastMemberQuery
      *
      * Values inside one filter are combined with OR, while different filters
      * are combined with AND. Scalar values remain supported for callers that
-     * still pass a single value. A `member_id` filter narrows the audience to
-     * one member for Single member mode. Eligibility (marketing consent, not
-     * archived), the gym scope and a non-empty phone are always applied,
-     * including when a member id is supplied directly.
+     * still pass a single value. A `member_ids` filter narrows the audience to
+     * the selected members for Selected members mode, while `member_id`
+     * remains supported for single-id callers. Eligibility (marketing consent,
+     * not archived), the gym scope and a non-empty phone are always applied,
+     * including when member ids are supplied directly.
      *
      * @param  array<string, mixed>  $filters
      * @return Builder<GymMember>
@@ -31,6 +32,15 @@ class BroadcastMemberQuery
             ->whereNotNull('phone')
             ->where('phone', '!=', '')
             ->orderBy('id');
+
+        $memberIds = array_map(
+            static fn (mixed $value): int => is_scalar($value) ? (int) $value : 0,
+            self::normalizeValues($filters['member_ids'] ?? null),
+        );
+
+        if ($memberIds !== []) {
+            $query->whereIn('id', $memberIds);
+        }
 
         $memberId = $filters['member_id'] ?? null;
 

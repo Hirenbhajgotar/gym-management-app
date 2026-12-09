@@ -2,14 +2,21 @@
     <div class="space-y-6">
         {{ $this->form }}
 
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <div class="flex flex-col items-stretch gap-2 sm:items-end">
+            <div class="flex justify-end">
+                {{ $this->getAction('sendBroadcastAction') }}
+            </div>
+
             @if (blank($this->data['template_id'] ?? null) || $this->targetCount === 0)
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {{ $this->getSendBlockedGuidance() }}
+                <p class="flex items-start justify-start gap-2 text-left text-sm font-medium text-amber-600 dark:text-amber-400 sm:justify-end sm:text-right">
+                    <x-filament::icon
+                        icon="heroicon-o-exclamation-triangle"
+                        class="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>{{ $this->getSendBlockedGuidance() }}</span>
                 </p>
             @endif
-
-            {{ $this->getAction('sendBroadcastAction') }}
         </div>
     </div>
 

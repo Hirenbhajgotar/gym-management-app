@@ -124,7 +124,7 @@ final class WhatsAppBroadcastIdentityTest extends WhatsAppSetupTestCase
             ->assertSet('filtersApplied', false)
             ->assertHasNoFormErrors()
             ->assertSee('Audience filter')
-            ->assertSee('Single member');
+            ->assertSee('Selected members');
 
         $page->fillForm(['broadcast_mode' => 'filter']);
 
