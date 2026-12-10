@@ -16,6 +16,7 @@ use App\Models\MembershipPlan;
 use App\Models\Trainer;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\BroadcastMemberQuery;
 use App\Services\WhatsApp\BroadcastOrchestrator;
@@ -36,7 +37,6 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Split;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -92,11 +92,18 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     /** @var array<int, int> */
     public array $excludedMemberIds = [];
 
+    public ?int $lastBroadcastId = null;
+
     protected BroadcastOrchestrator $broadcastOrchestrator;
 
-    public function boot(BroadcastOrchestrator $broadcastOrchestrator): void
+    protected BroadcastRateLimiter $broadcastRateLimiter;
+
+    private ?bool $sendBlockedCache = null;
+
+    public function boot(BroadcastOrchestrator $broadcastOrchestrator, BroadcastRateLimiter $broadcastRateLimiter): void
     {
         $this->broadcastOrchestrator = $broadcastOrchestrator;
+        $this->broadcastRateLimiter = $broadcastRateLimiter;
     }
 
     public function mount(): void
@@ -131,6 +138,19 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->approved()
             ->isActive()
             ->get();
+    }
+
+    #[Computed]
+    public function lastBroadcast(): ?WhatsAppBroadcast
+    {
+        if (! $this->lastBroadcastId) {
+            return null;
+        }
+
+        return WhatsAppBroadcast::query()
+            ->where('gym_id', $this->getGymId())
+            ->with('template')
+            ->find($this->lastBroadcastId);
     }
 
     private function initializeForm(): void
@@ -264,7 +284,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         if (blank($selectedMemberIds)) {
             throw ValidationException::withMessages([
-                'data.selected_member_ids' => 'Member selection required: Please select at least one member before applying.',
+                'data.selected_member_ids' => 'Select at least one member before applying.',
             ]);
         }
 
@@ -278,12 +298,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
             if ($excludedSelection !== []) {
                 throw ValidationException::withMessages([
-                    'data.selected_member_ids' => 'The selected members are excluded. Restore them or choose different members.',
+                    'data.selected_member_ids' => 'Those members are excluded. Restore them or pick different members.',
                 ]);
             }
 
             throw ValidationException::withMessages([
-                'data.selected_member_ids' => 'The selected members are not eligible for WhatsApp broadcasts.',
+                'data.selected_member_ids' => 'These members are not eligible for WhatsApp broadcasts.',
             ]);
         }
     }
@@ -307,7 +327,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         if (blank($activeFilters)) {
             throw ValidationException::withMessages([
-                'data.filters.plans' => 'Audience Filtering required: Please select at least one filter before applying.',
+                'data.broadcast_mode' => 'Select at least one audience filter, then apply.',
             ]);
         }
 
@@ -315,7 +335,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
         if ($this->targetCount === 0) {
             throw ValidationException::withMessages([
-                'data.filters.plans' => '0 members match the selected criteria. Please adjust your filters.',
+                'data.broadcast_mode' => 'No members match these filters. Adjust or clear them.',
             ]);
         }
 
@@ -342,9 +362,6 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         /** @var Form $form */
         $form = $this->form;
         $form->fill($this->data);
-        // $this->resetTableSearch();
-        // $this->resetTable();
-        // $this->targetCount = $this->getAllMemberCount();
         $this->targetCount = 0;
         $this->selectedMemberIds = [];
         $this->flushCachedTableRecords();
@@ -466,263 +483,298 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         return PageAction::make('sendBroadcastAction')
             ->label('Send Broadcast')
-            ->icon('heroicon-o-paper-airplane')
-            ->color('primary')
+            ->icon(fn (): string => $this->isSendBlocked() ? 'heroicon-o-lock-closed' : 'heroicon-o-paper-airplane')
+            ->color(fn (): string => $this->isSendBlocked() ? 'gray' : 'primary')
             ->requiresConfirmation()
-            ->disabled(fn (): bool => blank($this->data['template_id'] ?? null) || $this->targetCount === 0)
-            ->tooltip(fn (): ?string => blank($this->data['template_id'] ?? null) || $this->targetCount === 0
-                ? $this->getSendBlockedGuidance()
-                : null)
+            ->disabled(fn (): bool => $this->isSendBlocked())
             ->modalHeading('Confirm Broadcast Dispatch')
-            ->modalDescription(fn (): string => $this->getBroadcastSummary())
-            ->modalSubmitActionLabel('Yes, Send Broadcast')
+            ->modalDescription(fn (): ?string => null)
+            ->modalContent(fn () => view('filament.tenant.pages.broadcast-confirmation', $this->getBroadcastConfirmationData()))
+            ->modalSubmitActionLabel(fn (): string => ($this->data['schedule_type'] ?? 'now') === 'later' ? 'Schedule Broadcast' : 'Send Broadcast Now')
             ->visible(fn (): bool => ! config('services.twilio.use_sandbox'))
+            ->extraAttributes(['class' => 'w-full'])
             ->action(function (): void {
                 $this->sendBroadcast();
             });
+    }
+
+    public function isSendBlocked(): bool
+    {
+        if ($this->sendBlockedCache !== null) {
+            return $this->sendBlockedCache;
+        }
+
+        if (blank($this->data['template_id'] ?? null) || $this->targetCount === 0) {
+            return $this->sendBlockedCache = true;
+        }
+
+        if (! $this->broadcastRateLimiter->canSend($this->getGymId())) {
+            return $this->sendBlockedCache = true;
+        }
+
+        return $this->sendBlockedCache = ! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits();
+    }
+
+    private function hasEnoughCredits(): bool
+    {
+        $credit = $this->getMessageCredit();
+
+        return $credit !== null && $credit->canSendMessage($this->targetCount);
     }
 
     public function form(Form $form): Form
     {
         return $form
             ->schema([
-                Split::make([
-                    Section::make([
-                        Section::make('Audience Filtering')
-                            ->icon('heroicon-o-funnel')
-                            ->description('Pick a mode, then narrow the audience or choose members directly.')
-                            ->schema([
-                                Radio::make('broadcast_mode')
-                                    ->label('Audience Mode')
-                                    ->options([
-                                        'filter' => 'Audience filter',
-                                        'member' => 'Selected members',
-                                    ])
-                                    ->default('filter')
-                                    ->live()
-                                    ->afterStateUpdated(fn (?string $state) => $this->switchMode((string) $state)),
-
-                                Select::make('selected_member_ids')
-                                    ->label('Select Members')
-                                    ->multiple()
-                                    ->searchable()
-                                    ->options(function (): array {
-                                        /** @var array<int, string> $options */
-                                        $options = BroadcastMemberQuery::build($this->getGymId(), [])
-                                            ->pluck('name', 'id')
-                                            ->toArray();
-
-                                        return $options;
-                                    })
-                                    ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'member')
-                                    ->live()
-                                    ->afterStateUpdated(fn () => $this->recomputeSelectedMembers()),
-
-                                Group::make()
-                                    ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'filter')
-                                    ->schema([
-                                        Grid::make(2)
-                                            ->schema([
-                                                Select::make('filters.plans')
-                                                    ->label('Membership Plan')
-                                                    ->multiple()
-                                                    ->options(fn () => MembershipPlan::query()->where('gym_id', $this->getGymId())->isActive()->pluck('name', 'id')),
-
-                                                Select::make('filters.trainers')
-                                                    ->label('Trainer')
-                                                    ->multiple()
-                                                    ->options(fn () => Trainer::query()->where('gym_id', $this->getGymId())->pluck('name', 'id')),
-                                            ]),
-
-                                        Grid::make(2)
-                                            ->schema([
-                                                Select::make('filters.membership_type')
-                                                    ->label('Active / Inactive')
-                                                    ->multiple()
-                                                    ->options([
-                                                        'active' => 'Active (Membership Valid)',
-                                                        'inactive' => 'Inactive (Membership Expired)',
-                                                    ]),
-
-                                                Select::make('filters.payment_status')
-                                                    ->label('Payment Status')
-                                                    ->multiple()
-                                                    ->options([
-                                                        'pending' => 'Pending',
-                                                        'completed' => 'Completed',
-                                                        'failed' => 'Failed',
-                                                        'expired' => 'Expired',
-                                                    ]),
-                                            ]),
-
-                                        Grid::make(2)
-                                            ->schema([
-                                                Actions::make([
-                                                    Action::make('clearFilters')
-                                                        ->label('Clear Filters')
-                                                        ->color('gray')
-                                                        ->icon('heroicon-o-x-mark')
-                                                        ->action(fn () => $this->clearFilters()),
-
-                                                    Action::make('updateFilters')
-                                                        ->label('Apply Filters')
-                                                        ->icon('heroicon-o-funnel')
-                                                        ->action(fn () => $this->updatedFilters()),
-                                                ]),
-                                            ]),
-                                    ]),
-                            ]),
-
-                        Grid::make(['default' => 1, 'sm' => 2])
-                            ->schema([
-                                SummaryStatCard::make('')
-                                    ->icon('heroicon-o-user-group')
-                                    ->color('success')
-                                    ->stats(function (): string {
-                                        $count = count($this->selectedMemberIds);
-
-                                        return 'Total Recipients: ' . number_format($count) . ' | ' . $this->getBillingSummary($count);
-                                    }),
-
-                                Placeholder::make('view_recipients')
-                                    ->hiddenLabel()
-                                    ->content(fn (): HtmlString => new HtmlString(
-                                        view('filament.tenant.pages.broadcast-view-recipients')->render(),
-                                    )),
-                            ]),
-
-                        Section::make('Template Selection')
-                            ->icon('heroicon-o-squares-2x2')
-                            ->description('Approved templates only. Variables resolve in the preview before sending.')
-                            ->headerActions([
-                                Action::make('manageTemplates')
-                                    ->label('Manage Templates')
-                                    ->icon('heroicon-o-arrow-top-right-on-square')
-                                    ->iconPosition(IconPosition::Before)
-                                    ->color('success')
-                                    ->link()
-                                    ->url(WhatsAppTemplateResource::getUrl())
-                                    ->openUrlInNewTab()
-                                    ->extraAttributes([
-                                        'onclick' => 'window.open(this.href, \'_blank\'); return false;',
-                                    ]),
-                            ])
-                            ->schema(function () {
-                                if (blank($this->templates)) {
-                                    return [
-                                        Placeholder::make('no_templates')
-                                            ->hiddenLabel()
-                                            ->content(fn (): HtmlString => new HtmlString(
-                                                view('filament.tenant.pages.broadcast-no-templates')->render(),
-                                            )),
-                                    ];
-                                }
-
-                                return [
-                                    TemplatePicker::make('template_id')
-                                        ->options($this->templates)
-                                        ->searchable()
-                                        ->required()
+                Grid::make(['default' => 1, 'lg' => 3])
+                    ->extraAttributes(['class' => 'wa-broadcast-layout'])
+                    ->schema([
+                        Group::make([
+                            Section::make('Audience Filtering')
+                                ->icon('heroicon-o-funnel')
+                                ->description('Pick a mode, then narrow the audience or choose members directly.')
+                                ->schema([
+                                    Radio::make('broadcast_mode')
+                                        ->label('Audience Mode')
+                                        ->options([
+                                            'filter' => 'Audience filter',
+                                            'member' => 'Selected members',
+                                        ])
+                                        ->default('filter')
                                         ->live()
-                                        ->afterStateUpdated(fn () => $this->updateTemplatePreview()),
-                                ];
-                            }),
+                                        ->afterStateUpdated(fn (?string $state) => $this->switchMode((string) $state)),
 
-                        Radio::make('schedule_type')
-                            ->label('')
-                            ->required()
-                            ->options([
-                                'now' => 'Send Now',
-                                'later' => 'Schedule for Later',
-                            ])
-                            ->default('now')
-                            ->inline()
-                            ->inlineLabel(false)
-                            ->live(),
+                                    Select::make('selected_member_ids')
+                                        ->label('Select Members')
+                                        ->multiple()
+                                        ->searchable()
+                                        ->options(function (): array {
+                                            /** @var array<int, string> $options */
+                                            $options = BroadcastMemberQuery::build($this->getGymId(), [])
+                                                ->pluck('name', 'id')
+                                                ->toArray();
 
-                        DateTimePicker::make('scheduled_at')
-                            ->label('Schedule Date & Time')
-                            ->visible(fn (callable $get) => $get('schedule_type') === 'later')
-                            ->minDate(now())
-                            ->required(fn (callable $get) => $get('schedule_type') === 'later'),
-                    ]),
-                    Section::make([
-                        // Rate Limit Quota Display
-                        Section::make('Broadcast Quota')
-                            ->schema([
-                                Placeholder::make('quota_info')
-                                    ->label('')
-                                    ->content(function (): HtmlString {
-                                        $gymId = $this->getGymId();
+                                            return $options;
+                                        })
+                                        ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'member')
+                                        ->live()
+                                        ->afterStateUpdated(fn () => $this->recomputeSelectedMembers()),
 
-                                        $rateLimiter = resolve(BroadcastRateLimiter::class);
+                                    Group::make()
+                                        ->visible(fn (Get $get): bool => $get('broadcast_mode') === 'filter')
+                                        ->schema([
+                                            Grid::make(2)
+                                                ->schema([
+                                                    Select::make('filters.plans')
+                                                        ->label('Membership Plan')
+                                                        ->multiple()
+                                                        ->options(fn () => MembershipPlan::query()->where('gym_id', $this->getGymId())->isActive()->pluck('name', 'id')),
 
-                                        $quota = $rateLimiter->getQuota($gymId);
+                                                    Select::make('filters.trainers')
+                                                        ->label('Trainer')
+                                                        ->multiple()
+                                                        ->options(fn () => Trainer::query()->where('gym_id', $this->getGymId())->pluck('name', 'id')),
+                                                ]),
 
-                                        $remaining = $quota['remaining'];
+                                            Grid::make(2)
+                                                ->schema([
+                                                    Select::make('filters.membership_type')
+                                                        ->label('Active / Inactive')
+                                                        ->multiple()
+                                                        ->options([
+                                                            'active' => 'Active (Membership Valid)',
+                                                            'inactive' => 'Inactive (Membership Expired)',
+                                                        ]),
 
-                                        /** @var WhatsAppBroadcast|null $lastBroadcast */
-                                        $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
-                                            ->excludingTerminalStatuses()
-                                            ->latest()
-                                            ->first();
+                                                    Select::make('filters.payment_status')
+                                                        ->label('Payment Status')
+                                                        ->multiple()
+                                                        ->options([
+                                                            'pending' => 'Pending',
+                                                            'completed' => 'Completed',
+                                                            'failed' => 'Failed',
+                                                            'expired' => 'Expired',
+                                                        ]),
+                                                ]),
 
-                                        $minutesLeft = null;
-                                        if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
-                                            $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
-                                            $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
-                                        }
+                                            Grid::make(2)
+                                                ->schema([
+                                                    Actions::make([
+                                                        Action::make('clearFilters')
+                                                            ->label('Clear Filters')
+                                                            ->color('gray')
+                                                            ->icon('heroicon-o-x-mark')
+                                                            ->action(fn () => $this->clearFilters()),
 
-                                        return new HtmlString(
-                                            view('filament.tenant.pages.broadcast-quota', [
-                                                'remaining' => is_int($remaining) ? $remaining : 0,
-                                                'limit' => (int) ($quota['limit'] ?? 0),
-                                                'minutesLeft' => $minutesLeft,
-                                            ])->render(),
-                                        );
-                                    }),
-                            ])
-                            ->compact(),
+                                                        Action::make('updateFilters')
+                                                            ->label('Apply Filters')
+                                                            ->icon('heroicon-o-funnel')
+                                                            ->color('gray')
+                                                            ->action(fn () => $this->updatedFilters()),
+                                                    ]),
+                                                ]),
+                                        ]),
+                                ]),
 
-                        Section::make('Template Preview')
-                            ->schema([
-                                TemplatePreview::make('template_preview')
-                                    ->template(fn () => $this->getSelectedTemplate())
-                                    ->sampleContext(fn (): array => [
-                                        'custom' => $this->data['variables'] ?? [],
-                                    ])
-                                    ->live(),
-                            ])
-                            ->compact(),
+                            Section::make('Template Selection')
+                                ->icon('heroicon-o-squares-2x2')
+                                ->description('Approved templates only. Variables resolve in the preview before sending.')
+                                ->headerActions([
+                                    Action::make('manageTemplates')
+                                        ->label('Manage Templates')
+                                        ->icon('heroicon-o-arrow-top-right-on-square')
+                                        ->iconPosition(IconPosition::Before)
+                                        ->color('success')
+                                        ->link()
+                                        ->url(WhatsAppTemplateResource::getUrl())
+                                        ->openUrlInNewTab()
+                                        ->extraAttributes([
+                                            'onclick' => 'window.open(this.href, \'_blank\'); return false;',
+                                        ]),
+                                ])
+                                ->schema(function () {
+                                    if (blank($this->templates)) {
+                                        return [
+                                            Placeholder::make('no_templates')
+                                                ->hiddenLabel()
+                                                ->content(fn (): HtmlString => new HtmlString(
+                                                    view('filament.tenant.pages.broadcast-no-templates')->render(),
+                                                )),
+                                        ];
+                                    }
 
-                        Section::make('Template Variables')
-                            ->visible(function (): bool {
-                                $template = $this->getSelectedTemplate();
+                                    return [
+                                        TemplatePicker::make('template_id')
+                                            ->options($this->templates)
+                                            ->searchable()
+                                            ->required()
+                                            ->live()
+                                            ->afterStateUpdated(fn () => $this->updateTemplatePreview()),
+                                    ];
+                                }),
 
-                                return $template !== null && WhatsAppVariableResolver::hasCustomVariables($template);
-                            })
-                            ->schema(function (): array {
-                                $template = $this->getSelectedTemplate();
-                                if (! $template) {
-                                    return [];
-                                }
-                                $customVars = WhatsAppVariableResolver::getCustomVariables($template);
-                                $fields = [];
-                                foreach ($customVars as $varKey => $info) {
-                                    $label = $info['placeholder'];
-                                    $placeholder = $info['example'];
-                                    $fields[] = TextInput::make("variables.{$varKey}")
-                                        ->label($label)
-                                        ->placeholder($placeholder)
+                            Section::make('Schedule')
+                                ->icon('heroicon-o-clock')
+                                ->schema([
+                                    Radio::make('schedule_type')
+                                        ->label('Send timing')
                                         ->required()
-                                        ->live();
-                                }
+                                        ->options([
+                                            'now' => 'Send Now',
+                                            'later' => 'Schedule for Later',
+                                        ])
+                                        ->default('now')
+                                        ->inline()
+                                        ->inlineLabel(false)
+                                        ->live(),
 
-                                return $fields;
-                            })
-                            ->compact(),
-                    ])->grow(false),
-                ]),
+                                    DateTimePicker::make('scheduled_at')
+                                        ->label('Schedule Date & Time')
+                                        ->visible(fn (callable $get) => $get('schedule_type') === 'later')
+                                        ->minDate(now())
+                                        ->required(fn (callable $get) => $get('schedule_type') === 'later'),
+                                ]),
+                        ])->columnSpan(['default' => 1, 'lg' => 2]),
+
+                        Group::make([
+                            Grid::make(1)
+                                ->schema([
+                                    SummaryStatCard::make('')
+                                        ->icon('heroicon-o-user-group')
+                                        ->color('success')
+                                        ->stats(fn (): array => $this->getSummaryStats(count($this->selectedMemberIds))),
+
+                                    Placeholder::make('view_recipients')
+                                        ->hiddenLabel()
+                                        ->content(fn (): HtmlString => new HtmlString(
+                                            view('filament.tenant.pages.broadcast-view-recipients')->render(),
+                                        )),
+                                ]),
+
+                            // Rate Limit Quota Display
+                            Section::make('Broadcast Quota')
+                                ->schema([
+                                    Placeholder::make('quota_info')
+                                        ->label('')
+                                        ->content(function (): HtmlString {
+                                            $gymId = $this->getGymId();
+
+                                            $rateLimiter = resolve(BroadcastRateLimiter::class);
+
+                                            $quota = $rateLimiter->getQuota($gymId);
+
+                                            $remaining = $quota['remaining'];
+
+                                            /** @var WhatsAppBroadcast|null $lastBroadcast */
+                                            $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
+                                                ->excludingTerminalStatuses()
+                                                ->latest()
+                                                ->first();
+
+                                            $minutesLeft = null;
+                                            if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
+                                                $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
+                                                $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
+                                            }
+
+                                            return new HtmlString(
+                                                view('filament.tenant.pages.broadcast-quota', [
+                                                    'remaining' => is_int($remaining) ? $remaining : 0,
+                                                    'limit' => (int) ($quota['limit'] ?? 0),
+                                                    'minutesLeft' => $minutesLeft,
+                                                ])->render(),
+                                            );
+                                        }),
+                                ])
+                                ->compact(),
+
+                            Section::make('Template Preview')
+                                ->schema([
+                                    TemplatePreview::make('template_preview')
+                                        ->template(fn () => $this->getSelectedTemplate())
+                                        ->sampleContext(fn (): array => [
+                                            'custom' => $this->data['variables'] ?? [],
+                                        ])
+                                        ->live(),
+                                ])
+                                ->compact(),
+
+                            Section::make('Template Variables')
+                                ->visible(function (): bool {
+                                    $template = $this->getSelectedTemplate();
+
+                                    return $template !== null && WhatsAppVariableResolver::hasCustomVariables($template);
+                                })
+                                ->schema(function (): array {
+                                    $template = $this->getSelectedTemplate();
+                                    if (! $template) {
+                                        return [];
+                                    }
+                                    $customVars = WhatsAppVariableResolver::getCustomVariables($template);
+                                    $fields = [];
+                                    foreach ($customVars as $varKey => $info) {
+                                        $label = $info['placeholder'];
+                                        $placeholder = $info['example'];
+                                        $fields[] = TextInput::make("variables.{$varKey}")
+                                            ->label($label)
+                                            ->placeholder($placeholder)
+                                            ->required()
+                                            ->live();
+                                    }
+
+                                    return $fields;
+                                })
+                                ->compact(),
+
+                            Placeholder::make('send_action')
+                                ->hiddenLabel()
+                                ->content(fn (): HtmlString => new HtmlString(
+                                    view('filament.tenant.pages.broadcast-send-action')->render(),
+                                )),
+                        ])
+                            ->columnSpan(['default' => 1, 'lg' => 1])
+                            ->extraAttributes(['class' => 'wa-broadcast-rail']),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -796,33 +848,161 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     }
 
     /**
+     * Build the summary card stats. Self-managed accounts pay Meta directly, so
+     * they see an INR estimate of Meta's per-message cost; app-billed accounts
+     * see the credits required and their prepaid wallet balance.
+     *
+     * @return array<int, array{label: string, value: string}>
+     */
+    private function getSummaryStats(int $count): array
+    {
+        $stats = [
+            ['label' => 'Total Recipients', 'value' => number_format($count)],
+        ];
+
+        $hasTemplate = filled($this->data['template_id'] ?? null);
+
+        if (! $hasTemplate || $count === 0) {
+            $isSelfManaged = $this->isSelfManagedBilling();
+
+            $stats[] = [
+                'label' => $isSelfManaged ? 'Expected Cost' : 'Required Credits',
+                'value' => '—',
+            ];
+
+            if (! $isSelfManaged) {
+                $credit = $this->getMessageCredit();
+                $remaining = (int) ($credit?->remaining_credits ?? 0);
+                $balance = (float) ($credit?->getBalance() ?? 0.0);
+
+                $stats[] = [
+                    'label' => 'Wallet (' . number_format($remaining) . ' credits)',
+                    'value' => $this->formatInr($balance),
+                ];
+            }
+
+            return $stats;
+        }
+
+        if ($this->isSelfManagedBilling()) {
+            $stats[] = [
+                'label' => 'Expected Cost',
+                'value' => $this->formatInr($this->getSelfManagedCost($count), approx: true),
+            ];
+            $stats[] = [
+                'label' => 'Rate (' . $this->getSelectedCategoryLabel() . ')',
+                'value' => $this->formatInr($this->getPerMessageCostInr()) . '/msg',
+            ];
+
+            return $stats;
+        }
+
+        $credit = $this->getMessageCredit();
+        $remaining = (int) ($credit?->remaining_credits ?? 0);
+        $balance = (float) ($credit?->getBalance() ?? 0.0);
+
+        $stats[] = [
+            'label' => 'Required Credits',
+            'value' => number_format($count),
+        ];
+        $stats[] = [
+            'label' => 'Wallet (' . number_format($remaining) . ' credits)',
+            'value' => $this->formatInr($balance),
+        ];
+
+        return $stats;
+    }
+
+    private function isSelfManagedBilling(): bool
+    {
+        return WhatsAppAccount::query()
+            ->where('gym_id', $this->getGymId())
+            ->selfManageBillingMode()
+            ->exists();
+    }
+
+    private function getMessageCredit(): ?WhatsAppMessageCredit
+    {
+        return WhatsAppMessageCredit::query()
+            ->where('gym_id', $this->getGymId())
+            ->first();
+    }
+
+    private function getSelfManagedCost(int $count): float
+    {
+        return $count * $this->getPerMessageCostInr();
+    }
+
+    private function getPerMessageCostInr(): float
+    {
+        /** @var mixed $category */
+        $category = $this->getSelectedTemplate()?->category;
+
+        $perMessageCostUsd = WhatsAppBillingService::getCategoryPerMessageCost(
+            $category instanceof TemplateCategoryEnum || is_string($category) ? $category : null,
+        );
+
+        return $perMessageCostUsd * $this->getUsdToInrRate();
+    }
+
+    private function getSelectedCategoryLabel(): string
+    {
+        $category = $this->getSelectedTemplate()?->category;
+
+        return $category instanceof TemplateCategoryEnum ? $category->getLabel() : 'Utility';
+    }
+
+    private function getCreditPriceInr(): float
+    {
+        return (float) ($this->getMessageCredit()?->selling_price_per_msg ?? 0.0);
+    }
+
+    private function getUsdToInrRate(): float
+    {
+        $rate = (float) config('services.twilio.exchange_rate', 90.0);
+
+        return $rate > 0 ? $rate : 90.0;
+    }
+
+    private function formatInr(float $amount, bool $approx = false): string
+    {
+        return ($approx ? '≈ ' : '') . '₹' . number_format($amount, 2);
+    }
+
+    /**
      * Shared billing line so the summary card and the confirmation modal
      * cannot show different cost or credit figures for the same audience.
      */
     private function getBillingSummary(int $count): string
     {
-        $isSelfManaged = WhatsAppAccount::query()
-            ->where('gym_id', $this->getGymId())
-            ->selfManageBillingMode()
-            ->exists();
+        $hasTemplate = filled($this->data['template_id'] ?? null);
 
-        if (! $isSelfManaged) {
-            return 'Required Credits: ' . number_format($count);
+        if (! $hasTemplate || $count === 0) {
+            return 'Select a template and audience to see the cost.';
         }
 
-        /** @var mixed $category */
-        $category = $this->getSelectedTemplate()?->category;
+        if ($this->isSelfManagedBilling()) {
+            return 'This send costs ' . $this->formatInr($this->getSelfManagedCost($count), approx: true)
+                . ' (' . number_format($count) . ' × ' . $this->formatInr($this->getPerMessageCostInr())
+                . ' ' . strtolower($this->getSelectedCategoryLabel()) . ', paid to Meta).';
+        }
 
-        $perMessageCost = WhatsAppBillingService::getCategoryPerMessageCost(
-            $category instanceof TemplateCategoryEnum || is_string($category) ? $category : null,
-        );
-        $expectedCost = $count * $perMessageCost;
+        $credit = $this->getMessageCredit();
+        $available = (int) ($credit?->remaining_credits ?? 0);
+        $price = $this->getCreditPriceInr();
+        $usedCost = $count * $price;
+        $left = max(0, $available - $count);
+        $leftCost = $left * $price;
 
-        $costFormatted = $expectedCost > 0 && $expectedCost < 0.01
-            ? number_format($expectedCost, 3)
-            : number_format($expectedCost, 2);
+        $sentence = 'This send uses ' . number_format($count) . ' of your ' . number_format($available) . ' credits';
 
-        return 'Expected Cost: $' . $costFormatted;
+        if ($price > 0) {
+            $sentence .= ' (' . $this->formatInr($usedCost) . '). ' . number_format($left) . ' credits (' . $this->formatInr($leftCost) . ') left.';
+        } else {
+            $sentence .= '. ' . number_format($left) . ' credits left.';
+        }
+
+        return $sentence;
     }
 
     /**
@@ -841,14 +1021,44 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Select an approved template to enable sending.';
         }
 
+        if (! $hasRecipients) {
+            return 'Add at least one recipient by applying audience filters or selecting members.';
+        }
+
+        $gymId = $this->getGymId();
+        $quota = $this->broadcastRateLimiter->getQuota($gymId);
+        $remaining = (int) ($quota['remaining'] ?? 0);
+
+        if ($remaining <= 0) {
+            $used = (int) ($quota['used'] ?? 0);
+            $limit = (int) ($quota['limit'] ?? 0);
+
+            return 'Daily broadcast limit reached (' . number_format($used) . ' of ' . number_format($limit) . ' used). You can send again tomorrow.';
+        }
+
+        $cooldown = $this->broadcastRateLimiter->getCooldown($gymId);
+
+        if ($cooldown !== null) {
+            return 'Please wait ' . number_format($cooldown) . ' more minute(s) before sending another broadcast (minimum 1 hour between sends).';
+        }
+
+        if (! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits()) {
+            $credit = $this->getMessageCredit();
+            $available = (int) ($credit?->remaining_credits ?? 0);
+
+            return 'Insufficient credits: this send needs ' . number_format($this->targetCount) . ' and your wallet has ' . number_format($available) . '.';
+        }
+
         return 'Add at least one recipient by applying audience filters or selecting members.';
     }
 
     /**
-     * Human-readable summary rendered in the send confirmation modal. Billing
-     * comes from getBillingSummary() so it matches the summary card exactly.
+     * Data for the send confirmation modal. Built from the same recipient,
+     * billing and schedule state as the summary rail so the two cannot drift.
+     *
+     * @return array{recipients: string, excluded: string, template: string, schedule: string, billing: string, is_now: bool}
      */
-    public function getBroadcastSummary(): string
+    public function getBroadcastConfirmationData(): array
     {
         $template = $this->getSelectedTemplate();
 
@@ -860,18 +1070,14 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             $templateLabel .= ' (' . $template->category->getLabel() . ')';
         }
 
-        $lines = [
-            'Recipients: ' . number_format($this->targetCount),
-            'Template: ' . $templateLabel,
-            'Schedule: ' . $this->getScheduleSummary(),
-            $this->getBillingSummary($this->targetCount),
+        return [
+            'recipients' => number_format($this->targetCount),
+            'excluded' => number_format(count($this->excludedMemberIds)),
+            'template' => $templateLabel,
+            'schedule' => $this->getScheduleSummary(),
+            'billing' => $this->getBillingSummary($this->targetCount),
+            'is_now' => ($this->data['schedule_type'] ?? 'now') !== 'later',
         ];
-
-        $excludedCount = count($this->excludedMemberIds);
-
-        $lines[] = 'Excluded: ' . number_format($excludedCount) . ' recipient(s)';
-
-        return implode(' · ', $lines);
     }
 
     private function getScheduleSummary(): string
@@ -886,7 +1092,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Not scheduled yet';
         }
 
-        return 'Scheduled for ' . Carbon::parse($scheduledAt)->format('M d, Y g:i A');
+        return Carbon::parse($scheduledAt)->format('M d, Y g:i A');
     }
 
     public function sendBroadcast(): void
@@ -898,7 +1104,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                 ->danger()
                 ->send();
 
-            $this->addError('data.filters.plans', 'Please add at least one recipient before sending a broadcast.');
+            $this->addError('data.broadcast_mode', 'Add at least one recipient by applying audience filters or selecting members.');
 
             return;
         }
@@ -951,7 +1157,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                 ->success()
                 ->send();
 
-            $this->initializeForm();
+            $this->lastBroadcastId = $broadcast->id;
+            $this->flushCachedTableRecords();
 
         } catch (Exception $e) {
             Notification::make()
@@ -960,6 +1167,16 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                 ->danger()
                 ->send();
         }
+    }
+
+    /**
+     * Leave the post-send summary and return to the composer with the same
+     * audience and template still selected.
+     */
+    public function sendAnother(): void
+    {
+        $this->lastBroadcastId = null;
+        $this->flushCachedTableRecords();
     }
 
     protected function getGymId(): int

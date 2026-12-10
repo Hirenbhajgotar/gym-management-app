@@ -113,7 +113,7 @@ final class WhatsAppBroadcastIdentityTest extends WhatsAppSetupTestCase
             ],
         ]);
         $page->call('applyFilters');
-        $page->assertHasFormErrors(['filters.plans']);
+        $page->assertHasFormErrors(['broadcast_mode']);
 
         $page->fillForm(['broadcast_mode' => 'member']);
 

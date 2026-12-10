@@ -125,7 +125,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [])
             ->set('targetCount', 0)
             ->call('sendBroadcast')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -148,7 +148,8 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [$member->id])
             ->set('targetCount', 1)
             ->call('sendBroadcast')
-            ->assertNotified('Broadcast Started!');
+            ->assertNotified('Broadcast Started!')
+            ->assertSeeText('Send another');
     }
 
     #[Test]
@@ -164,7 +165,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
                 ],
             ])
             ->call('applyFilters')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -177,7 +178,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
                 ],
             ])
             ->call('applyFilters')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -260,11 +261,11 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         $page->set('excludedMemberIds', [3]);
 
         $page->mountAction('sendBroadcastAction')
-            ->assertSee('Recipients: 2')
-            ->assertSee('Template: Test Template')
-            ->assertSee('Schedule: Send now')
-            ->assertSee('Required Credits: 2')
-            ->assertSee('Excluded: 1 recipient(s)');
+            ->assertSeeText('Recipients: 2')
+            ->assertSeeText('Template: Test Template')
+            ->assertSeeText('Schedule: Send now')
+            ->assertSeeText('This send uses 2 of your 100 credits')
+            ->assertSeeText('Excluded: 1 recipient(s)');
     }
 
     #[Test]
@@ -284,7 +285,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [1])
             ->set('excludedMemberIds', [])
             ->mountAction('sendBroadcastAction')
-            ->assertSee('Excluded: 0 recipient(s)');
+            ->assertSeeText('Excluded: 0 recipient(s)');
     }
 
     #[Test]
@@ -304,7 +305,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('targetCount', 1)
             ->set('selectedMemberIds', [1])
             ->mountAction('sendBroadcastAction')
-            ->assertSee('Schedule: not set')
+            ->assertSeeText('Schedule: Not scheduled yet')
             ->assertDontSee('Scheduled for not set');
     }
 
@@ -335,7 +336,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('targetCount', 1)
             ->set('selectedMemberIds', [1])
             ->mountAction('sendBroadcastAction')
-            ->assertSee('Template: Not selected')
+            ->assertSeeText('Template: Not selected')
             ->assertDontSee('Other Gym Secret')
             ->assertDontSee('$0.01');
     }
@@ -353,5 +354,57 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->assertSee("Today's quota", escape: false)
             ->assertSee('Next broadcast available')
             ->assertDontSee('⏱');
+    }
+
+    #[Test]
+    public function it_blocks_send_when_the_daily_quota_is_exhausted(): void
+    {
+        WhatsAppBroadcast::factory()->count(2)->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Daily broadcast limit reached');
+    }
+
+    #[Test]
+    public function it_blocks_send_when_credits_are_insufficient(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        WhatsAppMessageCredit::query()
+            ->where('gym_id', $this->gym->id)
+            ->update(['remaining_credits' => 1]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 2)
+            ->set('selectedMemberIds', [1, 2])
+            ->assertSeeText('Insufficient credits');
+    }
+
+    #[Test]
+    public function it_blocks_send_during_the_hourly_cooldown(): void
+    {
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Please wait');
     }
 }

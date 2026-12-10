@@ -206,6 +206,7 @@ final class WhatsAppBroadcastAudienceFiltersTest extends WhatsAppSetupTestCase
             ->assertSet('targetCount', 2)
             ->assertSeeText('Total Recipients')
             ->assertSeeText('Required Credits')
+            ->assertSeeText('Wallet')
             ->assertSeeText('2');
     }
 
@@ -241,7 +242,7 @@ final class WhatsAppBroadcastAudienceFiltersTest extends WhatsAppSetupTestCase
         $page->assertHasNoFormErrors()
             ->assertSet('targetCount', 2)
             ->assertSeeText('Expected Cost')
-            ->assertSeeText('0.02');
+            ->assertSeeText('₹1.80');
     }
 
     #[Test]
@@ -255,11 +256,11 @@ final class WhatsAppBroadcastAudienceFiltersTest extends WhatsAppSetupTestCase
         ]);
         $page->call('applyFilters');
 
-        $page->assertHasFormErrors(['filters.plans'])
+        $page->assertHasFormErrors(['broadcast_mode'])
             ->assertSet('targetCount', 0)
             ->assertSet('selectedMemberIds', [])
             ->assertSet('filtersApplied', false)
-            ->assertSeeText('0 members match the selected criteria');
+            ->assertSeeText('No members match these filters');
     }
 
     #[Test]

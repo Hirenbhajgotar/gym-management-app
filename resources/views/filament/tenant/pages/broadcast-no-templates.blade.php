@@ -1,4 +1,4 @@
-<div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-white/10 dark:bg-gray-900/60">
+<div class="mt-3 rounded-xl border border-dashed border-gray-300 bg-white px-6 py-8 text-center dark:border-white/10 dark:bg-gray-900">
     <x-filament::icon
         icon="heroicon-o-squares-2x2"
         class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400"

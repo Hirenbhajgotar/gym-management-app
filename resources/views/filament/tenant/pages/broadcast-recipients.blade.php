@@ -2,7 +2,7 @@
     $excludedMembers = $this->getExcludedMembers();
 @endphp
 
-<div class="space-y-4">
+<div class="flex flex-col gap-4">
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2">
             <x-filament::icon
@@ -14,9 +14,11 @@
             </span>
         </div>
 
-        <span class="text-xs text-gray-500 dark:text-gray-400">
-            Search the list, or remove someone without changing the audience.
-        </span>
+        @if ($this->targetCount > 0)
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+                Search the list, or remove someone without changing the audience.
+            </span>
+        @endif
     </div>
 
     @if ($this->targetCount > 0)
@@ -24,7 +26,7 @@
             {{ $this->table }}
         </div>
     @else
-        <div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-white/10 dark:bg-gray-900/60">
+        <div class="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-8 text-center dark:border-white/10 dark:bg-gray-900">
             <x-filament::icon
                 icon="heroicon-o-user-group"
                 class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400"
@@ -82,7 +84,7 @@
             </ul>
         @else
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                No recipients are excluded. Use Remove on a row to exclude someone.
+                {{ $this->targetCount > 0 ? 'No recipients are excluded. Use Remove on a row to exclude someone.' : 'Excluded recipients will appear here.' }}
             </p>
         @endif
     </div>

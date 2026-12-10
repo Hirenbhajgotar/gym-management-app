@@ -1,34 +1,28 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        {{ $this->form }}
+    <style>
+        @media (min-width: 1024px) {
+            .wa-broadcast-layout {
+                align-items: start;
+            }
 
-        <div class="flex flex-col items-stretch gap-2 sm:items-end">
-            <div class="flex justify-end">
-                {{ $this->getAction('sendBroadcastAction') }}
-            </div>
+            .wa-broadcast-rail {
+                position: sticky;
+                top: 5rem;
+                align-self: start;
+                max-height: calc(100vh - 6rem);
+                overflow-y: auto;
+                padding-right: 0.25rem;
+            }
+        }
+    </style>
 
-            @if (blank($this->data['template_id'] ?? null) || $this->targetCount === 0)
-                <p class="flex items-start justify-start gap-2 text-left text-sm font-medium text-amber-600 dark:text-amber-400 sm:justify-end sm:text-right">
-                    <x-filament::icon
-                        icon="heroicon-o-exclamation-triangle"
-                        class="mt-0.5 h-4 w-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span>{{ $this->getSendBlockedGuidance() }}</span>
-                </p>
-            @endif
-        </div>
+    <div class="flex flex-col gap-6">
+        @if ($this->lastBroadcast)
+            @include('filament.tenant.pages.broadcast-sent-summary', ['broadcast' => $this->lastBroadcast])
+        @else
+            {{ $this->form }}
+        @endif
     </div>
-
-    @push('scripts')
-        <script>
-            document.addEventListener('livewire:init', () => {
-                Livewire.on('broadcast-sent', (event) => {
-                    // You can add confetti or other success animations here
-                });
-            });
-        </script>
-    @endpush
 
     <x-filament-actions::modals />
 </x-filament-panels::page>
