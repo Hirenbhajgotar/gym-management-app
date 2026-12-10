@@ -60,6 +60,10 @@ _Avoid_: member filter, segmentation rule, filtering criteria
 A gym member chosen to receive a WhatsApp broadcast, either by an audience filter or by individual selection. A recipient removed from the audience stays excluded until the audience is reset or its filters change.
 _Avoid_: target member, selected member, filtered member
 
+**Audience mode**:
+The choice between an audience filter and a hand picked set of members for a broadcast. Switching modes clears the other mode's recipients, filters and exclusions.
+_Avoid_: recipient mode, target mode, selection type
+
 **Delivery status**:
 The provider-reported state of an accepted WhatsApp message: sent, delivered, read, failed or undelivered. It moves forward only, a read receipt implies delivery, and failure ends the sequence.
 _Avoid_: message state, callback status, receipt
