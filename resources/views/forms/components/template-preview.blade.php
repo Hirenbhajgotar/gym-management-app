@@ -10,7 +10,7 @@
     .wa-preview-header { border-color: #e5e7eb; background-color: #f9fafb; }
     .dark .wa-preview-header { border-color: rgba(255, 255, 255, 0.1); background-color: rgba(39, 39, 42, 0.7); }
 
-    .wa-preview-surface { background-color: #efeae2; border: 1px solid #e5e7eb; border-radius: 1rem; }
+    .wa-preview-surface { background-color: #efeae2; border: 1px solid #e5e7eb; border-radius: 1rem; min-height: 24rem; }
     .dark .wa-preview-surface { background-color: #0b141a; border-color: rgba(255, 255, 255, 0.1); }
 
     .wa-preview-wallpaper { opacity: 0.16; }
@@ -22,7 +22,7 @@
     .wa-preview-meta { color: #667781; }
     .dark .wa-preview-meta { color: #8696a0; }
 
-    .wa-preview-empty { border-color: rgba(0, 0, 0, 0.05); background-color: rgba(255, 255, 255, 0.9); color: #374151; }
+    .wa-preview-empty { border-color: rgba(0, 0, 0, 0.05); background-color: rgba(255, 255, 255, 0.9); color: #374151; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
     .dark .wa-preview-empty { border-color: rgba(255, 255, 255, 0.05); background-color: rgba(32, 44, 51, 0.9); color: #e5e7eb; }
 
     .wa-preview-chip { border-color: rgba(0, 0, 0, 0.08); background-color: rgba(255, 255, 255, 0.9); }
@@ -73,8 +73,7 @@
             </div>
         @endif
 
-        <!-- WhatsApp Screen / Wallpaper Area (420px height, justify-start for top-aligned messages) -->
-        <div class="wa-preview-surface relative flex min-h-96 flex-col items-start justify-start overflow-hidden p-4 sm:p-5">
+        <div class="wa-preview-surface relative flex flex-col items-start justify-start overflow-hidden p-4 sm:p-5">
             <!-- WhatsApp Doodle Wallpaper Overlay (Local & Network Fallback) -->
             <div class="wa-preview-wallpaper pointer-events-none absolute inset-0 bg-repeat bg-center"
                  style="background-image: url('{{ asset('images/whatsapp-bg.png') }}'), url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); background-size: 400px;">
@@ -120,7 +119,7 @@
                 @endif
             @else
                 <!-- Empty State Card (Vertically & Horizontally Centered inside Chat Screen) -->
-                <div class="wa-preview-empty relative z-10 mx-auto my-auto w-11/12 self-center rounded-xl p-5 text-center shadow-sm backdrop-blur-xs">
+                <div class="wa-preview-empty relative z-10 mx-auto my-auto w-11/12 self-center rounded-xl p-5 text-center shadow-sm">
                     <x-filament::icon icon="heroicon-o-chat-bubble-left-right" class="mx-auto h-6 w-6 text-gray-500 dark:text-gray-400" aria-hidden="true" />
                     <p class="mt-2 text-sm leading-snug">
                         Select a template to preview how it will look to your members.

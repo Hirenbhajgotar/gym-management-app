@@ -39,6 +39,17 @@ DB_HOST=127.0.0.1 DB_PORT=3307 DB_USERNAME=root DB_PASSWORD=root \
 
 `phpunit.xml` forces `DB_DATABASE=gym_app_test`; `tests/TestCase.php` honours `DB_TEST_DATABASE`/`DB_DATABASE_TEST` for isolated runs, and the safety guards still reject `gym_app`. Never run `migrate:fresh`, `migrate:reset` or `db:seed` without `--env=testing`.
 
+## Opening a pull request
+
+Derive the PR base from branch ancestry, not from the repository's default branch. `integration/*` branches are cut from the current integration branch, usually `feature/staff-panel`, so that branch is the PR base. Confirm before creating the PR:
+
+```bash
+git merge-base --is-ancestor feature/staff-panel HEAD
+git branch -r --contains HEAD
+```
+
+Check the remote branch list when the integration branch is ambiguous. A PR based on the wrong branch produces a large, misleading diff and has to be rebased through `gh pr edit`.
+
 ## Subagent batches
 
 Launch at most two background subagents at once; wait for both to finish before the next batch. More than two concurrent subagents can crash the harness session.

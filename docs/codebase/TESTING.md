@@ -34,6 +34,16 @@ TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php
 composer check
 ```
 
+### Database safety
+
+`gym_app` is the main database and `gym_app_test` is the test database. Never run `migrate:fresh`, `migrate:fresh --seed`, `migrate:reset`, `db:seed` or `migrate:rollback` without `--env=testing`. Running them against `gym_app` destroys live data.
+
+The composer scripts for reset and fresh runs force `--env=testing` and use the safe command. `composer test` uses `phpunit.xml`'s forced `DB_DATABASE=gym_app_test`. `php artisan migrate:fresh --env=testing` and `app:test-db-fresh --env=testing` are also safe. `app:test-db-fresh --test-database=gym_app_test_<suffix>` accepts only names approved by `App\Support\TestDatabaseName::isSafe()`, which always rejects `gym_app`.
+
+Four checks enforce this: `tests/TestCase.php::setUp()` fails when the resolved database is `gym_app`; `app/Console/Commands/TestDbFresh.php` refuses to run against it; `phpunit.xml` forces `DB_DATABASE=gym_app_test`; and `--env=testing` loads `.env.testing`. The MySQL container creates `gym_app_test` on first boot through `docker/mysql-test-init/01-create-test-db.sh`.
+
+The mental model is simple: `composer test*` and any `--env=testing` command are safe, while a bare `php artisan migrate:fresh` or `db:seed` hits `gym_app`.
+
 ### 2) Test Layout
 
 - Test file placement pattern: Organized under `tests/` divided into:

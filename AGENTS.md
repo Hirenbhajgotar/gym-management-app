@@ -1,66 +1,8 @@
 # Agent Guidelines for Gym Management App
 
-## 🚨 TESTING DATABASE SAFETY RULES (READ FIRST)
+## 🚨 Testing database safety
 
-**The main database is `gym_app`. The test database is `gym_app_test`. NEVER run destructive commands against `gym_app` while testing.**
-
-### ❌ NEVER run these against the main database during a testing workflow
-
-```bash
-# WRONG - nukes gym_app (the main/production-ish database)
-docker-compose exec app php artisan migrate:fresh
-docker-compose exec app php artisan migrate:fresh --seed
-docker-compose exec app php artisan migrate:reset
-docker-compose exec app php artisan db:seed
-docker-compose exec app php artisan migrate:rollback
-
-# WRONG - hits gym_app because the OS env var DB_DATABASE=gym_app is inherited
-php artisan migrate:fresh
-php artisan db:seed
-```
-
-### ✅ ALWAYS use one of these for test-database operations
-
-```bash
-# Preferred: composer scripts (auto-pass --env=testing and use the safety command)
-docker-compose exec app composer test:db:reset         # migrate:fresh on gym_app_test
-docker-compose exec app composer test:db:reset:seed    # migrate:fresh --seed on gym_app_test
-docker-compose exec app composer test:fresh            # reset + run phpunit
-docker-compose exec app composer test:fresh:seed       # reset --seed + run phpunit
-docker-compose exec app composer test                  # run phpunit (already uses gym_app_test)
-
-# Acceptable: pass --env=testing explicitly
-docker-compose exec app php artisan migrate:fresh --env=testing
-docker-compose exec app php artisan migrate:fresh --env=testing --seed
-docker-compose exec app php artisan db:seed --env=testing
-
-# Acceptable: safe custom artisan command
-docker-compose exec app php artisan app:test-db-fresh --env=testing
-docker-compose exec app php artisan app:test-db-fresh --env=testing --seed
-docker-compose exec app php artisan app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>
-
-# Per-worktree isolated test database (run from the worktree itself, not via docker-compose exec)
-composer test:isolated -- tests/Feature/Path/ToTest.php
-```
-
-### Defense-in-depth: existing safety mechanisms
-
-- `tests/TestCase.php::setUp()` **aborts the test run with `$this->fail()`** if `database.connections.mysql.database` resolves to `gym_app`.
-- `app/Console/Commands/TestDbFresh.php` **refuses to run** if the resolved database is `gym_app`.
-- `phpunit.xml` overrides `DB_DATABASE` to `gym_app_test` with `force="true"`.
-- `.env.testing` is loaded when `--env=testing` is passed.
-- The MySQL container auto-creates `gym_app_test` on first boot via `docker/mysql-test-init/01-create-test-db.sh`.
-
-### Mental model
-
-- `composer test` / `php artisan test` → safe (uses gym_app_test via phpunit.xml).
-- `composer test:fresh` / `composer test:db:reset` → safe (forces --env=testing, runs safety command).
-- `composer test:isolated` → safe (creates/migrates `gym_app_test_<suffix>`; `TEST_DB_NO_RESET=1` reuses it).
-- `app:test-db-fresh --env=testing --test-database=gym_app_test_<suffix>` → safe (only names accepted by `App\Support\TestDatabaseName::isSafe`; `gym_app` is always rejected).
-- `php artisan migrate:fresh` (no flag) → DANGEROUS, hits gym_app.
-- `php artisan migrate:fresh --env=testing` → safe (loads .env.testing).
-
-**When in doubt, use the composer scripts. They are the safest path.**
+Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `migrate:rollback`) against `gym_app`. Use the `composer test*` scripts or pass `--env=testing`; they target `gym_app_test`. Enforcement lives in `tests/TestCase.php`, `app/Console/Commands/TestDbFresh.php` and `phpunit.xml`. Full command list, isolated databases and the mental model: `docs/codebase/TESTING.md`.
 
 ## Build/Lint/Test Commands
 - **Build**: `npm run build` (Vite) or `composer run dev` (full stack)
@@ -78,6 +20,7 @@ composer test:isolated -- tests/Feature/Path/ToTest.php
 - **Naming**: camelCase variables/methods, PascalCase classes, kebab-case files
 - **Formatting**: 4 spaces PHP, Laravel Pint preset, single quotes
 - **Frontend**: Tailwind v4 (`@import "tailwindcss"`, gap for spacing, dark: mode)
+- **Filament styling**: before editing a Filament Blade partial, read `docs/codebase/FILAMENT_STYLING.md`; panel pages do not load the app's Vite CSS.
 - **Components**: Volt single-file for Livewire, Flux UI components
 - **Architecture**: MVC pattern, Filament resources, multi-tenant with tenant_id
 
@@ -94,6 +37,7 @@ composer test:isolated -- tests/Feature/Path/ToTest.php
 ## Agent workflow
 
 - **Before any commit, merge or push**: ask for explicit authorization; leave changes in the working tree until then.
+- **Before opening a PR**: derive the base from branch ancestry with `git merge-base --is-ancestor <base> HEAD`; `integration/*` branches usually base on `feature/staff-panel`, the worktree source branch. See `docs/agents/worktrees.md`.
 - **Autonomous runs** (`implement`, `implement-spec`, `spec`): ask once at the start for commit/merge/push authorization; that answer covers the run. If declined, leave changes in the working tree.
 - **Local quality gate**: run `composer check` before review or commit; install the pre-commit hook once with `composer hooks:install`.
 - **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
@@ -105,18 +49,7 @@ Before Laravel/PHP work: read `.cursor/rules/laravel-boost.mdc` (source of truth
 
 ## graphify
 
-This project has a local knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships. The directory is gitignored: it is a build artifact of `graphify update .` and is never committed.
-
-When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
-
-Rules:
-- When graphify-out/graph.json exists in the primary checkout, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- Worktrees do not copy `graphify-out/`; when working in a worktree, read files directly instead of running `graphify query`.
-- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the local graph current (AST-only, no API cost).
-- `graphify-out/` is gitignored and must stay out of git. Never `git add -f` it; a stale local graph is fine for commits because CI and the deploy build do not use it.
+For a codebase question in the primary checkout, run `graphify query` before your first grep or source read; worktrees read files directly. Full rules: `docs/agents/graphify.md`.
 
 ## Open Code Review Instructions
 

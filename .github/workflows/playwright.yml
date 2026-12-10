@@ -1,9 +1,9 @@
 name: Playwright Tests
 on:
   push:
-    branches: [ main, master ]
+    branches: [ development, main, 'feature/**', 'integration/**' ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ development, main, 'feature/**', 'integration/**' ]
 jobs:
   test:
     timeout-minutes: 60
@@ -18,6 +18,11 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
     - name: Run Playwright tests
+      env:
+        PW_BASE_URL: ${{ secrets.PW_BASE_URL }}
+        PW_ADMIN_EMAIL: ${{ secrets.PW_ADMIN_EMAIL }}
+        PW_ADMIN_PASSWORD: ${{ secrets.PW_ADMIN_PASSWORD }}
+        PW_TENANT_SLUG: ${{ secrets.PW_TENANT_SLUG }}
       run: npx playwright test
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
