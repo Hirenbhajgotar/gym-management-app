@@ -831,6 +831,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->emptyStateDescription('Apply filters or select members to see recipients.');
     }
 
+    /**
+     * Select a template from the picker and refresh the preview in one round
+     * trip. Keeping this as a page action lets each card scope its own
+     * wire:loading indicator, so a click always shows visible feedback.
+     */
+    public function selectTemplate(int|string $templateId): void
+    {
+        $templateId = (string) $templateId;
+
+        if (! $this->templates->contains(fn ($template): bool => (string) $template->id === $templateId)) {
+            return;
+        }
+
+        $this->data['template_id'] = $templateId;
+        $this->updateTemplatePreview();
+        $this->resetValidation();
+    }
+
     private function updateTemplatePreview(): void
     {
         $template = $this->getSelectedTemplate();
@@ -1170,12 +1188,15 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     }
 
     /**
-     * Leave the post-send summary and return to the composer with the same
-     * audience and template still selected.
+     * Leave the post-send summary and return to a clean composer. Filters,
+     * template, variables, exclusions and recipient state are all reset so a
+     * second broadcast cannot inherit the previous audience by accident.
      */
     public function sendAnother(): void
     {
         $this->lastBroadcastId = null;
+        $this->initializeForm();
+        $this->resetErrorBag();
         $this->flushCachedTableRecords();
     }
 

@@ -133,6 +133,63 @@ final class WhatsAppBroadcastTemplatePreviewTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function selecting_a_template_card_updates_the_preview(): void
+    {
+        $template = $this->createTemplate([
+            'display_name' => 'Renewal Reminder',
+            'body' => 'Hello {{1}}, your code is {{2}}.',
+            'variable_placeholder' => [
+                1 => ['source' => 'custom', 'placeholder' => 'Member Name', 'example' => 'Example Name'],
+                2 => ['source' => 'custom', 'placeholder' => 'Access Code', 'example' => 'EXAMPLE CODE'],
+            ],
+            'variable_count' => 2,
+        ]);
+
+        $this->createTestPage()
+            ->call('selectTemplate', $template->id)
+            ->assertSet('data.template_id', (string) $template->id)
+            ->assertSee('Member Name')
+            ->assertSee('Access Code')
+            ->call('selectTemplate', 999999)
+            ->assertSet('data.template_id', (string) $template->id);
+    }
+
+    #[Test]
+    public function send_another_returns_to_a_clean_composer(): void
+    {
+        $template = $this->createTemplate([
+            'display_name' => 'Summer Promo',
+            'variable_placeholder' => [
+                1 => ['source' => 'custom', 'placeholder' => 'Member Name', 'example' => 'Example Name'],
+            ],
+            'variable_count' => 1,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $template->id,
+                'variables' => ['1' => 'Riya Kapoor'],
+                'filters' => ['payment_status' => ['pending']],
+            ])
+            ->set('lastBroadcastId', 999999)
+            ->set('targetCount', 4)
+            ->set('filtersApplied', true)
+            ->set('selectedMemberIds', [1, 2, 3, 4])
+            ->set('excludedMemberIds', [2])
+            ->call('sendAnother')
+            ->assertSet('lastBroadcastId', null)
+            ->assertSet('data.template_id', '')
+            ->assertSet('data.variables', [])
+            ->assertSet('data.filters.payment_status', [])
+            ->assertSet('targetCount', 0)
+            ->assertSet('filtersApplied', false)
+            ->assertSet('selectedMemberIds', [])
+            ->assertSet('excludedMemberIds', [])
+            ->assertSet('selectedTemplate', [])
+            ->assertSee('Select a template to preview how it will look to your members.');
+    }
+
+    #[Test]
     public function it_resolves_typed_variables_in_the_preview_with_a_validation_signal(): void
     {
         $template = $this->createTemplate([

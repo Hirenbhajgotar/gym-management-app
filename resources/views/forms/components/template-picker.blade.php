@@ -13,18 +13,32 @@
 <style>
     .tpl-search { border-color: #d1d5db; }
     .dark .tpl-search { border-color: rgba(255, 255, 255, 0.1); }
-    .tpl-search:hover { border-color: #fbbf24; outline: none; }
     .tpl-search:focus { border-color: #f59e0b; outline: none; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
     .dark .tpl-search:hover { border-color: #fbbf24; }
     .dark .tpl-search:focus { border-color: #f59e0b; }
 
-    .tpl-card { border-color: #e5e7eb; background-color: #fff; }
+    .tpl-card { border-color: #e5e7eb; background-color: #fff; position: relative; }
     .dark .tpl-card { border-color: rgba(255, 255, 255, 0.1); background-color: #18181b; }
     .tpl-card:hover { border-color: #34d399; }
     .tpl-card-selected { border-color: #10b981; background-color: #ecfdf5; }
     .dark .tpl-card-selected { border-color: #34d399; background-color: rgba(6, 95, 70, 0.3); }
     .tpl-card-error { border-color: #f87171; background-color: rgba(254, 242, 242, 0.6); }
     .dark .tpl-card-error { border-color: #f87171; background-color: rgba(127, 29, 29, 0.3); }
+
+    .tpl-card-busy { pointer-events: none; }
+    .tpl-card-busy .tpl-card-title,
+    .tpl-card-busy .tpl-card-body { opacity: 0.45; }
+
+    .tpl-card-loading {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background-color: rgba(255, 255, 255, 0.78);
+    }
+    .dark .tpl-card-loading { background-color: rgba(24, 24, 27, 0.82); }
+
+    .tpl-spin { animation: tpl-spin 0.8s linear infinite; }
+    @keyframes tpl-spin { to { transform: rotate(360deg); } }
 
     .tpl-accent { color: #047857; }
     .dark .tpl-accent { color: #6ee7b7; }
@@ -49,12 +63,22 @@
     .tpl-card-body { border-color: rgba(0, 0, 0, 0.08); background-color: rgba(255, 255, 255, 0.8); color: #374151; }
     .dark .tpl-card-body { border-color: rgba(255, 255, 255, 0.1); background-color: rgba(24, 24, 27, 0.7); color: #e5e7eb; }
 
+    .tpl-applying { color: #047857; }
+    .dark .tpl-applying { color: #6ee7b7; }
+
     /* Keep the search bar visible while the template list scrolls. */
     .wa-template-grid {
         max-height: 30rem;
         overflow-y: auto;
         padding-right: 0.25rem;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(16, 185, 129, 0.35) transparent;
     }
+    .wa-template-grid::-webkit-scrollbar { width: 6px; }
+    .wa-template-grid::-webkit-scrollbar-track { background: transparent; }
+    .wa-template-grid::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 999px; }
+    .dark .wa-template-grid { scrollbar-color: rgba(52, 211, 153, 0.4) transparent; }
+    .dark .wa-template-grid::-webkit-scrollbar-thumb { background: rgba(52, 211, 153, 0.4); }
 </style>
 
 <x-dynamic-component
@@ -88,8 +112,25 @@
                 class="tpl-search block w-full rounded-lg border bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none dark:bg-gray-900 dark:text-white dark:placeholder:text-gray-400"
             />
 
-            <p class="text-xs text-gray-600 dark:text-gray-300">
+            <p
+                class="text-xs text-gray-600 dark:text-gray-300"
+                wire:loading.remove
+                wire:target="selectTemplate"
+            >
                 {{ count($cards) }} {{ count($cards) === 1 ? 'template' : 'templates' }} available
+            </p>
+
+            <p
+                class="tpl-applying inline-flex items-center gap-2 text-xs font-semibold"
+                wire:loading
+                wire:target="selectTemplate"
+                role="status"
+            >
+                <svg class="tpl-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+                </svg>
+                Applying template…
             </p>
         </div>
 
@@ -115,7 +156,9 @@
                     <button
                         type="button"
                         aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
-                        @click="$wire.set('{{ $statePath }}', @js($card['id']))"
+                        wire:click="selectTemplate({{ $card['id'] }})"
+                        wire:target="selectTemplate({{ $card['id'] }})"
+                        wire:loading.class="tpl-card-busy"
                         class="tpl-card group flex h-full w-full min-w-0 flex-col gap-3 rounded-xl border p-4 text-left shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 {{ $isSelected ? 'tpl-card-selected' : ($hasError ? 'tpl-card-error' : '') }}"
                     >
                         <div class="flex w-full items-center justify-between gap-2">
@@ -134,7 +177,7 @@
                             @endif
                         </div>
 
-                        <h4 class="w-full min-w-0 truncate text-base font-bold tracking-tight text-gray-900 dark:text-white">
+                        <h4 class="tpl-card-title w-full min-w-0 truncate text-base font-bold tracking-tight text-gray-900 dark:text-white">
                             {{ $card['title'] }}
                         </h4>
 
@@ -155,6 +198,19 @@
                                 <span class="tpl-badge-select rounded-lg px-3 py-1.5 text-xs font-bold transition">Select</span>
                             @endif
                         </div>
+
+                        <span
+                            class="tpl-card-loading z-10 flex items-center justify-center"
+                            wire:loading
+                            wire:target="selectTemplate({{ $card['id'] }})"
+                            role="status"
+                        >
+                            <svg class="tpl-spin h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="#059669" stroke-width="3"></circle>
+                                <path class="opacity-90" fill="#059669" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+                            </svg>
+                            <span class="sr-only">Applying template…</span>
+                        </span>
                     </button>
                 </div>
             @endforeach

@@ -35,6 +35,28 @@ final class FilamentScopedStyleTest extends TestCase
         $this->assertStringContainsString('.tpl-search:focus', $picker);
     }
 
+    public function test_broadcast_template_picker_shows_a_scoped_loading_state(): void
+    {
+        $picker = (string) file_get_contents(resource_path('views/forms/components/template-picker.blade.php'));
+
+        $this->assertStringContainsString('wire:loading', $picker);
+        $this->assertStringContainsString('wire:target="selectTemplate(', $picker);
+        $this->assertStringContainsString('tpl-card-busy', $picker);
+        $this->assertStringContainsString('Applying template', $picker);
+    }
+
+    public function test_broadcast_rail_never_gets_an_inner_scrollbar(): void
+    {
+        $view = (string) file_get_contents(resource_path('views/filament/tenant/pages/whatsapp-broadcast.blade.php'));
+
+        $this->assertStringNotContainsString('overflow-y', $view);
+        $this->assertStringNotContainsString('::-webkit-scrollbar', $view);
+        $this->assertStringContainsString('wa-broadcast-rail-sticky', $view);
+        $this->assertStringContainsString('--wa-rail-top', $view);
+        $this->assertStringContainsString('Math.min(80', $view);
+        $this->assertStringContainsString('Livewire.hook', $view);
+    }
+
     public function test_admin_panel_does_not_enable_the_global_app_theme(): void
     {
         $provider = (string) file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
