@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
+use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppBillingModeEnum;
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Models\Gym;
@@ -13,6 +15,7 @@ use App\Models\GymMember;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
@@ -122,7 +125,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [])
             ->set('targetCount', 0)
             ->call('sendBroadcast')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -145,7 +148,8 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [$member->id])
             ->set('targetCount', 1)
             ->call('sendBroadcast')
-            ->assertNotified('Broadcast Started!');
+            ->assertNotified('Broadcast Started!')
+            ->assertSeeText('Send another');
     }
 
     #[Test]
@@ -161,7 +165,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
                 ],
             ])
             ->call('applyFilters')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -174,7 +178,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
                 ],
             ])
             ->call('applyFilters')
-            ->assertHasFormErrors(['filters.plans']);
+            ->assertHasFormErrors(['broadcast_mode']);
     }
 
     #[Test]
@@ -223,5 +227,184 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
 
         $page = $this->createTestPage();
         $page->assertSee('Expected Cost');
+    }
+
+    #[Test]
+    public function it_disables_send_until_template_and_recipients_are_present(): void
+    {
+        $page = $this->createTestPage();
+        $page->assertActionDisabled('sendBroadcastAction');
+
+        $page->fillForm(['template_id' => $this->template->id]);
+        $page->assertActionDisabled('sendBroadcastAction');
+
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+        $page->assertActionEnabled('sendBroadcastAction');
+    }
+
+    #[Test]
+    public function it_summarises_the_broadcast_in_the_confirmation_modal(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'now',
+        ]);
+        $page->set('targetCount', 2);
+        $page->set('selectedMemberIds', [1, 2]);
+        $page->set('excludedMemberIds', [3]);
+
+        $page->mountAction('sendBroadcastAction')
+            ->assertSeeText('Recipients: 2')
+            ->assertSeeText('Template: Test Template')
+            ->assertSeeText('Schedule: Send now')
+            ->assertSeeText('This send uses 2 of your 100 credits')
+            ->assertSeeText('Excluded: 1 recipient(s)');
+    }
+
+    #[Test]
+    public function it_always_shows_the_excluded_count_even_when_zero(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $this->template->id,
+                'schedule_type' => 'now',
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->set('excludedMemberIds', [])
+            ->mountAction('sendBroadcastAction')
+            ->assertSeeText('Excluded: 0 recipient(s)');
+    }
+
+    #[Test]
+    public function it_labels_an_unscheduled_later_broadcast_clearly(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $this->template->id,
+                'schedule_type' => 'later',
+                'scheduled_at' => null,
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->mountAction('sendBroadcastAction')
+            ->assertSeeText('Schedule: Not scheduled yet')
+            ->assertDontSee('Scheduled for not set');
+    }
+
+    #[Test]
+    public function it_does_not_use_a_template_belonging_to_another_gym_in_the_summary(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::SELF_MANAGED,
+        ]);
+
+        $otherGym = Gym::factory()->create();
+        $foreignTemplate = WhatsAppTemplate::query()->create([
+            'gym_id' => $otherGym->id,
+            'name' => 'foreign_template',
+            'display_name' => 'Other Gym Secret',
+            'body' => 'Secret body',
+            'category' => TemplateCategoryEnum::MARKETING,
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm([
+                'template_id' => $foreignTemplate->id,
+                'schedule_type' => 'now',
+            ])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->mountAction('sendBroadcastAction')
+            ->assertSeeText('Template: Not selected')
+            ->assertDontSee('Other Gym Secret')
+            ->assertDontSee('$0.01');
+    }
+
+    #[Test]
+    public function it_shows_the_quota_cooldown_without_an_emoji(): void
+    {
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->assertSee("Today's quota", escape: false)
+            ->assertSee('Next broadcast available')
+            ->assertDontSee('⏱');
+    }
+
+    #[Test]
+    public function it_blocks_send_when_the_daily_quota_is_exhausted(): void
+    {
+        WhatsAppBroadcast::factory()->count(2)->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Daily broadcast limit reached');
+    }
+
+    #[Test]
+    public function it_blocks_send_when_credits_are_insufficient(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
+        ]);
+
+        WhatsAppMessageCredit::query()
+            ->where('gym_id', $this->gym->id)
+            ->update(['remaining_credits' => 1]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 2)
+            ->set('selectedMemberIds', [1, 2])
+            ->assertSeeText('Insufficient credits');
+    }
+
+    #[Test]
+    public function it_blocks_send_during_the_hourly_cooldown(): void
+    {
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Please wait');
     }
 }

@@ -12,6 +12,7 @@ related_docs:
   - docs/whatsapp/database/whatsapp-credit-transactions-fields.md
   - docs/whatsapp/architecture/ADR-005-whatsapp-provider-abstraction.md
   - docs/whatsapp/architecture/ADR-006-whatsapp-broadcast-architecture.md
+  - docs/adr/adr-0023-broadcast-composer-and-send-flow.md
 ---
 
 # WhatsApp Integration
@@ -86,8 +87,8 @@ The WhatsApp admin interface is a group of Filament pages and resources under th
 | `WhatsappDashboard` | 1 | Credit balance, monthly usage stats, recent messages |
 | `WhatsAppSetup` | 2 | Multi-step wizard to connect Meta WABA or Twilio account |
 | `PurchaseCredits` | 3 | Browse packages, purchase via Razorpay, claim welcome credits |
-| `Broadcast` | 4 | Send batch marketing and informational broadcasts with recipient filters |
-| `WhatsAppTemplateResource` | 5 | CRUD for templates with default template selection, category guidance, preview |
+| `Broadcast` | 5 | Compose broadcasts with audience modes, recipient review and a gated send flow |
+| `WhatsAppTemplateResource` | 4 | CRUD for templates with default template selection, category guidance, preview |
 | `WhatsAppTransactionResource` | 6 | Audit log of credit purchases, deductions, and refunds |
 | `WhatsAppUsageLogResource` | 7 | Real-time logs of delivered and outbound WhatsApp messages |
 
@@ -125,9 +126,12 @@ The `getProvider()` method lazily instantiates the correct provider based on `se
 
 ### Broadcast
 
-- Allows selecting approved templates, setting audience filters (membership type, status, expiration window, marketing opt-ins).
-- Calculates upfront credit requirements.
-- Dispatches queued chunks via `SendBroadcastJob` and displays live progress via Bus batch tracking.
+- Composes an audience in one of two modes. `Audience filter` combines membership plan, trainer, membership validity and payment status. `Selected members` takes several named members. Switching modes clears the other mode's values and exclusions.
+- Keeps recipient count, cost and daily quota in a summary rail. App billed gyms see required credits and an INR wallet balance. Self managed gyms see an INR cost estimate and the per message rate for the template category.
+- Opens `View recipients` to search the audience, remove a member or restore an excluded one. Removed members stay excluded until restored or the audience is reset.
+- Disables Send until an approved template, at least one recipient, an available daily quota, no cooldown and enough credits are present. The text under the button names the blocking condition.
+- Asks for confirmation that restates recipients, exclusions, template, schedule and billing. After dispatch it shows sent, failed and credit counts from that broadcast with a `Send another` action.
+- Dispatches queued chunks through `SendBroadcastJob` and `SendMessageChunkJob`. See [ADR-0023](../../adr/adr-0023-broadcast-composer-and-send-flow.md).
 
 ### WhatsAppTemplateResource
 

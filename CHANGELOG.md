@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **Broadcast composer now offers two audience modes and a recipient review modal.**
+  - `Audience filter` narrows recipients by membership plan, trainer, membership validity and payment status. `Selected members` accepts multiple named members. Switching modes clears the other mode's recipients, filters and exclusions.
+  - `View recipients` opens a paginated table with search and per row Remove. A removed member stays excluded until restored or the audience is reset, and the modal shows an empty state when no audience is selected.
+  - Sending asks for confirmation with recipients, exclusions, template, schedule and billing, then shows a sent summary with sent, failed and credit counts plus a `Send another` action. See [ADR-0023](docs/adr/adr-0023-broadcast-composer-and-send-flow.md).
+
+### Changed
+- **Send is gated by quota, cooldown and wallet balance.** The control is disabled until an approved template and at least one recipient are set, when the daily quota or one hour cooldown blocks the gym, or when an app billed wallet cannot cover the audience. Text under the button names the condition that is blocking the send.
+- **Audience, cost and quota now stay together in a summary rail.** App billed gyms see required credits and an INR wallet balance. Self managed gyms see an INR cost estimate and a per message rate. The same figures feed the confirmation modal.
+- **Playwright browser test setup added.** The project now has a Playwright config, example specs and a CI workflow that uploads the HTML report.
+
+### Fixed
+- **Template preview text was unreadable in dark mode.** Filament pages do not load the app's Vite CSS, so arbitrary Tailwind color utilities never reached the browser. The preview and template picker now declare the WhatsApp palette in scoped styles, keeping message text, badges, selected cards and empty states readable in both themes.
+- **Broadcast page spacing and control alignment tightened.** Empty states and template cards have consistent padding, the Send control sits on the left under the form, and View recipients matches the height of the summary card on wider screens.
+
 ## [v1.9.0] - 2026-12-07 (Current GitHub Release)
 
 ### Added
