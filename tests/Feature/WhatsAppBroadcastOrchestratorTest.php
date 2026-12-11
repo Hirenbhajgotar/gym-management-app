@@ -10,6 +10,7 @@ use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Jobs\SendBroadcastJob;
+use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Role;
@@ -567,5 +568,39 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
         Queue::assertPushed(function (SendBroadcastJob $job): bool {
             return $job->skipCreditDeduction === false;
         });
+    }
+
+    #[Test]
+    public function it_links_a_series_context_run_without_changing_the_direct_send(): void
+    {
+        Queue::fake();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 100,
+            'broadcast_cooldown_minutes' => 0,
+        ]);
+
+        $series = BroadcastSeries::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+        ]);
+
+        $broadcast = $this->orchestrator->createAndDispatch(
+            $this->sendData(),
+            $this->gym->id,
+            [],
+            ['broadcast_series_id' => $series->id],
+        );
+
+        $this->assertSame($series->id, $broadcast->broadcast_series_id);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SENDING, $broadcast->status);
+        Queue::assertPushed(SendBroadcastJob::class);
+
+        $direct = $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+
+        $this->assertNull($direct->broadcast_series_id);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SENDING, $direct->status);
     }
 }

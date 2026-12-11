@@ -46,6 +46,13 @@ Schedule::command('whatsapp:process-scheduled')
     ->everyTwoMinutes()
     ->withoutOverlapping();
 
+// Generate scheduled runs for due broadcast series every five minutes. The
+// durable next-run timestamp is the only recurrence state; no delayed jobs.
+Schedule::command('whatsapp:generate-series-runs')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Check for gyms with low WhatsApp credits daily at 8 AM
 Schedule::command('whatsapp:check-low-credits')->dailyAt('08:00');
 

@@ -11,6 +11,7 @@ use App\Filament\BasePages\BasePage;
 use App\Forms\Components\SummaryStatCard;
 use App\Forms\Components\TemplatePicker;
 use App\Forms\Components\TemplatePreview;
+use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\MembershipPlan;
@@ -22,6 +23,7 @@ use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\BroadcastMemberQuery;
 use App\Services\WhatsApp\BroadcastOrchestrator;
 use App\Services\WhatsApp\BroadcastRateLimiter;
+use App\Services\WhatsApp\BroadcastSeriesService;
 use App\Services\WhatsAppBillingService;
 use App\Services\WhatsAppVariableResolver;
 use Exception;
@@ -39,6 +41,8 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -99,12 +103,18 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     protected BroadcastRateLimiter $broadcastRateLimiter;
 
+    protected BroadcastSeriesService $broadcastSeriesService;
+
     private ?bool $sendBlockedCache = null;
 
-    public function boot(BroadcastOrchestrator $broadcastOrchestrator, BroadcastRateLimiter $broadcastRateLimiter): void
-    {
+    public function boot(
+        BroadcastOrchestrator $broadcastOrchestrator,
+        BroadcastRateLimiter $broadcastRateLimiter,
+        BroadcastSeriesService $broadcastSeriesService,
+    ): void {
         $this->broadcastOrchestrator = $broadcastOrchestrator;
         $this->broadcastRateLimiter = $broadcastRateLimiter;
+        $this->broadcastSeriesService = $broadcastSeriesService;
     }
 
     public function mount(): void
@@ -163,6 +173,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             'variables' => [],
             'schedule_type' => 'now',
             'scheduled_at' => null,
+            'recurring_enabled' => false,
+            'recurring_clock_time' => '09:00',
             'filters' => [
                 'plans' => null,
                 'trainers' => null,
@@ -186,6 +198,16 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     private function isSingleMemberMode(): bool
     {
         return ($this->data['broadcast_mode'] ?? 'filter') === 'member';
+    }
+
+    /**
+     * Whether the composer is saving a recurring daily series instead of a
+     * one-time scheduled broadcast.
+     */
+    private function isRecurringDailySeries(): bool
+    {
+        return ($this->data['schedule_type'] ?? 'now') === 'later'
+            && (bool) ($this->data['recurring_enabled'] ?? false);
     }
 
     /**
@@ -509,6 +531,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return $this->sendBlockedCache = true;
         }
 
+        // Creating a series creates no broadcast run and reserves no credits,
+        // so the send allowance and wallet must not block it. The gate is
+        // applied when each due slot generates a run through the orchestrator.
+        if ($this->isRecurringDailySeries()) {
+            return $this->sendBlockedCache = false;
+        }
+
         if (! $this->broadcastRateLimiter->canSend($this->getGymId())) {
             return $this->sendBlockedCache = true;
         }
@@ -669,11 +698,25 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->inlineLabel(false)
                                         ->live(),
 
+                                    Toggle::make('recurring_enabled')
+                                        ->label('Repeat daily')
+                                        ->helperText('Creates a broadcast series. No allowance or credits are used until the first run is generated.')
+                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later')
+                                        ->live(),
+
+                                    TimePicker::make('recurring_clock_time')
+                                        ->label('Daily send time')
+                                        ->seconds(false)
+                                        ->default('09:00')
+                                        ->helperText('Uses the app timezone. The first run is the next matching time after saving.')
+                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled'))
+                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled')),
+
                                     DateTimePicker::make('scheduled_at')
                                         ->label('Schedule Date & Time')
-                                        ->visible(fn (callable $get) => $get('schedule_type') === 'later')
+                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled'))
                                         ->minDate(now())
-                                        ->required(fn (callable $get) => $get('schedule_type') === 'later'),
+                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled')),
                                 ]),
                         ])->columnSpan(['default' => 1, 'lg' => 2]),
 
@@ -1044,6 +1087,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Add at least one recipient by applying audience filters or selecting members.';
         }
 
+        if ($this->isRecurringDailySeries()) {
+            return 'Ready to create a daily series. No allowance is used until the first run is generated.';
+        }
+
         $gymId = $this->getGymId();
         $quota = $this->broadcastRateLimiter->getQuota($gymId);
         $remaining = (int) ($quota['remaining'] ?? 0);
@@ -1107,6 +1154,12 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Send now';
         }
 
+        if ($this->isRecurringDailySeries()) {
+            $clockTime = (string) ($this->data['recurring_clock_time'] ?? '09:00');
+
+            return 'Daily at ' . Carbon::parse($clockTime)->format('g:i A');
+        }
+
         $scheduledAt = $this->data['scheduled_at'] ?? null;
 
         if (blank($scheduledAt)) {
@@ -1147,6 +1200,29 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         try {
+            if ($this->isRecurringDailySeries()) {
+                $series = $this->broadcastSeriesService->createDailySeries([
+                    'template_id' => $this->data['template_id'],
+                    'variables' => $this->data['variables'] ?? [],
+                    'audience_mode' => $this->isSingleMemberMode()
+                        ? BroadcastSeries::AUDIENCE_MODE_MEMBER
+                        : BroadcastSeries::AUDIENCE_MODE_FILTER,
+                    'filters' => $this->isSingleMemberMode() ? [] : (array) ($this->data['filters'] ?? []),
+                    'clock_time' => (string) ($this->data['recurring_clock_time'] ?? '09:00'),
+                ], $this->getGymId(), $this->selectedMemberIds);
+
+                Notification::make()
+                    ->title('Broadcast Series Created!')
+                    ->body('Daily at ' . ($series->clock_times[0] ?? '09:00')
+                        . '. First run ' . ($series->next_run_at?->format('M d, Y g:i A') ?? '') . '.')
+                    ->success()
+                    ->send();
+
+                $this->flushCachedTableRecords();
+
+                return;
+            }
+
             $filters = $this->isSingleMemberMode()
                 ? ['member_ids' => array_values(array_map(
                     static fn (mixed $id): int => is_scalar($id) ? (int) $id : 0,
