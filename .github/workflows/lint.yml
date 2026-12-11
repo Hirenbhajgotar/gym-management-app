@@ -3,14 +3,16 @@ name: linter
 on:
   push:
     branches:
-      - develop
+      - development
       - main
       - 'feature/**'
+      - 'integration/**'
   pull_request:
     branches:
-      - develop
+      - development
       - main
       - 'feature/**'
+      - 'integration/**'
 
 permissions:
   contents: read
