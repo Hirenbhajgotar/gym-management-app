@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Bus;
  * @property int $id
  * @property int $gym_id
  * @property int $whatsapp_template_id
+ * @property int|null $broadcast_series_id
  * @property string $title
  * @property string|null $description
  * @property array<array-key, mixed>|null $target_filters
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Bus;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Gym $gym
+ * @property-read BroadcastSeries|null $series
  * @property-read Collection<int, WhatsAppBroadcastRecipient> $recipients
  * @property-read int|null $recipients_count
  * @property-read WhatsAppTemplate $template
@@ -74,6 +76,7 @@ class WhatsAppBroadcast extends Model
     protected $fillable = [
         'gym_id',
         'whatsapp_template_id',
+        'broadcast_series_id',
         'title',
         'description',
         'target_filters',
@@ -128,6 +131,14 @@ class WhatsAppBroadcast extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(WhatsAppTemplate::class, 'whatsapp_template_id');
+    }
+
+    /**
+     * @return BelongsTo<BroadcastSeries, $this>
+     */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(BroadcastSeries::class, 'broadcast_series_id');
     }
 
     /**

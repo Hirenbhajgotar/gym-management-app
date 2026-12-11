@@ -28,6 +28,7 @@ class BroadcastOrchestrator
      *
      * @param  array<string, mixed>  $data  Template, variables, recipient/schedule config
      * @param  int[]  $selectedMemberIds  Pre-filtered member IDs (for 'filtered' recipient type)
+     * @param  array{broadcast_series_id?: int}|null  $seriesContext  Series context for a generated run
      *
      * @throws Exception On any validation failure
      */
@@ -35,6 +36,7 @@ class BroadcastOrchestrator
         array $data,
         int $gymId,
         array $selectedMemberIds = [],
+        ?array $seriesContext = null,
     ): WhatsAppBroadcast {
         $lock = Cache::lock("broadcast-rate-{$gymId}", 10);
 
@@ -105,7 +107,8 @@ class BroadcastOrchestrator
                 $filters,
                 $scheduleType,
                 $scheduledAt,
-                $selectedMemberIds
+                $selectedMemberIds,
+                $seriesContext
             ) {
                 if (! $isSelfManagedBillingMode) {
                     // === Upfront credit deduction ===
@@ -144,6 +147,7 @@ class BroadcastOrchestrator
                 $broadcast = WhatsAppBroadcast::query()->create([
                     'gym_id' => $gymId,
                     'whatsapp_template_id' => $templateId,
+                    'broadcast_series_id' => $this->seriesIdFromContext($seriesContext),
                     'title' => 'Broadcast: ' . $template->display_name,
                     'target_filters' => $filters,
                     'target_count' => $targetCount,
@@ -194,5 +198,15 @@ class BroadcastOrchestrator
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * @param  array{broadcast_series_id?: int}|null  $seriesContext
+     */
+    private function seriesIdFromContext(?array $seriesContext): ?int
+    {
+        $seriesId = $seriesContext['broadcast_series_id'] ?? null;
+
+        return is_numeric($seriesId) ? (int) $seriesId : null;
     }
 }
