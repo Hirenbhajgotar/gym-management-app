@@ -56,6 +56,17 @@ class BroadcastSeries extends Model
 
     public const CADENCE_DAILY = 'daily';
 
+    public const CADENCE_WEEKLY = 'weekly';
+
+    public const CADENCE_MONTHLY = 'monthly';
+
+    public const CADENCE_YEARLY = 'yearly';
+
+    /**
+     * Safety cap for a series with neither an end date nor a maximum run count.
+     */
+    public const MAX_RUNS_SAFETY_CAP = 500;
+
     public const AUDIENCE_MODE_FILTER = 'filter';
 
     public const AUDIENCE_MODE_MEMBER = 'member';
@@ -156,8 +167,44 @@ class BroadcastSeries extends Model
     // Helpers
     // =========================
 
+    /**
+     * @return array<string, string>
+     */
+    public static function cadenceOptions(): array
+    {
+        return [
+            self::CADENCE_DAILY => 'Daily',
+            self::CADENCE_WEEKLY => 'Weekly',
+            self::CADENCE_MONTHLY => 'Monthly',
+            self::CADENCE_YEARLY => 'Yearly',
+        ];
+    }
+
+    /**
+     * ISO-8601 weekdays: 1 (Monday) through 7 (Sunday).
+     *
+     * @return array<int, string>
+     */
+    public static function weekdayOptions(): array
+    {
+        return [
+            1 => 'Monday',
+            2 => 'Tuesday',
+            3 => 'Wednesday',
+            4 => 'Thursday',
+            5 => 'Friday',
+            6 => 'Saturday',
+            7 => 'Sunday',
+        ];
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->status === self::STATUS_COMPLETED;
     }
 }

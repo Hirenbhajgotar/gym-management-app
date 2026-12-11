@@ -12,6 +12,11 @@
         <p class="text-gray-700 dark:text-gray-200">
             <span class="font-semibold">Schedule:</span> {{ $schedule }}
         </p>
+        @if ($is_recurring)
+            <p class="text-gray-600 dark:text-gray-300">
+                Runs use the app timezone and may start up to five minutes after the chosen time.
+            </p>
+        @endif
         <p class="text-gray-700 dark:text-gray-200">{{ $billing }}</p>
     </div>
 
