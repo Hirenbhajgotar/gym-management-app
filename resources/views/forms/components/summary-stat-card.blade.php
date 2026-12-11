@@ -19,32 +19,48 @@
     :component="$getFieldWrapperView()"
     :field="$field"
 >
+    <style>
+        .wa-summary-card {
+            background-color: {{ $bgLight }};
+            border-color: {{ $borderLight }};
+        }
+
+        .dark .wa-summary-card {
+            background-color: {{ $bgDark }};
+            border-color: {{ $borderDark }};
+        }
+
+        .wa-summary-card-icon {
+            background-color: {{ $iconBgLight }};
+            color: {{ $iconFgLight }};
+        }
+
+        .dark .wa-summary-card-icon {
+            background-color: {{ $iconBgDark }};
+            color: {{ $iconFgDark }};
+        }
+
+        .wa-summary-divider {
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .dark .wa-summary-divider {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+
     <div
         {{
             $attributes
                 ->merge($getExtraAttributes(), escape: false)
                 ->class([
-                    'w-full rounded-xl border p-4 shadow-2xs transition duration-150 ease-in-out dark:bg-[var(--bg-dark)] dark:border-[var(--border-dark)]',
+                    'wa-summary-card w-full rounded-xl border p-4 shadow-2xs transition duration-150 ease-in-out',
                 ])
         }}
-        style="
-            background-color: {{ $bgLight }};
-            border-color: {{ $borderLight }};
-            --bg-dark: {{ $bgDark }};
-            --border-dark: {{ $borderDark }};
-        "
     >
         <div class="flex flex-wrap items-center gap-4">
             @if ($icon)
-                <div
-                    class="flex shrink-0 items-center justify-center rounded-xl p-3 shadow-2xs dark:bg-[var(--icon-bg-dark)] dark:text-[var(--icon-fg-dark)]"
-                    style="
-                        background-color: {{ $iconBgLight }};
-                        color: {{ $iconFgLight }};
-                        --icon-bg-dark: {{ $iconBgDark }};
-                        --icon-fg-dark: {{ $iconFgDark }};
-                    "
-                >
+                <div class="wa-summary-card-icon flex shrink-0 items-center justify-center rounded-xl p-3 shadow-2xs">
                     <x-filament::icon
                         :icon="$icon"
                         class="h-6 w-6"
@@ -64,8 +80,8 @@
                         @if ($isLineDivider)
                             <!-- Vertical Divider Line (|) -->
                             <div
-                                class="shrink-0 self-stretch my-1 dark:bg-white/20"
-                                style="width: 1.5px; min-width: 1.5px; flex-shrink: 0; background-color: rgba(0, 0, 0, 0.2);"
+                                class="wa-summary-divider shrink-0 self-stretch my-1"
+                                style="width: 1.5px; min-width: 1.5px; flex-shrink: 0;"
                             ></div>
                         @elseif ($isIconDivider)
                             <!-- Icon Divider -->
