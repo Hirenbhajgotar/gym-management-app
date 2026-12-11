@@ -138,7 +138,27 @@ return [
     'backup_mail_to' => env('BACKUP_MAIL_TO', 'example@fluxfitness.com'),
     'meta_verification_link' => env('META_VERIFICATION_LINK', 'https://business.facebook.com/settings/verification/'),
     'low_whatsapp_message_balance_threshold' => env('LOW_WHATSAPP_MESSAGE_BALANCE_THRESHOLD', 5),
+    // Legacy global fallback, retained only when neither a tenant nor a
+    // provider value exists. New code should read the provider-aware defaults
+    // below through BroadcastLimitResolver.
     'whatsapp_broadcast_limit_per_day' => env('WHATSAPP_BROADCAST_LIMIT_PER_DAY', 2),
+    'whatsapp_broadcast_cooldown_minutes' => env('WHATSAPP_BROADCAST_COOLDOWN_MINUTES', 60),
+
+    'whatsapp_broadcast_limits' => [
+        // Twilio exposes no readable daily cap, so its allowance is a default
+        // that the tenant may override. WABA defaults are overwritten only by
+        // a future authoritative Meta sync (see ADR-0024).
+        'providers' => [
+            'waba' => [
+                'daily_allowance' => env('WHATSAPP_WABA_BROADCAST_DAILY_ALLOWANCE', 2),
+                'cooldown_minutes' => env('WHATSAPP_WABA_BROADCAST_COOLDOWN_MINUTES', 60),
+            ],
+            'twilio' => [
+                'daily_allowance' => env('WHATSAPP_TWILIO_BROADCAST_DAILY_ALLOWANCE', 2),
+                'cooldown_minutes' => env('WHATSAPP_TWILIO_BROADCAST_COOLDOWN_MINUTES', 60),
+            ],
+        ],
+    ],
 
     'platform_state_badges' => [
         'gyms_powered' => [

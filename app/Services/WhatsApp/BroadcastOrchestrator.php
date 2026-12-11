@@ -82,7 +82,9 @@ class BroadcastOrchestrator
                 $remQuota = $quota['remaining'] ?? 0;
                 throw_if((is_numeric($remQuota) ? (int) $remQuota : 0) <= 0, Exception::class, 'Daily broadcast limit reached. You can send a maximum of ' . $quotaLimit . ' broadcasts per day. Try again tomorrow.');
 
-                throw_if($cooldown !== null, Exception::class, "Please wait {$cooldown} more minute(s) before sending another broadcast. Minimum gap is 1 hour between broadcasts.");
+                $gapMinutes = $this->rateLimiter->getCooldownMinutes($gymId);
+
+                throw_if($cooldown !== null, Exception::class, "Please wait {$cooldown} more minute(s) before sending another broadcast. Minimum gap is {$gapMinutes} minutes between broadcasts.");
 
                 throw new Exception('Unable to send broadcast at this time. Please try again.');
             }

@@ -11,9 +11,16 @@ class BroadcastRateLimiter
 {
     private const LOCK_TIMEOUT = 10;
 
+    public function __construct(
+        private BroadcastLimitResolver $limitResolver
+    ) {}
+
+    /**
+     * @return array{used: int, remaining: int, limit: int}
+     */
     public function getQuota(int $gymId): array
     {
-        $dailyLimit = (int) config('app.whatsapp_broadcast_limit_per_day', 2);
+        $dailyLimit = $this->getAllowance($gymId);
         $used = WhatsAppBroadcast::query()->where('gym_id', $gymId)
             ->whereDate('created_at', today())
             ->excludingTerminalStatuses()
@@ -24,6 +31,16 @@ class BroadcastRateLimiter
             'remaining' => max(0, $dailyLimit - $used),
             'limit' => $dailyLimit,
         ];
+    }
+
+    public function getAllowance(int $gymId): int
+    {
+        return $this->limitResolver->dailyAllowance($gymId);
+    }
+
+    public function getCooldownMinutes(int $gymId): int
+    {
+        return $this->limitResolver->cooldownMinutes($gymId);
     }
 
     public function canSend(int $gymId): bool
@@ -43,6 +60,12 @@ class BroadcastRateLimiter
 
     public function getCooldown(int $gymId): ?int
     {
+        $cooldownMinutes = $this->getCooldownMinutes($gymId);
+
+        if ($cooldownMinutes === 0) {
+            return null;
+        }
+
         $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
             ->excludingTerminalStatuses()
             ->latest()
@@ -52,9 +75,9 @@ class BroadcastRateLimiter
             return null;
         }
 
-        $nextAllowed = $lastBroadcast->created_at?->addHour();
+        $nextAllowed = $lastBroadcast->created_at?->addMinutes($cooldownMinutes);
 
-        if (now()->greaterThanOrEqualTo($nextAllowed)) {
+        if ($nextAllowed === null || now()->greaterThanOrEqualTo($nextAllowed)) {
             return null;
         }
 

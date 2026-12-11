@@ -7,11 +7,14 @@ namespace App\Filament\Admin\Pages;
 use App\Enums\DefaultRole;
 use App\Enums\NotificationType;
 use App\Filament\BasePages\BasePage;
+use App\Models\Gym;
 use App\Models\GymSetting;
 use App\Models\Payment;
+use App\Models\WhatsAppAccount;
 use App\Services\InvoiceService;
 use App\Services\ReportCacheService;
 use App\Services\StaffAttendanceService;
+use App\Services\WhatsApp\BroadcastLimitResolver;
 use App\Traits\HasTenantAccess;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -46,6 +49,18 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
     public ?array $data = [];
 
+    /**
+     * Server-side tab selection for deep links. Filament's persistTab() writes
+     * to browser storage only, so a URL must be honoured here too.
+     */
+    public string $activeSettingsTab = 'notifications';
+
+    private const SETTINGS_TAB_IDS = ['notifications', 'membership', 'attendance', 'broadcast_limits'];
+
+    private const BROADCAST_LIMIT_KEYS = ['broadcast_daily_limit', 'broadcast_cooldown_minutes'];
+
+    public const BROADCAST_LIMITS_TAB_ID = 'broadcast_limits';
+
     private const NOTIFICATION_KEYS = [
         'membership_expiry_notifications',
         'birthday_notifications',
@@ -73,6 +88,12 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
     public function mount(): void
     {
+        $requestedTab = request()->query('tab');
+
+        if (is_string($requestedTab) && in_array($requestedTab, self::SETTINGS_TAB_IDS, true)) {
+            $this->activeSettingsTab = $requestedTab;
+        }
+
         $gym = $this->getGym();
         if (! $gym) {
             return;
@@ -81,6 +102,16 @@ class GymSettings extends BasePage implements HasActions, HasForms
         $settings = GymSetting::query()->where('gym_id', $gym->id)
             ->pluck('value', 'key')
             ->all();
+
+        $account = $gym->whatsAppAccount;
+
+        if ($account?->broadcast_daily_limit !== null) {
+            $settings['broadcast_daily_limit'] = $account->broadcast_daily_limit;
+        }
+
+        if ($account?->broadcast_cooldown_minutes !== null) {
+            $settings['broadcast_cooldown_minutes'] = $account->broadcast_cooldown_minutes;
+        }
 
         // `fill()` replaces the whole state, so a field default alone does not
         // survive when the gym has no row for the key yet.
@@ -111,11 +142,55 @@ class GymSettings extends BasePage implements HasActions, HasForms
                     $this->getNotificationTab(),
                     $this->getMembershipTab(),
                     $this->getAttendanceTab(),
+                    $this->getBroadcastLimitsTab(),
                 ])
                 ->columnSpanFull()
-                ->persistTab()
+                ->activeTab(fn (): int => (int) array_search($this->activeSettingsTab, self::SETTINGS_TAB_IDS, true) + 1)
+                ->persistTab(fn (): bool => ! $this->hasSettingsDeepLink())
                 ->id('tenant-settings-tabs'),
         ]);
+    }
+
+    private function hasSettingsDeepLink(): bool
+    {
+        $requestedTab = request()->query('tab');
+
+        return is_string($requestedTab) && in_array($requestedTab, self::SETTINGS_TAB_IDS, true);
+    }
+
+    private function getBroadcastLimitsTab(): Tab
+    {
+        $gym = $this->getGym();
+        $gymId = $gym?->id ?? 0;
+        $resolver = resolve(BroadcastLimitResolver::class);
+        $allowance = $resolver->dailyAllowance($gymId);
+        $cooldown = $resolver->cooldownMinutes($gymId);
+
+        return Tab::make(self::BROADCAST_LIMITS_TAB_ID)
+            ->label('Broadcast Limits')
+            ->icon('heroicon-o-paper-airplane')
+            ->schema([
+                Section::make('Broadcast Allowance')
+                    ->description('These limits gate Send Now, Schedule for Later and every broadcast run.')
+                    ->schema([
+                        TextInput::make('broadcast_daily_limit')
+                            ->label('Broadcasts per day')
+                            ->numeric()
+                            ->minValue(1)
+                            ->maxValue(100000)
+                            ->placeholder((string) $allowance)
+                            ->helperText('Leave blank to use the current default of ' . $allowance . ' broadcasts per day.'),
+
+                        TextInput::make('broadcast_cooldown_minutes')
+                            ->label('Cooldown between broadcasts (minutes)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(10080)
+                            ->placeholder((string) $cooldown)
+                            ->helperText('Leave blank to use the current cooldown of ' . $cooldown . ' minutes. No provider exposes a cooldown, so this is a local policy.'),
+                    ])
+                    ->columns(2),
+            ]);
     }
 
     private function getNotificationTab(): Tab
@@ -401,8 +476,14 @@ class GymSettings extends BasePage implements HasActions, HasForms
         }
 
         foreach ($data as $key => $value) {
+            if (in_array($key, self::BROADCAST_LIMIT_KEYS, true)) {
+                continue;
+            }
+
             $this->saveSetting($gym->id, $key, $value);
         }
+
+        $this->saveBroadcastLimits($gym, $data);
 
         // Present-day figures are cached; a changed policy must not leave the
         // staff overview (or the page built from it) showing the old threshold.
@@ -416,7 +497,58 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
     private function saveSetting(int $gymId, string $key, $value): void
     {
-        GymSetting::query()->updateOrCreate(['gym_id' => $gymId, 'key' => $key], ['value' => $value, 'type' => gettype($value)]);
+        $type = match (true) {
+            is_bool($value) => 'boolean',
+            is_int($value) => 'integer',
+            is_float($value) => 'float',
+            default => gettype($value),
+        };
+
+        // The value column is JSON. Scalar numbers must be stored as text so
+        // MariaDB accepts them; the accessor casts them back using the type.
+        $storedValue = is_scalar($value) && ! is_bool($value) ? (string) $value : $value;
+
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gymId, 'key' => $key],
+            ['value' => $storedValue, 'type' => $type],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function saveBroadcastLimits(Gym $gym, array $data): void
+    {
+        $account = $gym->whatsAppAccount
+            ?? WhatsAppAccount::query()->firstOrCreate(['gym_id' => $gym->id]);
+
+        if ($account->broadcast_limit_source === BroadcastLimitResolver::SOURCE_META) {
+            // A synced Meta allowance is authoritative. Cooldown remains a
+            // local policy and can still be edited by the gym.
+            $account->update([
+                'broadcast_cooldown_minutes' => $this->nullableLimit($data, 'broadcast_cooldown_minutes'),
+            ]);
+
+            return;
+        }
+
+        $account->update([
+            'broadcast_daily_limit' => $this->nullableLimit($data, 'broadcast_daily_limit'),
+            'broadcast_cooldown_minutes' => $this->nullableLimit($data, 'broadcast_cooldown_minutes'),
+            'broadcast_limit_source' => BroadcastLimitResolver::SOURCE_MANUAL,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function nullableLimit(array $data, string $key): ?int
+    {
+        if (! array_key_exists($key, $data) || blank($data[$key])) {
+            return null;
+        }
+
+        return (int) $data[$key];
     }
 
     public function downloadInvoice(int $paymentId)

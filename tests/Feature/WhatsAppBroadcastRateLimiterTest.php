@@ -6,9 +6,11 @@ namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\BroadcastRateLimiter;
@@ -127,6 +129,100 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
         ]);
 
         $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+    }
+
+    private function createAccount(
+        ?string $provider,
+        ?int $dailyLimit,
+        ?int $cooldownMinutes,
+        ?string $source = null,
+    ): WhatsAppAccount {
+        return WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => $provider,
+            'broadcast_daily_limit' => $dailyLimit,
+            'broadcast_cooldown_minutes' => $cooldownMinutes,
+            'broadcast_limit_source' => $source,
+        ]);
+    }
+
+    public function test_tenant_allowance_overrides_provider_default(): void
+    {
+        config([
+            'app.whatsapp_broadcast_limits.providers.waba.daily_allowance' => 3,
+            'app.whatsapp_broadcast_limits.providers.twilio.daily_allowance' => 7,
+        ]);
+        $this->createAccount(WhatsAppProviderTypeEnum::TWILIO->value, 5, null);
+
+        $this->assertSame(5, $this->rateLimiter->getQuota($this->gym->id)['limit']);
+    }
+
+    public function test_provider_default_used_when_tenant_allowance_unset(): void
+    {
+        config(['app.whatsapp_broadcast_limits.providers.twilio.daily_allowance' => 7]);
+        $this->createAccount(WhatsAppProviderTypeEnum::TWILIO->value, null, null);
+
+        $this->assertSame(7, $this->rateLimiter->getQuota($this->gym->id)['limit']);
+    }
+
+    public function test_legacy_global_limit_is_final_fallback(): void
+    {
+        config([
+            'app.whatsapp_broadcast_limits.providers.waba.daily_allowance' => null,
+            'app.whatsapp_broadcast_limit_per_day' => 4,
+        ]);
+
+        $this->assertSame(4, $this->rateLimiter->getQuota($this->gym->id)['limit']);
+    }
+
+    public function test_tenant_cooldown_override_controls_the_window(): void
+    {
+        $this->createAccount(WhatsAppProviderTypeEnum::WABA->value, null, 30);
+        $this->createBroadcast();
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $cooldown = $this->rateLimiter->getCooldown($this->gym->id);
+        $this->assertNotNull($cooldown);
+        $this->assertEqualsWithDelta(20, $cooldown, 1);
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinutes(40),
+        ]);
+
+        $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+    }
+
+    public function test_provider_cooldown_default_when_tenant_unset(): void
+    {
+        config(['app.whatsapp_broadcast_limits.providers.twilio.cooldown_minutes' => 15]);
+        $this->createAccount(WhatsAppProviderTypeEnum::TWILIO->value, null, null);
+        $this->createBroadcast();
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $cooldown = $this->rateLimiter->getCooldown($this->gym->id);
+        $this->assertNotNull($cooldown);
+        $this->assertEqualsWithDelta(5, $cooldown, 1);
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinutes(20),
+        ]);
+
+        $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+    }
+
+    public function test_zero_cooldown_allows_an_immediate_resend(): void
+    {
+        $this->createAccount(WhatsAppProviderTypeEnum::WABA->value, null, 0);
+        $this->createBroadcast();
+
+        $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+        $this->assertTrue($this->rateLimiter->canSend($this->gym->id));
     }
 
     public function test_acquires_lock(): void
