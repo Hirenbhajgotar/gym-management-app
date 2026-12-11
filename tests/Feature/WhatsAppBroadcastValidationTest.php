@@ -8,6 +8,7 @@ use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Models\Gym;
@@ -389,6 +390,75 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('targetCount', 2)
             ->set('selectedMemberIds', [1, 2])
             ->assertSeeText('Insufficient credits');
+    }
+
+    #[Test]
+    public function it_shows_the_tenant_allowance_and_cooldown(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 7,
+            'broadcast_cooldown_minutes' => 42,
+        ]);
+
+        $this->createTestPage()
+            ->assertSee('7/7 remaining', escape: false)
+            ->assertSeeText('Cooldown: 42 minute(s) between broadcasts');
+    }
+
+    #[Test]
+    public function it_names_the_exhausted_tenant_allowance_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 1,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Daily broadcast limit reached (1 of 1 used)');
+    }
+
+    #[Test]
+    public function it_names_the_tenant_cooldown_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 30,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Please wait')
+            ->assertSeeText('minimum 30 minutes between sends');
+    }
+
+    #[Test]
+    public function it_links_the_quota_to_the_broadcast_limits_settings_tab(): void
+    {
+        $this->createTestPage()
+            ->assertSeeText('Adjust broadcast limits')
+            ->assertSee('tab=broadcast_limits', escape: false);
     }
 
     #[Test]

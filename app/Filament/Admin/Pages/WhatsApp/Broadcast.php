@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Pages\WhatsApp;
 
 use App\Enums\TemplateCategoryEnum;
+use App\Filament\Admin\Pages\GymSettings;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Filament\BasePages\BasePage;
 use App\Forms\Components\SummaryStatCard;
@@ -704,24 +705,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             $quota = $rateLimiter->getQuota($gymId);
 
                                             $remaining = $quota['remaining'];
+                                            $cooldownMinutes = $rateLimiter->getCooldownMinutes($gymId);
+                                            $minutesLeft = $rateLimiter->getCooldown($gymId);
 
-                                            /** @var WhatsAppBroadcast|null $lastBroadcast */
-                                            $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
-                                                ->excludingTerminalStatuses()
-                                                ->latest()
-                                                ->first();
-
-                                            $minutesLeft = null;
-                                            if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
-                                                $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
-                                                $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
-                                            }
+                                            /** @var Gym|null $tenant */
+                                            $tenant = Filament::getTenant();
 
                                             return new HtmlString(
                                                 view('filament.tenant.pages.broadcast-quota', [
                                                     'remaining' => is_int($remaining) ? $remaining : 0,
                                                     'limit' => (int) ($quota['limit'] ?? 0),
+                                                    'cooldownMinutes' => $cooldownMinutes,
                                                     'minutesLeft' => $minutesLeft,
+                                                    'manageLimitsUrl' => GymSettings::getUrl(
+                                                        ['tab' => GymSettings::BROADCAST_LIMITS_TAB_ID],
+                                                        true,
+                                                        'admin',
+                                                        $tenant,
+                                                    ),
                                                 ])->render(),
                                             );
                                         }),
@@ -1057,7 +1058,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $cooldown = $this->broadcastRateLimiter->getCooldown($gymId);
 
         if ($cooldown !== null) {
-            return 'Please wait ' . number_format($cooldown) . ' more minute(s) before sending another broadcast (minimum 1 hour between sends).';
+            $gapMinutes = $this->broadcastRateLimiter->getCooldownMinutes($gymId);
+
+            return 'Please wait ' . number_format($cooldown) . ' more minute(s) before sending another broadcast (minimum ' . number_format($gapMinutes) . ' minutes between sends).';
         }
 
         if (! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits()) {

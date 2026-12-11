@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Jobs\SendBroadcastJob;
 use App\Models\Gym;
@@ -22,6 +23,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -425,6 +427,121 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
 
         $this->assertSame(5, $broadcast->target_count);
         $this->assertSame(2, $creditRecord->refresh()->remaining_credits);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function scheduleTypes(): array
+    {
+        return [
+            'now' => ['now'],
+            'later' => ['later'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function sendData(array $overrides = []): array
+    {
+        return array_merge([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'schedule_type' => 'now',
+            'scheduled_at' => null,
+            'filters' => [],
+        ], $overrides);
+    }
+
+    #[Test]
+    #[DataProvider('scheduleTypes')]
+    public function it_gates_both_send_modes_with_the_tenant_allowance(string $scheduleType): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 1,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $data = $this->sendData([
+            'schedule_type' => $scheduleType,
+            'scheduled_at' => $scheduleType === 'later' ? now()->addDay()->toDateTimeString() : null,
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($data, $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the tenant allowance.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('Daily broadcast limit reached', $exception->getMessage());
+            $this->assertStringContainsString('maximum of 1 broadcasts per day', $exception->getMessage());
+        }
+
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
+    #[DataProvider('scheduleTypes')]
+    public function it_gates_both_send_modes_with_the_tenant_cooldown(string $scheduleType): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 30,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $data = $this->sendData([
+            'schedule_type' => $scheduleType,
+            'scheduled_at' => $scheduleType === 'later' ? now()->addDay()->toDateTimeString() : null,
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($data, $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the tenant cooldown.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('Please wait', $exception->getMessage());
+            $this->assertStringContainsString('Minimum gap is 30 minutes', $exception->getMessage());
+        }
+
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
+    public function it_allows_a_send_once_the_tenant_cooldown_has_elapsed(): void
+    {
+        Queue::fake();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 5,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $broadcast = $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+
+        $this->assertInstanceOf(WhatsAppBroadcast::class, $broadcast);
+        $this->assertSame(2, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
     }
 
     #[Test]
