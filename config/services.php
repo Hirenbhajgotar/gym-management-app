@@ -86,6 +86,29 @@ return [
         'webhook_verify_token' => env('META_WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
         'template_language' => (string) env('WHATSAPP_TEMPLATE_LANGUAGE', 'en_US'),
 
+        // Meta's portfolio-level messaging limit is a rolling 24-hour
+        // unique-recipient budget, not a broadcast count. The field is read
+        // from the phone-number node because that is the node the pinned
+        // v25.0 API documents it on; `messaging_limit_tier` is deprecated and
+        // can return null. Verify the field against the pinned API version
+        // before changing it.
+        'messaging_limit' => [
+            'field' => env('WHATSAPP_MESSAGING_LIMIT_FIELD', 'whatsapp_business_manager_messaging_limit'),
+            'tiers' => [
+                'TIER_50' => 50,
+                'TIER_250' => 250,
+                'TIER_1K' => 1000,
+                'TIER_2K' => 2000,
+                'TIER_10K' => 10000,
+                'TIER_100K' => 100000,
+            ],
+            'unlimited_tier' => 'TIER_UNLIMITED',
+            'untiered_tier' => 'UNTIERED',
+            // No-cap cannot be stored in the integer allowance column, so an
+            // unlimited tier writes a deliberately large budget instead.
+            'unlimited_allowance' => (int) env('WHATSAPP_META_UNLIMITED_ALLOWANCE', 1000000),
+        ],
+
         // Default 6-digit 2-step verification PIN used when registering/verifying
         // WhatsApp phone numbers with the Meta Cloud API. Override per-environment
         // via WHATSAPP_DEFAULT_REGISTRATION_PIN. IMPORTANT: this MUST match the PIN

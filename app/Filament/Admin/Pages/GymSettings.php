@@ -18,6 +18,7 @@ use App\Services\WhatsApp\BroadcastLimitResolver;
 use App\Traits\HasTenantAccess;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Tabs;
@@ -163,8 +164,16 @@ class GymSettings extends BasePage implements HasActions, HasForms
         $gym = $this->getGym();
         $gymId = $gym?->id ?? 0;
         $resolver = resolve(BroadcastLimitResolver::class);
+        $account = $gym?->whatsAppAccount;
         $allowance = $resolver->dailyAllowance($gymId);
         $cooldown = $resolver->cooldownMinutes($gymId);
+
+        $isSynced = $account?->broadcast_limit_source === BroadcastLimitResolver::SOURCE_META;
+        $sourceLabel = $isSynced ? 'Synced from Meta' : 'Manual or provider default';
+        $unlimitedAllowance = (int) config('services.whatsapp.messaging_limit.unlimited_allowance', 1000000);
+        $allowanceSummary = $isSynced && $allowance === $unlimitedAllowance
+            ? 'Unlimited'
+            : $allowance . ' broadcasts per day';
 
         return Tab::make(self::BROADCAST_LIMITS_TAB_ID)
             ->label('Broadcast Limits')
@@ -173,6 +182,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
                 Section::make('Broadcast Allowance')
                     ->description('These limits gate Send Now, Schedule for Later and every broadcast run.')
                     ->schema([
+                        Placeholder::make('broadcast_limit_status')
+                            ->label('Current allowance')
+                            ->content("{$allowanceSummary}. Source: {$sourceLabel}. Cooldown policy: {$cooldown} minutes."),
+
                         TextInput::make('broadcast_daily_limit')
                             ->label('Broadcasts per day')
                             ->numeric()

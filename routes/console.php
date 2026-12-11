@@ -120,6 +120,14 @@ Schedule::call(function () {
 // Sync WABA status twice daily at 3am and 3pm
 Schedule::command('whatsapp:sync-waba-status')->twiceDailyAt(3, 15);
 
+// Sync each Meta WABA tenant's messaging-limit tier into its broadcast
+// allowance. Twilio tenants are never written, and a provider failure keeps
+// the last good allowance.
+Schedule::command('whatsapp:sync-broadcast-limits')
+    ->daily()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Import templates for gyms daily at 11:22pm
 Schedule::command('whatsapp:import-templates')
     ->dailyAt('23:22')

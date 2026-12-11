@@ -92,6 +92,30 @@ final class BroadcastLimitsSettingsTest extends TestCase
             ->assertSee('data-active-settings-tab="notifications"', escape: false);
     }
 
+    public function test_broadcast_limits_tab_shows_the_meta_source_and_unlimited_allowance(): void
+    {
+        $account = $this->createAccount('meta');
+        $account->update([
+            'broadcast_daily_limit' => (int) config('services.whatsapp.messaging_limit.unlimited_allowance'),
+            'broadcast_cooldown_minutes' => 35,
+        ]);
+
+        Livewire::withQueryParams(['tab' => 'broadcast_limits'])
+            ->test(GymSettings::class)
+            ->assertSeeText('Unlimited')
+            ->assertSeeText('Synced from Meta')
+            ->assertSeeText('35 minutes');
+    }
+
+    public function test_broadcast_limits_tab_shows_the_manual_source_by_default(): void
+    {
+        $this->createAccount();
+
+        Livewire::withQueryParams(['tab' => 'broadcast_limits'])
+            ->test(GymSettings::class)
+            ->assertSeeText('Manual or provider default');
+    }
+
     public function test_a_synced_allowance_is_not_clobbered_by_manual_edits(): void
     {
         $account = $this->createAccount('meta');
