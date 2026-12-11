@@ -168,6 +168,258 @@ final class BroadcastSeriesServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_creates_a_weekly_series_on_the_next_matching_weekday(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'anchor_weekday' => 1,
+            'clock_times' => ['09:00'],
+        ], $this->gym->id);
+
+        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $series->cadence);
+        $this->assertSame(1, $series->anchor_date?->dayOfWeekIso);
+        $this->assertSame('2026-12-14 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_moves_a_weekly_first_run_to_the_next_week_when_todays_slot_has_passed(): void
+    {
+        // Friday 11 December 2026; the chosen Friday 09:00 slot has passed.
+        $this->travelTo(Carbon::parse('2026-12-11 10:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'anchor_weekday' => 5,
+            'clock_times' => ['09:00'],
+        ], $this->gym->id);
+
+        $this->assertSame('2026-12-18 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_clamps_a_monthly_series_to_the_last_day_of_every_short_month(): void
+    {
+        $this->travelTo(Carbon::parse('2026-02-01 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_MONTHLY,
+            'anchor_day' => 31,
+            'clock_times' => ['09:00'],
+        ], $this->gym->id);
+
+        $this->assertSame(BroadcastSeries::CADENCE_MONTHLY, $series->cadence);
+        $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-02-28 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $this->assertSame('2026-03-31 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-03-31 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $this->assertSame('2026-04-30 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(2, $series->refresh()->generated_runs);
+    }
+
+    #[Test]
+    public function it_clamps_a_leap_day_yearly_anchor_to_february_28_in_a_non_leap_year(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-01 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_YEARLY,
+            'anchor_month' => 2,
+            'anchor_day' => 29,
+            'clock_times' => ['09:00'],
+        ], $this->gym->id);
+
+        $this->assertSame(BroadcastSeries::CADENCE_YEARLY, $series->cadence);
+        $this->assertSame(2, $series->anchor_date?->month);
+        $this->assertSame(29, $series->anchor_date?->day);
+        $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-02-28 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $this->assertSame('2027-02-28 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_generates_one_run_for_each_clock_time_in_a_day(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['18:00', '09:00'],
+        ], $this->gym->id);
+
+        $this->assertSame(['09:00', '18:00'], $series->clock_times);
+        $this->assertSame('2026-12-11 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame('2026-12-11 18:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-12-11 18:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame('2026-12-12 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->assertSame(2, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+        $this->assertSame(2, $series->refresh()->generated_runs);
+    }
+
+    #[Test]
+    public function it_completes_the_series_when_the_maximum_run_count_is_reached_first(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00'],
+            'end_date' => '2026-12-31',
+            'max_runs' => 2,
+        ], $this->gym->id);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->refresh()->status);
+
+        $this->travelTo(Carbon::parse('2026-12-12 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $series->refresh();
+        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(2, $series->generated_runs);
+        $this->assertNull($series->next_run_at);
+
+        $this->travelTo(Carbon::parse('2026-12-13 09:00:00'));
+        $this->assertSame(0, $this->service->generateDueRuns());
+        $this->assertSame(2, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+    }
+
+    #[Test]
+    public function it_completes_the_series_when_the_end_date_is_reached_first(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00'],
+            'end_date' => '2026-12-12',
+            'max_runs' => 10,
+        ], $this->gym->id);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame('2026-12-12 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-12-12 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $series->refresh();
+        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(2, $series->generated_runs);
+        $this->assertNull($series->next_run_at);
+        $this->assertSame(2, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+    }
+
+    #[Test]
+    public function it_completes_an_unbounded_series_at_the_five_hundred_run_safety_cap(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+
+        $series = BroadcastSeries::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'template_display_name' => 'Daily Reminder',
+            'clock_times' => ['09:00'],
+            'next_run_at' => Carbon::parse('2026-12-11 09:00:00'),
+            'end_date' => null,
+            'max_runs' => null,
+            'generated_runs' => BroadcastSeries::MAX_RUNS_SAFETY_CAP - 1,
+            'status' => BroadcastSeries::STATUS_ACTIVE,
+        ]);
+
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $series->refresh();
+        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(BroadcastSeries::MAX_RUNS_SAFETY_CAP, $series->generated_runs);
+        $this->assertNull($series->next_run_at);
+
+        $this->travelTo(Carbon::parse('2026-12-12 09:00:00'));
+        $this->assertSame(0, $this->service->generateDueRuns());
+    }
+
+    #[Test]
+    public function it_accepts_an_end_date_or_a_maximum_run_count_on_their_own(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $endOnly = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00'],
+            'end_date' => '2026-12-31',
+        ], $this->gym->id);
+
+        $this->assertSame('2026-12-31', $endOnly->end_date?->format('Y-m-d'));
+        $this->assertNull($endOnly->max_runs);
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $endOnly->status);
+        $this->assertSame('2026-12-11 09:00:00', $endOnly->next_run_at?->format('Y-m-d H:i:s'));
+
+        $runsOnly = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00'],
+            'max_runs' => 3,
+        ], $this->gym->id);
+
+        $this->assertNull($runsOnly->end_date);
+        $this->assertSame(3, $runsOnly->max_runs);
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $runsOnly->status);
+        $this->assertSame('2026-12-11 09:00:00', $runsOnly->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
     public function it_rejects_a_template_that_is_not_approved_and_active(): void
     {
         $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));

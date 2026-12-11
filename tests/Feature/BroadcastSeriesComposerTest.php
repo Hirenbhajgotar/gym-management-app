@@ -78,6 +78,26 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
     }
 
     /**
+     * @param  list<string>  $times
+     * @return list<array{time: string}>
+     */
+    private function clockTimes(array $times): array
+    {
+        return array_map(static fn (string $time): array => ['time' => $time], $times);
+    }
+
+    /**
+     * Repeater state is a map of item arrays; replacing the whole state mirrors
+     * an operator editing the send-times control.
+     *
+     * @param  list<string>  $times
+     */
+    private function setClockTimes(Testable $page, array $times): void
+    {
+        $page->set('data.recurring_clock_times', $this->clockTimes($times));
+    }
+
+    /**
      * @return list<int>
      */
     private function memberIds(): array
@@ -98,8 +118,10 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'variables' => ['name' => '[member_name]'],
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_clock_time' => '09:00',
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
+        $this->setClockTimes($page, ['09:00']);
         $page->set('data.broadcast_mode', 'filter');
         $page->set('data.filters', []);
         $page->set('targetCount', count($memberIds));
@@ -138,8 +160,10 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_clock_time' => '18:30',
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['18:30']),
         ]);
+        $this->setClockTimes($page, ['18:30']);
         $page->set('data.broadcast_mode', 'member');
         $page->set('data.selected_member_ids', $memberIds);
         $page->set('targetCount', count($memberIds));
@@ -184,8 +208,10 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_clock_time' => '09:00',
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
+        $this->setClockTimes($page, ['09:00']);
         $page->set('data.broadcast_mode', 'filter');
         $page->set('targetCount', count($memberIds));
         $page->set('selectedMemberIds', $memberIds);
@@ -207,6 +233,162 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_saves_a_weekly_series_with_the_chosen_weekday(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'recurring_weekday' => 1,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!');
+
+        $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
+        assert($series instanceof BroadcastSeries);
+
+        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $series->cadence);
+        $this->assertSame(1, $series->anchor_date?->dayOfWeekIso);
+        $this->assertSame('2026-12-14 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_saves_a_monthly_series_and_clamps_the_first_run_to_a_short_month(): void
+    {
+        $this->travelTo(Carbon::parse('2026-02-01 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_MONTHLY,
+            'recurring_day' => 31,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!');
+
+        $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
+        assert($series instanceof BroadcastSeries);
+
+        $this->assertSame(BroadcastSeries::CADENCE_MONTHLY, $series->cadence);
+        $this->assertSame(31, $series->anchor_date?->day);
+        $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_saves_a_yearly_series_with_a_leap_day_anchor(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-01 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_YEARLY,
+            'recurring_month' => 2,
+            'recurring_day' => 29,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!');
+
+        $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
+        assert($series instanceof BroadcastSeries);
+
+        $this->assertSame(BroadcastSeries::CADENCE_YEARLY, $series->cadence);
+        $this->assertSame(2, $series->anchor_date?->month);
+        $this->assertSame(29, $series->anchor_date?->day);
+        $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_accepts_multiple_clock_times_in_the_composer(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['18:00', '09:00']),
+        ]);
+        $this->setClockTimes($page, ['18:00', '09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!');
+
+        $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
+        assert($series instanceof BroadcastSeries);
+
+        $this->assertSame(['09:00', '18:00'], $series->clock_times);
+        $this->assertSame('2026-12-11 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_saves_end_date_and_maximum_runs_together(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+            'recurring_end_date' => '2026-12-31',
+            'recurring_max_runs' => 4,
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!');
+
+        $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
+        assert($series instanceof BroadcastSeries);
+
+        $this->assertSame('2026-12-31', $series->end_date?->format('Y-m-d'));
+        $this->assertSame(4, $series->max_runs);
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->status);
+    }
+
+    #[Test]
     public function it_shows_the_daily_recurrence_in_the_confirmation_modal(): void
     {
         $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
@@ -218,8 +400,10 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_clock_time' => '09:00',
+            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
+        $this->setClockTimes($page, ['09:00']);
         $page->set('targetCount', count($memberIds));
         $page->set('selectedMemberIds', $memberIds);
 
@@ -229,16 +413,61 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
-    public function it_reveals_the_recurring_control_only_in_later_mode(): void
+    public function it_summarises_cadence_multiple_times_and_the_first_bound_reached(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'recurring_weekday' => 1,
+            'recurring_clock_times' => $this->clockTimes(['09:00', '18:00']),
+            'recurring_end_date' => '2026-12-31',
+            'recurring_max_runs' => 4,
+        ]);
+        $this->setClockTimes($page, ['09:00', '18:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->mountAction('sendBroadcastAction')
+            ->assertSeeText('Every Monday at 9:00 AM and 6:00 PM')
+            ->assertSeeText('up to 4 runs')
+            ->assertSeeText('until Dec 31, 2026')
+            ->assertSeeText('whichever comes first');
+    }
+
+    #[Test]
+    public function it_reveals_cadence_anchors_bounds_and_timezone_copy_in_later_mode(): void
     {
         $page = $this->createTestPage();
 
-        $page->assertDontSee('Repeat daily');
+        $page->assertDontSee('Repeat as a series');
 
         $page->set('data.schedule_type', 'later');
-        $page->assertSee('Repeat daily');
+        $page->assertSee('Repeat as a series');
 
         $page->set('data.recurring_enabled', true);
-        $page->assertSee('Daily send time');
+        $page->assertSee('Cadence')
+            ->assertSee('Send times')
+            ->assertSee('app timezone')
+            ->assertSee('up to five minutes after the chosen time')
+            ->assertSee('End date')
+            ->assertSee('Maximum runs')
+            ->assertDontSee('Weekday');
+
+        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_WEEKLY);
+        $page->assertSee('Weekday');
+
+        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_MONTHLY);
+        $page->assertSee('Day of month');
+
+        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_YEARLY);
+        $page->assertSee('Month')
+            ->assertSee('Day of month');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Services\WhatsApp;
 use App\Models\BroadcastSeries;
 use App\Models\WhatsAppTemplate;
 use Exception;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,11 @@ use Throwable;
  * a delayed job, so a queue purge or restart cannot silently stop a series.
  * Every generated run is created through {@see BroadcastOrchestrator}, which
  * keeps audience resolution, credit reservation and the send gate in one path.
+ *
+ * Cadence anchors are encoded in the series' anchor date: a weekly series uses
+ * the anchor's ISO weekday, a monthly series its day of month, and a yearly
+ * series its month and day. Short months and non-leap Februaries are clamped to
+ * the last day of the month so a run is never silently dropped.
  */
 class BroadcastSeriesService
 {
@@ -28,7 +34,8 @@ class BroadcastSeriesService
     ) {}
 
     /**
-     * Create a daily series and resolve its first matching clock slot.
+     * Create an active series for any supported cadence and resolve its first
+     * matching clock slot.
      *
      * Creating a series never creates a broadcast, dispatches a job or touches
      * credits: the allowance is consumed only when a due slot generates a run.
@@ -36,9 +43,9 @@ class BroadcastSeriesService
      * @param  array<string, mixed>  $data
      * @param  int[]  $selectedMemberIds
      *
-     * @throws Exception On invalid template, cadence, clock time or audience
+     * @throws Exception On invalid template, cadence, anchor, clock time, bound or audience
      */
-    public function createDailySeries(array $data, int $gymId, array $selectedMemberIds = []): BroadcastSeries
+    public function createSeries(array $data, int $gymId, array $selectedMemberIds = []): BroadcastSeries
     {
         $templateId = $data['template_id'] ?? null;
 
@@ -50,6 +57,14 @@ class BroadcastSeriesService
             ->find($templateId);
 
         throw_unless($template, Exception::class, 'Please select an approved template');
+
+        $cadence = (string) ($data['cadence'] ?? BroadcastSeries::CADENCE_DAILY);
+
+        throw_unless(
+            array_key_exists($cadence, BroadcastSeries::cadenceOptions()),
+            Exception::class,
+            'Please choose a valid repeat cadence',
+        );
 
         $clockTimes = $this->normalizeClockTimes($data);
 
@@ -70,6 +85,14 @@ class BroadcastSeriesService
             throw_if($memberIds === [], Exception::class, 'Select at least one member for the series audience');
         }
 
+        $maxRuns = $this->normalizeMaxRuns($data);
+        $endDate = $this->normalizeEndDate($data);
+
+        $now = now();
+        $anchorDate = $this->resolveAnchorDate($cadence, $data, $now);
+        $firstSlot = $this->nextSlotAfter($clockTimes, $now, $cadence, $anchorDate);
+        $completed = $this->seriesHasReachedItsEnd(0, $firstSlot, $maxRuns, $endDate);
+
         /** @var BroadcastSeries $series */
         $series = BroadcastSeries::query()->create([
             'gym_id' => $gymId,
@@ -79,18 +102,34 @@ class BroadcastSeriesService
             'audience_mode' => $audienceMode,
             'target_filters' => $filters,
             'selected_member_ids' => $audienceMode === BroadcastSeries::AUDIENCE_MODE_MEMBER ? $memberIds : null,
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
-            'anchor_date' => null,
+            'cadence' => $cadence,
+            'anchor_date' => $anchorDate?->toDateString(),
             'clock_times' => $clockTimes,
-            'next_run_at' => $this->nextSlotAfter($clockTimes, now()),
-            'end_date' => null,
-            'max_runs' => isset($data['max_runs']) && is_numeric($data['max_runs']) ? (int) $data['max_runs'] : null,
+            'next_run_at' => $completed ? null : $firstSlot,
+            'end_date' => $endDate?->toDateString(),
+            'max_runs' => $maxRuns,
             'generated_runs' => 0,
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => $completed ? BroadcastSeries::STATUS_COMPLETED : BroadcastSeries::STATUS_ACTIVE,
             'pause_reason' => null,
         ]);
 
         return $series;
+    }
+
+    /**
+     * Create a daily series. Kept for callers that only need the original
+     * daily path; it delegates to {@see createSeries()}.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  int[]  $selectedMemberIds
+     *
+     * @throws Exception
+     */
+    public function createDailySeries(array $data, int $gymId, array $selectedMemberIds = []): BroadcastSeries
+    {
+        $data['cadence'] = BroadcastSeries::CADENCE_DAILY;
+
+        return $this->createSeries($data, $gymId, $selectedMemberIds);
     }
 
     /**
@@ -118,32 +157,227 @@ class BroadcastSeriesService
     }
 
     /**
-     * The earliest matching daily clock slot strictly after the given instant.
+     * The earliest matching clock slot strictly after the given instant.
      *
-     * Clock times are interpreted in the application timezone. When every
-     * clock time has already passed today, the slot moves to tomorrow.
+     * Clock times are interpreted in the application timezone. Daily cadence
+     * checks today's remaining slots before moving to tomorrow. The other
+     * cadences resolve their next matching date first, clamp invalid dates to
+     * the last day of the month, then check that date's remaining slots.
      *
-     * @param  array<int, string>  $clockTimes
+     * @param  array<int, string|array<string, mixed>>  $clockTimes
      */
-    public function nextSlotAfter(array $clockTimes, Carbon $after): Carbon
-    {
+    public function nextSlotAfter(
+        array $clockTimes,
+        Carbon $after,
+        string $cadence = BroadcastSeries::CADENCE_DAILY,
+        ?Carbon $anchorDate = null,
+    ): Carbon {
         $timezone = (string) config('app.timezone', 'UTC');
         $times = $this->sortClockTimes($clockTimes);
 
-        throw_if($times === [], Exception::class, 'Please choose at least one daily send time');
+        throw_if($times === [], Exception::class, 'Please choose at least one send time');
 
         $reference = Carbon::parse($after->format('Y-m-d H:i:s'), $timezone);
-        $today = $reference->copy()->startOfDay();
+        $referenceDate = $reference->copy()->startOfDay();
+
+        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+            foreach ($times as $time) {
+                $candidate = $referenceDate->copy()->setTimeFromTimeString($time);
+
+                if ($candidate->greaterThan($reference)) {
+                    return $candidate;
+                }
+            }
+
+            return $referenceDate->copy()->addDay()->setTimeFromTimeString($times[0]);
+        }
+
+        throw_unless(
+            in_array($cadence, [
+                BroadcastSeries::CADENCE_WEEKLY,
+                BroadcastSeries::CADENCE_MONTHLY,
+                BroadcastSeries::CADENCE_YEARLY,
+            ], true),
+            Exception::class,
+            'Please choose a valid repeat cadence',
+        );
+
+        throw_unless($anchorDate instanceof Carbon, Exception::class, 'Please choose a repeat anchor');
+
+        $candidateDate = match ($cadence) {
+            BroadcastSeries::CADENCE_WEEKLY => $this->nextDateForWeekday($referenceDate, $anchorDate->dayOfWeekIso),
+            BroadcastSeries::CADENCE_MONTHLY => $this->nextDateForDayOfMonth($referenceDate, $anchorDate->day),
+            BroadcastSeries::CADENCE_YEARLY => $this->nextDateForMonthDay($referenceDate, $anchorDate->month, $anchorDate->day),
+        };
 
         foreach ($times as $time) {
-            $candidate = $today->copy()->setTimeFromTimeString($time);
+            $candidate = $candidateDate->copy()->setTimeFromTimeString($time);
 
             if ($candidate->greaterThan($reference)) {
                 return $candidate;
             }
         }
 
-        return $today->copy()->addDay()->setTimeFromTimeString($times[0]);
+        return $this->advanceOnePeriod($candidateDate, $cadence, $anchorDate)
+            ->setTimeFromTimeString($times[0]);
+    }
+
+    /**
+     * Whether the series should stop because a bound was reached. The 500-run
+     * safety cap only applies when neither bound is configured.
+     */
+    private function seriesHasReachedItsEnd(
+        int $generatedRuns,
+        Carbon $nextSlot,
+        ?int $maxRuns,
+        ?Carbon $endDate,
+    ): bool {
+        if ($maxRuns !== null && $generatedRuns >= $maxRuns) {
+            return true;
+        }
+
+        if ($endDate !== null && $nextSlot->copy()->startOfDay()->greaterThan($endDate->copy()->startOfDay())) {
+            return true;
+        }
+
+        return $maxRuns === null
+            && $endDate === null
+            && $generatedRuns >= BroadcastSeries::MAX_RUNS_SAFETY_CAP;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function resolveAnchorDate(string $cadence, array $data, Carbon $now): ?Carbon
+    {
+        $timezone = (string) config('app.timezone', 'UTC');
+
+        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+            return null;
+        }
+
+        if ($cadence === BroadcastSeries::CADENCE_WEEKLY) {
+            $weekday = filter_var(
+                $data['anchor_weekday'] ?? $data['weekday'] ?? null,
+                FILTER_VALIDATE_INT,
+            );
+
+            throw_unless(
+                is_int($weekday) && $weekday >= 1 && $weekday <= 7,
+                Exception::class,
+                'Please choose a weekday between Monday and Sunday',
+            );
+
+            $referenceDate = $now->copy()->startOfDay();
+            $offset = ($weekday - $referenceDate->dayOfWeekIso + 7) % 7;
+
+            return $referenceDate->addDays($offset)->startOfDay();
+        }
+
+        $dayOfMonth = filter_var(
+            $data['anchor_day'] ?? $data['day_of_month'] ?? null,
+            FILTER_VALIDATE_INT,
+        );
+
+        throw_unless(
+            is_int($dayOfMonth) && $dayOfMonth >= 1 && $dayOfMonth <= 31,
+            Exception::class,
+            'Please choose a day of month between 1 and 31',
+        );
+
+        if ($cadence === BroadcastSeries::CADENCE_MONTHLY) {
+            // January always has 31 days, so it can store any day of month.
+            return Carbon::create(2026, 1, $dayOfMonth, 0, 0, 0, $timezone);
+        }
+
+        $month = filter_var(
+            $data['anchor_month'] ?? $data['month'] ?? null,
+            FILTER_VALIDATE_INT,
+        );
+
+        throw_unless(
+            is_int($month) && $month >= 1 && $month <= 12,
+            Exception::class,
+            'Please choose a month between January and December',
+        );
+
+        // A leap year can store February 29; shorter months still reject an
+        // impossible anchor such as April 31.
+        throw_unless(
+            $dayOfMonth <= $this->daysInMonth(2024, $month),
+            Exception::class,
+            'Please choose a day that exists in the selected month',
+        );
+
+        return Carbon::create(2024, $month, $dayOfMonth, 0, 0, 0, $timezone);
+    }
+
+    private function nextDateForWeekday(Carbon $referenceDate, int $weekday): Carbon
+    {
+        $offset = ($weekday - $referenceDate->dayOfWeekIso + 7) % 7;
+
+        return $referenceDate->copy()->addDays($offset)->startOfDay();
+    }
+
+    private function nextDateForDayOfMonth(Carbon $referenceDate, int $dayOfMonth): Carbon
+    {
+        $candidate = $this->dateOnDayOfMonth($referenceDate->copy()->startOfMonth(), $dayOfMonth);
+
+        if ($candidate->lessThan($referenceDate)) {
+            $candidate = $this->dateOnDayOfMonth(
+                $referenceDate->copy()->startOfMonth()->addMonthNoOverflow(),
+                $dayOfMonth,
+            );
+        }
+
+        return $candidate;
+    }
+
+    private function nextDateForMonthDay(Carbon $referenceDate, int $month, int $dayOfMonth): Carbon
+    {
+        $candidate = $this->dateInMonth($referenceDate->year, $month, $dayOfMonth);
+
+        if ($candidate->lessThan($referenceDate)) {
+            $candidate = $this->dateInMonth($referenceDate->year + 1, $month, $dayOfMonth);
+        }
+
+        return $candidate;
+    }
+
+    private function advanceOnePeriod(Carbon $date, string $cadence, Carbon $anchorDate): Carbon
+    {
+        return match ($cadence) {
+            BroadcastSeries::CADENCE_WEEKLY => $date->copy()->addDays(7)->startOfDay(),
+            BroadcastSeries::CADENCE_MONTHLY => $this->dateOnDayOfMonth(
+                $date->copy()->startOfMonth()->addMonthNoOverflow(),
+                $anchorDate->day,
+            ),
+            BroadcastSeries::CADENCE_YEARLY => $this->dateInMonth(
+                $date->year + 1,
+                $anchorDate->month,
+                $anchorDate->day,
+            ),
+        };
+    }
+
+    private function dateOnDayOfMonth(Carbon $monthStart, int $dayOfMonth): Carbon
+    {
+        $day = min($dayOfMonth, $monthStart->daysInMonth);
+
+        return $monthStart->copy()->day($day)->startOfDay();
+    }
+
+    private function dateInMonth(int $year, int $month, int $dayOfMonth): Carbon
+    {
+        $day = min($dayOfMonth, $this->daysInMonth($year, $month));
+
+        return Carbon::create($year, $month, $day, 0, 0, 0, (string) config('app.timezone', 'UTC'))
+            ->startOfDay();
+    }
+
+    private function daysInMonth(int $year, int $month): int
+    {
+        return Carbon::create($year, $month, 1)->daysInMonth;
     }
 
     /**
@@ -154,6 +388,9 @@ class BroadcastSeriesService
     {
         $raw = $data['clock_times'] ?? $data['clock_time'] ?? null;
         $values = is_array($raw) ? $raw : [$raw];
+
+        /** @var array<int, mixed> $values */
+        $values = Arr::flatten($values);
 
         $times = [];
 
@@ -171,7 +408,7 @@ class BroadcastSeriesService
 
         $times = $this->sortClockTimes(array_values(array_unique($times)));
 
-        throw_if($times === [], Exception::class, 'Please choose at least one daily send time');
+        throw_if($times === [], Exception::class, 'Please choose at least one send time');
 
         return $times;
     }
@@ -196,15 +433,26 @@ class BroadcastSeriesService
     }
 
     /**
-     * @param  array<int, string>  $clockTimes
+     * @param  array<int, mixed>  $clockTimes
      * @return array<int, string>
      */
     private function sortClockTimes(array $clockTimes): array
     {
-        $times = array_values(array_filter(
-            $clockTimes,
-            static fn (mixed $time): bool => is_string($time) && preg_match('/^\d{2}:\d{2}$/', $time) === 1,
-        ));
+        $times = [];
+
+        foreach ($clockTimes as $time) {
+            if (! is_string($time)) {
+                continue;
+            }
+
+            $normalized = $this->normalizeClockTime($time);
+
+            if ($normalized !== null) {
+                $times[] = $normalized;
+            }
+        }
+
+        $times = array_values(array_unique($times));
 
         sort($times);
 
@@ -224,6 +472,48 @@ class BroadcastSeriesService
             ),
             static fn (int $id): bool => $id > 0,
         )));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function normalizeMaxRuns(array $data): ?int
+    {
+        $raw = $data['max_runs'] ?? null;
+
+        if ($raw === null || $raw === '' || (is_string($raw) && trim($raw) === '')) {
+            return null;
+        }
+
+        throw_unless(is_numeric($raw), Exception::class, 'Maximum runs must be a whole number');
+
+        $maxRuns = (int) $raw;
+
+        throw_if($maxRuns < 1, Exception::class, 'Maximum runs must be at least 1');
+
+        return $maxRuns;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function normalizeEndDate(array $data): ?Carbon
+    {
+        $raw = $data['end_date'] ?? null;
+
+        if ($raw instanceof Carbon) {
+            return $raw->copy()->startOfDay();
+        }
+
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse(trim($raw), (string) config('app.timezone', 'UTC'))->startOfDay();
+        } catch (Throwable) {
+            throw new Exception('Please choose a valid end date');
+        }
     }
 
     /**
@@ -277,9 +567,28 @@ class BroadcastSeriesService
                 return false;
             }
 
+            $generatedRuns = $locked->generated_runs + 1;
+
+            $nextSlot = $this->nextSlotAfter(
+                $locked->clock_times,
+                now(),
+                $locked->cadence,
+                $locked->anchor_date,
+            );
+
+            if ($this->seriesHasReachedItsEnd($generatedRuns, $nextSlot, $locked->max_runs, $locked->end_date)) {
+                $locked->update([
+                    'generated_runs' => $generatedRuns,
+                    'status' => BroadcastSeries::STATUS_COMPLETED,
+                    'next_run_at' => null,
+                ]);
+
+                return true;
+            }
+
             $locked->update([
-                'next_run_at' => $this->nextSlotAfter($locked->clock_times, now()),
-                'generated_runs' => $locked->generated_runs + 1,
+                'next_run_at' => $nextSlot,
+                'generated_runs' => $generatedRuns,
             ]);
 
             return true;
