@@ -342,6 +342,21 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function the_dashboard_links_to_the_broadcast_series_resource(): void
+    {
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $seriesUrl = route('filament.admin.resources.broadcast-series.index', [
+            'tenant' => $this->gym->slug,
+        ]);
+
+        $page->assertSeeHtml('href="' . $seriesUrl . '"')
+            ->assertSeeText('Broadcast Series');
+    }
+
+    #[Test]
     public function super_admin_can_access_the_dashboard(): void
     {
         $user = $this->createUserWithRole(DefaultRole::SUPER_ADMIN->value, tenantScoped: false);

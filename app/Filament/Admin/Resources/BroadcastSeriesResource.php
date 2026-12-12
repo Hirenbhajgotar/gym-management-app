@@ -1,0 +1,330 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Admin\Resources;
+
+use App\Enums\DefaultRole;
+use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ListBroadcastSeries;
+use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
+use App\Filament\Admin\Resources\BroadcastSeriesResource\RelationManagers\RunsRelationManager;
+use App\Filament\BaseResources\BaseResource;
+use App\Models\BroadcastSeries;
+use App\Models\Gym;
+use App\Services\WhatsApp\BroadcastSeriesService;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Notifications\Notification;
+use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ViewAction;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Read-only administration surface for standing broadcast series.
+ *
+ * There is deliberately no create or edit page: the composer owns series
+ * creation, and an active series' audience and template are immutable. Timing
+ * changes are exposed as explicit actions that go through BroadcastSeriesService
+ * so the future scheduled runs are rebuilt through the orchestrator.
+ */
+class BroadcastSeriesResource extends BaseResource
+{
+    protected static ?string $model = BroadcastSeries::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
+
+    protected static ?string $navigationGroup = 'WhatsApp';
+
+    protected static ?string $navigationLabel = 'Broadcast Series';
+
+    protected static ?string $modelLabel = 'Series';
+
+    protected static ?string $pluralModelLabel = 'Broadcast Series';
+
+    protected static ?int $navigationSort = 6;
+
+    /**
+     * Managers may inspect series; only gym administrators (and elevated
+     * roles) receive the update ability that gates lifecycle actions.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function defaultRolePermissions(): array
+    {
+        return [
+            DefaultRole::MANAGER->value => ['view', 'view_any'],
+            DefaultRole::RECEPTIONIST->value => [],
+            DefaultRole::TRAINER->value => [],
+        ];
+    }
+
+    /**
+     * @return Builder<BroadcastSeries>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $tenantId = static::getTenantKey();
+
+        if ($tenantId !== null) {
+            $query->where('gym_id', $tenantId);
+        }
+
+        return $query;
+    }
+
+    public static function getTenantKey(): ?int
+    {
+        /** @var Gym|null $tenant */
+        $tenant = Filament::getTenant();
+
+        return $tenant?->id;
+    }
+
+    /**
+     * Timing-only form shared by the resource's edit-timing actions. Audience
+     * and template fields are intentionally absent.
+     *
+     * @return array<int, mixed>
+     */
+    public static function timingSchema(): array
+    {
+        return [
+            Repeater::make('clock_times')
+                ->label('Send times')
+                ->schema([
+                    TimePicker::make('time')
+                        ->label('Time')
+                        ->seconds(false)
+                        ->required(),
+                ])
+                ->minItems(1)
+                ->defaultItems(1)
+                ->addActionLabel('Add another time')
+                ->helperText('Uses the app timezone. Existing scheduled runs are rebuilt for these times.')
+                ->columnSpanFull(),
+
+            DatePicker::make('end_date')
+                ->label('End date')
+                ->native(false)
+                ->minDate(today())
+                ->helperText('Optional. The series completes after the last run on this date.'),
+
+            TextInput::make('max_runs')
+                ->label('Maximum runs')
+                ->numeric()
+                ->integer()
+                ->minValue(1)
+                ->helperText('Optional. Leave both bounds empty to keep running until the 500-run safety cap.'),
+        ];
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('template_display_name')
+                    ->label('Template')
+                    ->searchable()
+                    ->sortable()
+                    ->weight('bold')
+                    ->description(fn (BroadcastSeries $record): string => ucfirst($record->audience_mode) . ' audience'),
+
+                TextColumn::make('cadence')
+                    ->badge()
+                    ->sortable()
+                    ->formatStateUsing(fn (string $state): string => BroadcastSeries::cadenceOptions()[$state] ?? ucfirst($state)),
+
+                TextColumn::make('clock_times')
+                    ->label('Send times')
+                    ->formatStateUsing(fn (mixed $state): string => self::formatClockTimes($state))
+                    ->toggleable(),
+
+                TextColumn::make('next_run_at')
+                    ->label('Next run')
+                    ->dateTime('M d, Y h:i A')
+                    ->sortable()
+                    ->placeholder('—'),
+
+                TextColumn::make('generated_runs')
+                    ->label('Runs')
+                    ->numeric()
+                    ->sortable(),
+
+                TextColumn::make('end_date')
+                    ->label('Ends')
+                    ->date('M d, Y')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('status')
+                    ->badge()
+                    ->sortable()
+                    ->color(fn (string $state): string => match ($state) {
+                        BroadcastSeries::STATUS_ACTIVE => 'success',
+                        BroadcastSeries::STATUS_PAUSED => 'warning',
+                        BroadcastSeries::STATUS_CANCELLED => 'danger',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options([
+                        BroadcastSeries::STATUS_ACTIVE => 'Active',
+                        BroadcastSeries::STATUS_PAUSED => 'Paused',
+                        BroadcastSeries::STATUS_CANCELLED => 'Cancelled',
+                        BroadcastSeries::STATUS_COMPLETED => 'Completed',
+                    ]),
+                SelectFilter::make('cadence')
+                    ->options(BroadcastSeries::cadenceOptions()),
+            ])
+            ->actions([
+                ViewAction::make(),
+
+                Action::make('pause')
+                    ->label('Pause')
+                    ->icon('heroicon-o-pause')
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading('Pause this series?')
+                    ->modalDescription('Already-created future runs will be cancelled and their credits refunded. The series will not generate new runs until resumed.')
+                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                        && $record->isActive())
+                    ->action(function (BroadcastSeries $record): void {
+                        resolve(BroadcastSeriesService::class)->pause($record);
+                        Notification::make()->title('Series paused')->success()->send();
+                    }),
+
+                Action::make('resume')
+                    ->label('Resume')
+                    ->icon('heroicon-o-play')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('Resume this series?')
+                    ->modalDescription('Future runs are rebuilt from the current date with the existing audience and template.')
+                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                        && $record->status === BroadcastSeries::STATUS_PAUSED)
+                    ->action(function (BroadcastSeries $record): void {
+                        resolve(BroadcastSeriesService::class)->resume($record);
+                        Notification::make()->title('Series resumed')->success()->send();
+                    }),
+
+                Action::make('editTiming')
+                    ->label('Edit timing')
+                    ->icon('heroicon-o-clock')
+                    ->color('primary')
+                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                        && in_array($record->status, [
+                            BroadcastSeries::STATUS_ACTIVE,
+                            BroadcastSeries::STATUS_PAUSED,
+                        ], true))
+                    ->fillForm(fn (BroadcastSeries $record): array => self::timingValues($record))
+                    ->form(self::timingSchema())
+                    ->action(function (BroadcastSeries $record, array $data): void {
+                        resolve(BroadcastSeriesService::class)->editTiming($record, $data);
+                        Notification::make()->title('Series timing updated')->success()->send();
+                    }),
+
+                Action::make('cancel')
+                    ->label('Cancel series')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading('Cancel this series?')
+                    ->modalDescription('The series is stopped permanently and any scheduled runs are cancelled. This cannot be undone.')
+                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                        && in_array($record->status, [
+                            BroadcastSeries::STATUS_ACTIVE,
+                            BroadcastSeries::STATUS_PAUSED,
+                        ], true))
+                    ->action(function (BroadcastSeries $record): void {
+                        resolve(BroadcastSeriesService::class)->cancel($record);
+                        Notification::make()->title('Series cancelled')->success()->send();
+                    }),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->emptyStateHeading('No broadcast series yet')
+            ->emptyStateDescription('Create a recurring broadcast from the composer to see it here.');
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RunsRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListBroadcastSeries::route('/'),
+            'view' => ViewBroadcastSeries::route('/{record}'),
+        ];
+    }
+
+    public static function canManageSeries(): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->hasRole(DefaultRole::SUPER_ADMIN->value)
+            || $user->can('update_broadcast_series');
+    }
+
+    /**
+     * @return array{clock_times: array<int, array{time: string}>, end_date: string|null, max_runs: int|null}
+     */
+    public static function timingValues(BroadcastSeries $record): array
+    {
+        /** @var array<int, mixed> $clockTimes */
+        $clockTimes = $record->clock_times ?? [];
+        $times = [];
+
+        foreach ($clockTimes as $time) {
+            if (is_string($time)) {
+                $times[] = ['time' => $time];
+            } elseif (is_array($time) && is_string($time['time'] ?? null)) {
+                $times[] = ['time' => $time['time']];
+            }
+        }
+
+        if ($times === []) {
+            $times[] = ['time' => '09:00'];
+        }
+
+        return [
+            'clock_times' => $times,
+            'end_date' => $record->end_date?->toDateString(),
+            'max_runs' => $record->max_runs,
+        ];
+    }
+
+    private static function formatClockTimes(mixed $state): string
+    {
+        if (! is_array($state)) {
+            return '—';
+        }
+
+        $labels = [];
+        foreach ($state as $time) {
+            if (is_string($time)) {
+                $labels[] = $time;
+            }
+        }
+
+        return $labels === [] ? '—' : implode(', ', $labels);
+    }
+}
