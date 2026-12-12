@@ -16,6 +16,7 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
     case COMPLETED_WITH_ERRORS = 'completed_with_errors';
     case CANCELLED = 'cancelled';
     case FAILED = 'failed';
+    case SKIPPED = 'skipped';
 
     public function getLabel(): string
     {
@@ -27,6 +28,7 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
             self::COMPLETED_WITH_ERRORS => 'Completed with Errors',
             self::CANCELLED => 'Cancelled',
             self::FAILED => 'Failed',
+            self::SKIPPED => 'Skipped',
         };
     }
 
@@ -40,6 +42,7 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
             self::COMPLETED_WITH_ERRORS => 'warning',
             self::CANCELLED => 'danger',
             self::FAILED => 'danger',
+            self::SKIPPED => 'warning',
         };
     }
 
@@ -50,7 +53,7 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
      */
     public function isNonCounting(): bool
     {
-        return in_array($this, [self::DRAFT, self::CANCELLED, self::FAILED], true);
+        return in_array($this, [self::DRAFT, self::CANCELLED, self::FAILED, self::SKIPPED], true);
     }
 
     /**
@@ -59,7 +62,7 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
      */
     public function isFinished(): bool
     {
-        return in_array($this, [self::COMPLETED, self::COMPLETED_WITH_ERRORS, self::CANCELLED, self::FAILED], true);
+        return in_array($this, [self::COMPLETED, self::COMPLETED_WITH_ERRORS, self::CANCELLED, self::FAILED, self::SKIPPED], true);
     }
 
     /**
@@ -87,6 +90,6 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
      */
     public static function nonCountingValues(): array
     {
-        return [self::DRAFT->value, self::CANCELLED->value, self::FAILED->value];
+        return [self::DRAFT->value, self::CANCELLED->value, self::FAILED->value, self::SKIPPED->value];
     }
 }

@@ -39,6 +39,19 @@ final class BroadcastLimitResolver
         return max(1, (int) config('app.whatsapp_broadcast_limit_per_day', 2));
     }
 
+    /**
+     * A Meta-synced allowance is a rolling 24-hour unique-recipient budget
+     * (ADR-0024 DEC-003). Tenant overrides, untiered accounts and Twilio
+     * tenants keep the local broadcast-count gate.
+     */
+    public function usesRecipientBudget(int $gymId): bool
+    {
+        $account = $this->account($gymId);
+
+        return $account?->isWabaProvider() === true
+            && $account->broadcast_limit_source === self::SOURCE_META;
+    }
+
     public function cooldownMinutes(int $gymId): int
     {
         $account = $this->account($gymId);

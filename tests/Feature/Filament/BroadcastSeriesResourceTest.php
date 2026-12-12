@@ -218,4 +218,57 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $this->assertFalse($manager->can('update_broadcast_series'));
         $this->assertTrue($manager->can('view_any_broadcast_series'));
     }
+
+    #[Test]
+    public function the_resource_renders_sent_failed_and_skipped_run_counts(): void
+    {
+        $series = $this->makeSeries();
+
+        foreach ([1, 2, 3] as $index) {
+            WhatsAppBroadcast::factory()->create([
+                'gym_id' => $this->gym->id,
+                'whatsapp_template_id' => $this->template->id,
+                'broadcast_series_id' => $series->id,
+                'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+                'sent_count' => 1,
+                'scheduled_at' => now()->subDays($index),
+            ]);
+        }
+        foreach ([1, 2] as $index) {
+            WhatsAppBroadcast::factory()->create([
+                'gym_id' => $this->gym->id,
+                'whatsapp_template_id' => $this->template->id,
+                'broadcast_series_id' => $series->id,
+                'status' => WhatsAppBroadcastStatusEnum::FAILED,
+                'scheduled_at' => now()->subDays($index + 3),
+            ]);
+        }
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'broadcast_series_id' => $series->id,
+            'status' => WhatsAppBroadcastStatusEnum::SKIPPED,
+            'skip_reason' => 'Cooldown active',
+            'scheduled_at' => now()->subDays(6),
+        ]);
+
+        $this->assertSame(3, $series->sentRunsCount());
+        $this->assertSame(2, $series->failedRunsCount());
+        $this->assertSame(1, $series->skippedRunsCount());
+
+        /** @var Testable $list */
+        $list = Livewire::test(ListBroadcastSeries::class);
+
+        $list->assertSeeText('Sent runs')
+            ->assertSeeText('Failed runs')
+            ->assertSeeText('Skipped runs')
+            ->assertSeeTextInOrder(['3', '2', '1']);
+
+        /** @var Testable $detail */
+        $detail = Livewire::test(ViewBroadcastSeries::class, ['record' => $series->getKey()]);
+
+        $detail->assertSeeText('Sent runs')
+            ->assertSeeText('Failed runs')
+            ->assertSeeText('Skipped runs');
+    }
 }

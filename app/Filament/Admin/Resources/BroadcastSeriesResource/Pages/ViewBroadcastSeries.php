@@ -121,6 +121,18 @@ class ViewBroadcastSeries extends ViewRecord
                             TextEntry::make('generated_runs')
                                 ->label('Runs generated')
                                 ->numeric(),
+                            TextEntry::make('sent_runs_count')
+                                ->label('Sent runs')
+                                ->numeric()
+                                ->getStateUsing(fn (BroadcastSeries $record): int => $record->sentRunsCount()),
+                            TextEntry::make('failed_runs_count')
+                                ->label('Failed runs')
+                                ->numeric()
+                                ->getStateUsing(fn (BroadcastSeries $record): int => $record->failedRunsCount()),
+                            TextEntry::make('skipped_runs_count')
+                                ->label('Skipped runs')
+                                ->numeric()
+                                ->getStateUsing(fn (BroadcastSeries $record): int => $record->skippedRunsCount()),
                             TextEntry::make('end_date')
                                 ->label('End date')
                                 ->date('M d, Y')

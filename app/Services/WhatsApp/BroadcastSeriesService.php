@@ -90,6 +90,7 @@ class BroadcastSeriesService
         $maxRuns = $this->normalizeMaxRuns($data);
         $endDate = $this->normalizeEndDate($data);
 
+        $creatorId = auth()->id();
         $now = now();
         $anchorDate = $this->resolveAnchorDate($cadence, $data, $now);
         $firstSlot = $this->nextSlotAfter($clockTimes, $now, $cadence, $anchorDate);
@@ -98,6 +99,7 @@ class BroadcastSeriesService
         /** @var BroadcastSeries $series */
         $series = BroadcastSeries::query()->create([
             'gym_id' => $gymId,
+            'created_by_user_id' => is_numeric($creatorId) ? (int) $creatorId : null,
             'whatsapp_template_id' => $template->id,
             'template_display_name' => $template->display_name,
             'template_variables' => is_array($data['variables'] ?? null) ? $data['variables'] : [],
@@ -764,7 +766,18 @@ class BroadcastSeriesService
                 return false;
             }
 
+            // A retried pass must never create a second run for the same slot,
+            // whether the first attempt produced a scheduled or a skipped run.
+            if ($locked->broadcasts()
+                ->where('scheduled_at', $dueAt->toDateTimeString())
+                ->exists()) {
+                return $this->advanceAfterRun($locked, $locked->generated_runs);
+            }
+
             try {
+                // Gate rejections are returned as SKIPPED runs by the
+                // orchestrator; they advance the series exactly like a normal
+                // run without reserving credits or consuming the allowance.
                 $this->orchestrator->createAndDispatch(
                     [
                         'template_id' => $locked->whatsapp_template_id,
@@ -778,9 +791,9 @@ class BroadcastSeriesService
                     ['broadcast_series_id' => $locked->id],
                 );
             } catch (Throwable $exception) {
-                // A gate rejection or invalid template is handled by later
-                // tickets. Keep the slot due so the next pass can retry once
-                // the blocking condition clears, without killing the series.
+                // An invalid template is still a hard failure: keep the slot
+                // due and the series active. #426 will attach template-invalid
+                // auto-pause with a stored pause reason at this seam.
                 Log::warning('Broadcast series run was not generated', [
                     'broadcast_series_id' => $locked->id,
                     'gym_id' => $locked->gym_id,
@@ -791,31 +804,38 @@ class BroadcastSeriesService
                 return false;
             }
 
-            $generatedRuns = $locked->generated_runs + 1;
+            return $this->advanceAfterRun($locked, $locked->generated_runs + 1);
+        });
+    }
 
-            $nextSlot = $this->nextSlotAfter(
-                $locked->clock_times,
-                now(),
-                $locked->cadence,
-                $locked->anchor_date,
-            );
+    /**
+     * Move a series to the next slot after a scheduled, skipped or already
+     * recorded run. A single failed or skipped run never pauses the series.
+     */
+    private function advanceAfterRun(BroadcastSeries $series, int $generatedRuns): bool
+    {
+        $nextSlot = $this->nextSlotAfter(
+            $series->clock_times,
+            now(),
+            $series->cadence,
+            $series->anchor_date,
+        );
 
-            if ($this->seriesHasReachedItsEnd($generatedRuns, $nextSlot, $locked->max_runs, $locked->end_date)) {
-                $locked->update([
-                    'generated_runs' => $generatedRuns,
-                    'status' => BroadcastSeries::STATUS_COMPLETED,
-                    'next_run_at' => null,
-                ]);
-
-                return true;
-            }
-
-            $locked->update([
-                'next_run_at' => $nextSlot,
+        if ($this->seriesHasReachedItsEnd($generatedRuns, $nextSlot, $series->max_runs, $series->end_date)) {
+            $series->update([
                 'generated_runs' => $generatedRuns,
+                'status' => BroadcastSeries::STATUS_COMPLETED,
+                'next_run_at' => null,
             ]);
 
             return true;
-        });
+        }
+
+        $series->update([
+            'next_run_at' => $nextSlot,
+            'generated_runs' => $generatedRuns,
+        ]);
+
+        return true;
     }
 }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Jobs\SendBroadcastJob;
 use App\Models\GymMember;
 use App\Models\WhatsAppAccount;
@@ -51,11 +53,14 @@ class BroadcastOrchestrator
             $scheduledAt = $data['scheduled_at'] ?? null;
             $filters = $data['filters'] ?? [];
             $creditsDeducted = false;
+            $seriesId = $this->seriesIdFromContext($seriesContext);
 
             /** @var WhatsAppTemplate|null $template */
             $template = WhatsAppTemplate::query()->where('gym_id', $gymId)->isActive()->approved()->find($templateId);
 
             throw_unless($template, Exception::class, 'Please select a template');
+
+            assert($template instanceof WhatsAppTemplate);
 
             // Re-derive the eligible audience from the filter criteria on the
             // server side, then constrain the client-supplied selection to that
@@ -75,6 +80,25 @@ class BroadcastOrchestrator
 
             throw_if($targetCount === 0, Exception::class, 'Please select at least one member from the filtered results.');
 
+            // Two provider batches for the same gym must never overlap. Direct
+            // sends keep their existing behaviour; a generated series run is
+            // recorded as skipped so the next slot can try again.
+            if ($seriesId !== null && WhatsAppBroadcast::query()
+                ->where('gym_id', $gymId)
+                ->where('status', WhatsAppBroadcastStatusEnum::SENDING->value)
+                ->exists()) {
+                return $this->createSkippedRun(
+                    $gymId,
+                    $template,
+                    $seriesId,
+                    (string) ($scheduledAt ?? now()->toDateTimeString()),
+                    $targetCount,
+                    BroadcastRunSkipReasonEnum::PREVIOUS_RUN_SENDING,
+                    $variables,
+                    $filters,
+                );
+            }
+
             if (! $this->rateLimiter->canSend($gymId)) {
                 $quota = $this->rateLimiter->getQuota($gymId);
                 $cooldown = $this->rateLimiter->getCooldown($gymId);
@@ -82,6 +106,26 @@ class BroadcastOrchestrator
                 $quotaLimit = isset($quota['limit']) && is_scalar($quota['limit']) ? (string) $quota['limit'] : '0';
 
                 $remQuota = $quota['remaining'] ?? 0;
+
+                if ($seriesId !== null) {
+                    $reason = (is_numeric($remQuota) ? (int) $remQuota : 0) <= 0
+                        ? (($quota['basis'] ?? 'broadcasts') === 'recipients'
+                            ? BroadcastRunSkipReasonEnum::RECIPIENT_BUDGET_EXHAUSTED
+                            : BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED)
+                        : BroadcastRunSkipReasonEnum::COOLDOWN_ACTIVE;
+
+                    return $this->createSkippedRun(
+                        $gymId,
+                        $template,
+                        $seriesId,
+                        (string) ($scheduledAt ?? now()->toDateTimeString()),
+                        $targetCount,
+                        $reason,
+                        $variables,
+                        $filters,
+                    );
+                }
+
                 throw_if((is_numeric($remQuota) ? (int) $remQuota : 0) <= 0, Exception::class, 'Daily broadcast limit reached. You can send a maximum of ' . $quotaLimit . ' broadcasts per day. Try again tomorrow.');
 
                 $gapMinutes = $this->rateLimiter->getCooldownMinutes($gymId);
@@ -108,7 +152,8 @@ class BroadcastOrchestrator
                 $scheduleType,
                 $scheduledAt,
                 $selectedMemberIds,
-                $seriesContext
+                $seriesContext,
+                $seriesId
             ) {
                 if (! $isSelfManagedBillingMode) {
                     // === Upfront credit deduction ===
@@ -120,6 +165,19 @@ class BroadcastOrchestrator
                         ->first();
 
                     if (! $creditRecord || ! $creditRecord->canSendMessage($targetCount)) {
+                        if ($seriesId !== null) {
+                            return $this->createSkippedRun(
+                                $gymId,
+                                $template,
+                                $seriesId,
+                                (string) ($scheduledAt ?? now()->toDateTimeString()),
+                                $targetCount,
+                                BroadcastRunSkipReasonEnum::INSUFFICIENT_CREDITS,
+                                $variables,
+                                $filters,
+                            );
+                        }
+
                         throw new Exception('Insufficient credits. You need ' . number_format($targetCount) . ' credits.');
                     }
 
@@ -198,6 +256,43 @@ class BroadcastOrchestrator
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Record a gate rejection for a generated series run without reserving
+     * credits, creating recipients or dispatching a job. The row keeps the
+     * due slot so the series can advance without replaying it.
+     */
+    private function createSkippedRun(
+        int $gymId,
+        WhatsAppTemplate $template,
+        int $seriesId,
+        string $scheduledAt,
+        int $targetCount,
+        BroadcastRunSkipReasonEnum $reason,
+        mixed $variables,
+        mixed $filters,
+    ): WhatsAppBroadcast {
+        /** @var WhatsAppBroadcast $run */
+        $run = WhatsAppBroadcast::query()->create([
+            'gym_id' => $gymId,
+            'whatsapp_template_id' => $template->id,
+            'broadcast_series_id' => $seriesId,
+            'title' => 'Broadcast: ' . $template->display_name,
+            'target_filters' => is_array($filters) ? $filters : [],
+            'target_count' => $targetCount,
+            'status' => WhatsAppBroadcastStatusEnum::SKIPPED->value,
+            'skip_reason' => $reason->value,
+            'completed_at' => now(),
+            'scheduled_at' => $scheduledAt,
+            'credits_used' => 0,
+            'credits_deducted_upfront' => false,
+            'message_variables' => is_array($variables) ? $variables : [],
+        ]);
+
+        resolve(BroadcastRunNotifier::class)->notifySkipped($run, $reason);
+
+        return $run;
     }
 
     /**

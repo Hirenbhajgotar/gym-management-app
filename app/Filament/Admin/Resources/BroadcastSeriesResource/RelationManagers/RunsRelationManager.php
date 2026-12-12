@@ -47,6 +47,7 @@ class RunsRelationManager extends RelationManager
                         WhatsAppBroadcastStatusEnum::SENDING => 'primary',
                         WhatsAppBroadcastStatusEnum::COMPLETED => 'success',
                         WhatsAppBroadcastStatusEnum::CANCELLED => 'danger',
+                        WhatsAppBroadcastStatusEnum::SKIPPED => 'warning',
                         default => 'gray',
                     }),
 
@@ -69,6 +70,11 @@ class RunsRelationManager extends RelationManager
                     ->label('Failed')
                     ->numeric()
                     ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('skip_reason')
+                    ->label('Reason')
+                    ->placeholder('—')
+                    ->toggleable(),
 
                 TextColumn::make('created_at')
                     ->dateTime()

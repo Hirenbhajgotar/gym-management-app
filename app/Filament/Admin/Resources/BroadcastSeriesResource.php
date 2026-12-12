@@ -153,9 +153,24 @@ class BroadcastSeriesResource extends BaseResource
                     ->placeholder('—'),
 
                 TextColumn::make('generated_runs')
-                    ->label('Runs')
+                    ->label('Runs generated')
                     ->numeric()
                     ->sortable(),
+
+                TextColumn::make('sent_runs_count')
+                    ->label('Sent runs')
+                    ->numeric()
+                    ->getStateUsing(fn (BroadcastSeries $record): int => $record->sentRunsCount()),
+
+                TextColumn::make('failed_runs_count')
+                    ->label('Failed runs')
+                    ->numeric()
+                    ->getStateUsing(fn (BroadcastSeries $record): int => $record->failedRunsCount()),
+
+                TextColumn::make('skipped_runs_count')
+                    ->label('Skipped runs')
+                    ->numeric()
+                    ->getStateUsing(fn (BroadcastSeries $record): int => $record->skippedRunsCount()),
 
                 TextColumn::make('end_date')
                     ->label('Ends')
