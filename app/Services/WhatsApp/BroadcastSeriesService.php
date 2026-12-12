@@ -230,15 +230,15 @@ class BroadcastSeriesService
     }
 
     /**
-     * Change only the timing knobs of a series. Audience and template are
-     * intentionally absent from the accepted keys: an active series must keep
-     * the audience and template it was created with. Stale scheduled runs are
-     * refunded and removed, then the next slot is rebuilt from the current
-     * date through the orchestrator.
+     * Change only the timing knobs of a series: cadence, cadence anchor, clock
+     * times and the end bounds. Audience and template are intentionally absent
+     * from the accepted keys: an active series must keep the audience and
+     * template it was created with. Stale scheduled runs are refunded and
+     * removed, then the next slot is rebuilt from the next matching slot.
      *
      * @param  array<string, mixed>  $data
      *
-     * @throws Exception On invalid clock time, bound or terminal series status
+     * @throws Exception On invalid cadence, anchor, clock time, bound or terminal series status
      */
     public function editTiming(BroadcastSeries $series, array $data): BroadcastSeries
     {
@@ -246,7 +246,7 @@ class BroadcastSeriesService
         $endDate = $this->normalizeEndDate($data);
         $maxRuns = $this->normalizeMaxRuns($data);
 
-        return DB::transaction(function () use ($series, $clockTimes, $endDate, $maxRuns): BroadcastSeries {
+        return DB::transaction(function () use ($series, $data, $clockTimes, $endDate, $maxRuns): BroadcastSeries {
             /** @var BroadcastSeries|null $locked */
             $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
 
@@ -259,9 +259,14 @@ class BroadcastSeriesService
                 BroadcastSeries::STATUS_PAUSED,
             ], true), Exception::class, 'Only active or paused series can be rescheduled');
 
+            $cadence = $this->editedCadence($data, $locked);
+            $anchorDate = $this->editedAnchorDate($cadence, $data, $locked);
+
             $this->deleteScheduledRuns($locked);
 
             $locked->update([
+                'cadence' => $cadence,
+                'anchor_date' => $anchorDate?->toDateString(),
                 'clock_times' => $clockTimes,
                 'end_date' => $endDate?->toDateString(),
                 'max_runs' => $maxRuns,
@@ -276,6 +281,57 @@ class BroadcastSeriesService
 
             return $this->regenerateFutureRuns($updated);
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function editedCadence(array $data, BroadcastSeries $series): string
+    {
+        if (! array_key_exists('cadence', $data) || blank($data['cadence'])) {
+            return $series->cadence;
+        }
+
+        $cadence = (string) $data['cadence'];
+
+        throw_unless(
+            array_key_exists($cadence, BroadcastSeries::cadenceOptions()),
+            Exception::class,
+            'Please choose a valid repeat cadence',
+        );
+
+        return $cadence;
+    }
+
+    /**
+     * Resolve the anchor for an edit, reusing the stored anchor when the cadence
+     * is unchanged and the caller supplied no new anchor fields.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function editedAnchorDate(string $cadence, array $data, BroadcastSeries $series): ?Carbon
+    {
+        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+            return null;
+        }
+
+        $anchorKeys = ['anchor_weekday', 'weekday', 'anchor_day', 'day_of_month', 'anchor_month', 'month'];
+
+        $hasAnchorInput = false;
+
+        foreach ($anchorKeys as $key) {
+            if (array_key_exists($key, $data) && filled($data[$key])) {
+                $hasAnchorInput = true;
+
+                break;
+            }
+        }
+
+        if ($cadence === $series->cadence && ! $hasAnchorInput && $series->anchor_date !== null) {
+            return $series->anchor_date->copy();
+        }
+
+        return $this->resolveAnchorDate($cadence, $data, now());
     }
 
     /**
@@ -410,6 +466,14 @@ class BroadcastSeriesService
     }
 
     /**
+     * Resolve the calendar anchor for a cadence.
+     *
+     * A weekly anchor stores the chosen ISO weekday. A monthly anchor stores
+     * the day of month in January, which always has 31 days, so every valid
+     * day can be represented. A yearly anchor stores the month and day in a
+     * leap year so February 29 is representable; impossible dates such as
+     * April 31 are still rejected.
+     *
      * @param  array<string, mixed>  $data
      */
     private function resolveAnchorDate(string $cadence, array $data, Carbon $now): ?Carbon
@@ -450,7 +514,6 @@ class BroadcastSeriesService
         );
 
         if ($cadence === BroadcastSeries::CADENCE_MONTHLY) {
-            // January always has 31 days, so it can store any day of month.
             return Carbon::create(2026, 1, $dayOfMonth, 0, 0, 0, $timezone);
         }
 
@@ -465,8 +528,6 @@ class BroadcastSeriesService
             'Please choose a month between January and December',
         );
 
-        // A leap year can store February 29; shorter months still reject an
-        // impossible anchor such as April 31.
         throw_unless(
             $dayOfMonth <= $this->daysInMonth(2024, $month),
             Exception::class,
@@ -876,6 +937,14 @@ class BroadcastSeriesService
     /**
      * Generate and advance one series under a row lock so two workers cannot
      * create the same slot twice.
+     *
+     * A template that cannot be sent is a series-level fault, so the series is
+     * paused and its queued runs cancelled instead of recording one skipped
+     * run per slot. A retried pass never creates a second run for the same
+     * slot, whether the first attempt produced a scheduled or a skipped run.
+     * Gate rejections are returned as SKIPPED runs and advance the series like
+     * a normal run; any other failure keeps the slot due so the next pass can
+     * retry instead of silently dropping it.
      */
     private function generateRunFor(BroadcastSeries $series): bool
     {
@@ -900,26 +969,18 @@ class BroadcastSeriesService
             [$template, $templateProblem] = $this->templateProblem($locked);
 
             if ($templateProblem !== null) {
-                // A template that cannot be sent is a series-level fault:
-                // pause before any run exists and cancel the runs that were
-                // already queued, instead of recording one skipped run per slot.
                 $this->pauseForTemplateProblem($locked, $template, $templateProblem);
 
                 return false;
             }
 
-            // A retried pass must never create a second run for the same slot,
-            // whether the first attempt produced a scheduled or a skipped run.
             if ($locked->broadcasts()
                 ->where('scheduled_at', $dueAt->toDateTimeString())
                 ->exists()) {
-                return $this->advanceAfterRun($locked, $locked->generated_runs);
+                return $this->advanceAfterRun($locked, $locked->generated_runs, $dueAt);
             }
 
             try {
-                // Gate rejections are returned as SKIPPED runs by the
-                // orchestrator; they advance the series exactly like a normal
-                // run without reserving credits or consuming the allowance.
                 $this->orchestrator->createAndDispatch(
                     [
                         'template_id' => $locked->whatsapp_template_id,
@@ -933,9 +994,6 @@ class BroadcastSeriesService
                     ['broadcast_series_id' => $locked->id],
                 );
             } catch (Throwable $exception) {
-                // Template faults are handled before the orchestrator. Any
-                // other failure (audience, gate, sandbox) keeps the slot due
-                // so the next pass can retry instead of silently dropping it.
                 Log::warning('Broadcast series run was not generated', [
                     'broadcast_series_id' => $locked->id,
                     'gym_id' => $locked->gym_id,
@@ -946,19 +1004,23 @@ class BroadcastSeriesService
                 return false;
             }
 
-            return $this->advanceAfterRun($locked, $locked->generated_runs + 1);
+            return $this->advanceAfterRun($locked, $locked->generated_runs + 1, $dueAt);
         });
     }
 
     /**
-     * Move a series to the next slot after a scheduled, skipped or already
-     * recorded run. A single failed or skipped run never pauses the series.
+     * Move a series to the next slot after the one that was just generated.
+     *
+     * The next slot is resolved from the due slot rather than from the current
+     * time, so a late pass still queues the intermediate clock times instead
+     * of silently skipping them. A single failed or skipped run never pauses
+     * the series.
      */
-    private function advanceAfterRun(BroadcastSeries $series, int $generatedRuns): bool
+    private function advanceAfterRun(BroadcastSeries $series, int $generatedRuns, Carbon $dueAt): bool
     {
         $nextSlot = $this->nextSlotAfter(
             $series->clock_times,
-            now(),
+            $dueAt,
             $series->cadence,
             $series->anchor_date,
         );

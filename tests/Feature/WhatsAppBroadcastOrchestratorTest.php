@@ -489,6 +489,29 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
     }
 
     #[Test]
+    public function it_blocks_a_meta_send_whose_audience_exceeds_the_remaining_recipient_budget(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA->value,
+            'broadcast_daily_limit' => 2,
+            'broadcast_cooldown_minutes' => 0,
+            'broadcast_limit_source' => 'meta',
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the recipient budget.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('24-hour recipient budget', $exception->getMessage());
+            $this->assertStringContainsString('2 more recipient(s)', $exception->getMessage());
+            $this->assertStringContainsString('needs 5', $exception->getMessage());
+        }
+
+        $this->assertSame(0, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
     #[DataProvider('scheduleTypes')]
     public function it_gates_both_send_modes_with_the_tenant_cooldown(string $scheduleType): void
     {
@@ -501,7 +524,7 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
             'created_at' => now()->subMinutes(10),
         ]);
 
@@ -535,7 +558,7 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
             'created_at' => now()->subMinutes(10),
         ]);
 

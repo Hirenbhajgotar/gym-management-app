@@ -348,7 +348,8 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'created_at' => now()->subMinutes(10),
         ]);
 
         $this->createTestPage()
@@ -441,7 +442,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
             'created_at' => now()->subMinutes(10),
         ]);
 
@@ -467,7 +468,7 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
             'created_at' => now()->subMinutes(10),
         ]);
 
@@ -476,5 +477,24 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('targetCount', 1)
             ->set('selectedMemberIds', [1])
             ->assertSeeText('Please wait');
+    }
+
+    #[Test]
+    public function it_names_the_meta_recipient_budget_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA->value,
+            'broadcast_daily_limit' => 2,
+            'broadcast_cooldown_minutes' => 0,
+            'broadcast_limit_source' => 'meta',
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 3)
+            ->set('selectedMemberIds', [1, 2, 3])
+            ->assertSeeText("Meta's 24-hour recipient budget has 2 recipient(s) left; this send needs 3.")
+            ->assertSeeText('Adjust the audience or wait for the window to reset.');
     }
 }

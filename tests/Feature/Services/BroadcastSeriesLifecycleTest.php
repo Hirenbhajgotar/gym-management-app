@@ -18,6 +18,7 @@ use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\BroadcastRateLimiter;
 use App\Services\WhatsApp\BroadcastSeriesService;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -153,6 +154,76 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame(3, $rebuiltRun->credits_used, 'Rebuilt runs must reserve credits through the orchestrator.');
         $this->assertSame(97, $this->remainingCredits());
         $this->assertSame(WhatsAppBroadcastStatusEnum::CANCELLED, $cancelledRun->fresh()->status);
+    }
+
+    #[Test]
+    public function resuming_a_paused_series_does_not_start_the_cooldown_for_its_scheduled_run(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        WhatsAppAccount::query()->where('gym_id', $this->gym->id)->update([
+            'broadcast_cooldown_minutes' => 60,
+        ]);
+
+        $series = $this->makeSeries();
+        $this->service->pause($series->fresh());
+
+        $this->travelTo(Carbon::parse('2026-12-11 08:30:00'));
+
+        $resumed = $this->service->resume($series->fresh());
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        $this->assertSame(1, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->count());
+
+        $limiter = resolve(BroadcastRateLimiter::class);
+
+        $this->assertNull(
+            $limiter->getCooldown($this->gym->id),
+            'A future scheduled run must not start the cooldown for an immediate send.',
+        );
+        $this->assertTrue($limiter->canSend($this->gym->id));
+    }
+
+    #[Test]
+    public function editing_cadence_and_anchor_rebuilds_future_runs_from_the_next_matching_slot(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+
+        $updated = $this->service->editTiming($series->fresh(), [
+            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'anchor_weekday' => 1,
+            'clock_times' => ['09:00'],
+        ]);
+
+        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $updated->cadence);
+        $this->assertSame(1, $updated->anchor_date?->dayOfWeekIso);
+        $this->assertSame('2026-12-21 09:00:00', $updated->next_run_at?->format('Y-m-d H:i:s'));
+
+        /** @var WhatsAppBroadcast $run */
+        $run = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->firstOrFail();
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SCHEDULED, $run->status);
+        $this->assertSame('2026-12-14 09:00:00', $run->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame($series->whatsapp_template_id, $updated->whatsapp_template_id);
+        $this->assertSame($series->target_filters, $updated->target_filters);
+    }
+
+    #[Test]
+    public function editing_cadence_without_an_anchor_is_rejected(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+
+        $this->expectExceptionMessage('weekday');
+
+        $this->service->editTiming($series->fresh(), [
+            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'clock_times' => ['09:00'],
+        ]);
     }
 
     #[Test]

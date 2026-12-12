@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppUsageLog;
@@ -71,11 +72,24 @@ class BroadcastRateLimiter
         return $this->limitResolver->cooldownMinutes($gymId);
     }
 
-    public function canSend(int $gymId): bool
+    /**
+     * Whether the tenant may start a send now.
+     *
+     * A recipient-budget tenant (Meta synced WABA) must still have enough of
+     * the rolling 24-hour budget to cover every recipient in this run. A
+     * broadcast-count tenant keeps the original "any remaining slot" rule.
+     */
+    public function canSend(int $gymId, ?int $targetCount = null): bool
     {
         $quota = $this->getQuota($gymId);
 
         if ($quota['remaining'] <= 0) {
+            return false;
+        }
+
+        if ($quota['basis'] === 'recipients'
+            && $targetCount !== null
+            && $quota['remaining'] < $targetCount) {
             return false;
         }
 
@@ -86,6 +100,13 @@ class BroadcastRateLimiter
         return true;
     }
 
+    /**
+     * The remaining cooldown in whole minutes, or null when no cooldown applies.
+     *
+     * Only rows that represent an actual send attempt start the cooldown.
+     * Scheduled rows are future work and skipped or cancelled rows never sent,
+     * so none of them may block a Send Now or a closer clock slot.
+     */
     public function getCooldown(int $gymId): ?int
     {
         $cooldownMinutes = $this->getCooldownMinutes($gymId);
@@ -95,7 +116,12 @@ class BroadcastRateLimiter
         }
 
         $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
-            ->excludingTerminalStatuses()
+            ->whereIn('status', [
+                WhatsAppBroadcastStatusEnum::SENDING->value,
+                WhatsAppBroadcastStatusEnum::COMPLETED->value,
+                WhatsAppBroadcastStatusEnum::COMPLETED_WITH_ERRORS->value,
+                WhatsAppBroadcastStatusEnum::FAILED->value,
+            ])
             ->latest()
             ->first();
 

@@ -195,6 +195,38 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_edits_the_cadence_and_anchor_from_the_resource_table(): void
+    {
+        $this->travelTo('2026-12-11 08:00:00');
+
+        $series = $this->makeSeries();
+
+        /** @var Testable $page */
+        $page = Livewire::test(ListBroadcastSeries::class);
+
+        $page->mountTableAction('editTiming', $series);
+        $statePath = 'mountedTableActionsData.' . array_key_last($page->instance()->mountedTableActionsData);
+
+        $page->set($statePath . '.cadence', BroadcastSeries::CADENCE_WEEKLY);
+        $page->set($statePath . '.anchor_weekday', 1);
+        $page->set($statePath . '.clock_times', [['time' => '09:00']]);
+        $page->set($statePath . '.end_date', null);
+        $page->set($statePath . '.max_runs', null);
+        $page->callMountedTableAction();
+
+        $updated = $series->fresh();
+        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $updated->cadence);
+        $this->assertSame(1, $updated->anchor_date?->dayOfWeekIso);
+        $this->assertSame('2026-12-21 09:00:00', $updated->next_run_at?->format('Y-m-d H:i:s'));
+        $this->assertSame($this->template->id, $updated->whatsapp_template_id);
+        $this->assertSame(1, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->where('scheduled_at', '2026-12-14 09:00:00')
+            ->count());
+    }
+
+    #[Test]
     public function a_role_without_the_update_permission_cannot_manage_series(): void
     {
         $managerRole = Role::query()->firstOrCreate([

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services;
 
+use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
@@ -289,6 +292,96 @@ final class BroadcastSeriesServiceTest extends TestCase
         $this->assertSame('2026-12-12 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
 
         $this->assertSame(2, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+        $this->assertSame(2, $series->refresh()->generated_runs);
+    }
+
+    #[Test]
+    public function it_generates_each_clock_slot_when_the_cooldown_is_longer_than_the_gap(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 10,
+            'broadcast_cooldown_minutes' => 60,
+        ]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00', '09:05'],
+        ], $this->gym->id);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame('2026-12-11 09:05:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:05:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $runs = WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->orderBy('scheduled_at')
+            ->get();
+
+        $this->assertCount(2, $runs);
+        $this->assertSame(
+            ['2026-12-11 09:00:00', '2026-12-11 09:05:00'],
+            $runs->map(fn (WhatsAppBroadcast $run): string => (string) $run->scheduled_at?->format('Y-m-d H:i:s'))->all(),
+        );
+        $this->assertSame(
+            [WhatsAppBroadcastStatusEnum::SCHEDULED, WhatsAppBroadcastStatusEnum::SCHEDULED],
+            $runs->map(fn (WhatsAppBroadcast $run): WhatsAppBroadcastStatusEnum => $run->status)->all(),
+            'A scheduled run must not start the cooldown for the next clock slot.',
+        );
+        $this->assertSame('2026-12-12 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    #[Test]
+    public function it_generates_the_intermediate_slot_after_a_late_pass(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 10,
+            'broadcast_cooldown_minutes' => 0,
+        ]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->service->createSeries([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'audience_mode' => 'filter',
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00', '09:05'],
+        ], $this->gym->id);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:06:00'));
+
+        $this->assertSame(1, $this->service->generateDueRuns());
+        $this->assertSame(
+            '2026-12-11 09:05:00',
+            $series->refresh()->next_run_at?->format('Y-m-d H:i:s'),
+            'A late pass must advance from the due slot, not from the current time.',
+        );
+
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $runs = WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->orderBy('scheduled_at')
+            ->get();
+
+        $this->assertCount(2, $runs);
+        $this->assertSame('2026-12-11 09:00:00', $runs[0]->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-11 09:05:00', $runs[1]->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-12 09:00:00', $series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
         $this->assertSame(2, $series->refresh()->generated_runs);
     }
 

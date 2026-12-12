@@ -15,6 +15,7 @@ use App\Services\WhatsApp\BroadcastSeriesService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
@@ -88,14 +89,50 @@ class BroadcastSeriesResource extends BaseResource
     }
 
     /**
-     * Timing-only form shared by the resource's edit-timing actions. Audience
-     * and template fields are intentionally absent.
+     * Timing-only form shared by the resource's edit-timing actions. Cadence,
+     * anchor, clock times and bounds are editable; audience and template fields
+     * are intentionally absent.
      *
      * @return array<int, mixed>
      */
     public static function timingSchema(): array
     {
         return [
+            Select::make('cadence')
+                ->label('Cadence')
+                ->options(BroadcastSeries::cadenceOptions())
+                ->default(BroadcastSeries::CADENCE_DAILY)
+                ->native(false)
+                ->live()
+                ->required(),
+
+            Select::make('anchor_weekday')
+                ->label('Weekday')
+                ->options(BroadcastSeries::weekdayOptions())
+                ->default(1)
+                ->native(false)
+                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_WEEKLY)
+                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_WEEKLY),
+
+            Select::make('anchor_month')
+                ->label('Month')
+                ->options(self::monthOptions())
+                ->default(1)
+                ->native(false)
+                ->live()
+                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_YEARLY)
+                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_YEARLY),
+
+            Select::make('anchor_day')
+                ->label('Day of month')
+                ->options(fn (callable $get): array => self::dayOfMonthOptions(
+                    (int) ($get('anchor_month') ?? 1),
+                ))
+                ->default(1)
+                ->native(false)
+                ->visible(fn (callable $get): bool => in_array($get('cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true))
+                ->required(fn (callable $get): bool => in_array($get('cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true)),
+
             Repeater::make('clock_times')
                 ->label('Send times')
                 ->schema([
@@ -333,7 +370,7 @@ class BroadcastSeriesResource extends BaseResource
     }
 
     /**
-     * @return array{clock_times: array<int, array{time: string}>, end_date: string|null, max_runs: int|null}
+     * @return array{cadence: string, anchor_weekday: int, anchor_month: int, anchor_day: int, clock_times: array<int, array{time: string}>, end_date: string|null, max_runs: int|null}
      */
     public static function timingValues(BroadcastSeries $record): array
     {
@@ -353,11 +390,52 @@ class BroadcastSeriesResource extends BaseResource
             $times[] = ['time' => '09:00'];
         }
 
+        $anchor = $record->anchor_date;
+
         return [
+            'cadence' => $record->cadence,
+            'anchor_weekday' => $anchor?->dayOfWeekIso ?? 1,
+            'anchor_month' => $anchor?->month ?? 1,
+            'anchor_day' => $anchor?->day ?? 1,
             'clock_times' => $times,
             'end_date' => $record->end_date?->toDateString(),
             'max_runs' => $record->max_runs,
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function monthOptions(): array
+    {
+        return [
+            1 => 'January',
+            2 => 'February',
+            3 => 'March',
+            4 => 'April',
+            5 => 'May',
+            6 => 'June',
+            7 => 'July',
+            8 => 'August',
+            9 => 'September',
+            10 => 'October',
+            11 => 'November',
+            12 => 'December',
+        ];
+    }
+
+    /**
+     * February offers 29 so a leap-day yearly anchor stays selectable; the
+     * service clamps it to February 28 in non-leap years.
+     *
+     * @return array<int, int>
+     */
+    private static function dayOfMonthOptions(int $month = 1): array
+    {
+        $month = max(1, min(12, $month));
+        $days = in_array($month, [4, 6, 9, 11], true) ? 30 : ($month === 2 ? 29 : 31);
+
+        return array_combine(range(1, $days), range(1, $days));
     }
 
     private static function formatClockTimes(mixed $state): string

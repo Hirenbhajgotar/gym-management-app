@@ -508,6 +508,13 @@ class GymSettings extends BasePage implements HasActions, HasForms
             ->send();
     }
 
+    /**
+     * Persist one generic gym setting.
+     *
+     * The value column is JSON, but MariaDB rejects raw scalar numbers in it,
+     * so scalar numbers are stored as text and the accessor casts them back
+     * using the stored type.
+     */
     private function saveSetting(int $gymId, string $key, $value): void
     {
         $type = match (true) {
@@ -517,8 +524,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
             default => gettype($value),
         };
 
-        // The value column is JSON. Scalar numbers must be stored as text so
-        // MariaDB accepts them; the accessor casts them back using the type.
         $storedValue = is_scalar($value) && ! is_bool($value) ? (string) $value : $value;
 
         GymSetting::query()->updateOrCreate(
@@ -528,6 +533,11 @@ class GymSettings extends BasePage implements HasActions, HasForms
     }
 
     /**
+     * Save the broadcast limits to the WhatsApp account.
+     *
+     * A synced Meta allowance is authoritative and is never overwritten here;
+     * the cooldown remains a local policy the gym can still edit.
+     *
      * @param  array<string, mixed>  $data
      */
     private function saveBroadcastLimits(Gym $gym, array $data): void
@@ -536,8 +546,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
             ?? WhatsAppAccount::query()->firstOrCreate(['gym_id' => $gym->id]);
 
         if ($account->broadcast_limit_source === BroadcastLimitResolver::SOURCE_META) {
-            // A synced Meta allowance is authoritative. Cooldown remains a
-            // local policy and can still be edited by the gym.
             $account->update([
                 'broadcast_cooldown_minutes' => $this->nullableLimit($data, 'broadcast_cooldown_minutes'),
             ]);

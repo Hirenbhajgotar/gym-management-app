@@ -206,6 +206,20 @@
                         <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">Review recurring campaigns, run history and timing</p>
                     </div>
                 </a>
+
+                <a href="{{ $this->broadcastLimitsUrl() }}" wire:navigate
+                   class="group relative flex flex-col justify-between p-6 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:border-primary-500 dark:hover:border-primary-500 hover:shadow-lg dark:hover:shadow-primary-900/10 transition-all duration-300">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="p-3 bg-primary-50 dark:bg-primary-900/20 rounded-xl group-hover:bg-primary-600 group-hover:text-white transition-colors duration-300">
+                            <x-heroicon-o-adjustments-horizontal class="w-8 h-8 text-primary-600 dark:text-primary-400 group-hover:text-white transition-colors" />
+                        </div>
+                        <x-heroicon-m-arrow-right class="w-5 h-5 text-gray-400 group-hover:text-primary-500 group-hover:translate-x-1 transition-all duration-300" />
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-lg text-gray-950 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">Broadcast Limits</h4>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">Adjust the daily allowance and cooldown for broadcasts</p>
+                    </div>
+                </a>
             </div>
         </x-filament::section>
     </div>

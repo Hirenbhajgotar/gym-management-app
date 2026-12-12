@@ -30,7 +30,7 @@ return new class() extends Migration
             $table->json('target_filters')->nullable();
             $table->json('selected_member_ids')->nullable();
             $table->string('cadence', 20)->default('daily')
-                ->comment('daily today; weekly, monthly and yearly are added by a later ticket');
+                ->comment('daily, weekly, monthly or yearly; anchor_date selects the matching recurrence');
             $table->date('anchor_date')->nullable()
                 ->comment('Slot anchor used by weekly/monthly/yearly cadence');
             $table->json('clock_times')
