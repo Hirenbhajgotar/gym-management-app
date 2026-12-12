@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services;
 
+use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
@@ -244,5 +248,222 @@ final class BroadcastSeriesLifecycleTest extends TestCase
             ->where('broadcast_series_id', $series->id)
             ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
             ->count());
+    }
+
+    #[Test]
+    public function a_deleted_template_pauses_the_series_and_cancels_its_future_run_before_generating(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->editTiming($series, ['clock_times' => ['09:00']]);
+
+        /** @var WhatsAppBroadcast $scheduledRun */
+        $scheduledRun = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->firstOrFail();
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SCHEDULED, $scheduledRun->status);
+        $this->assertSame(97, $this->remainingCredits());
+
+        $this->template->delete();
+
+        $this->travelTo(Carbon::parse('2026-12-12 09:00:00'));
+
+        $this->assertSame(0, $this->service->generateDueRuns());
+
+        $paused = $series->fresh();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertNull($paused->next_run_at);
+        $this->assertIsString($paused->pause_reason);
+        $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
+        $this->assertStringContainsString('deleted', (string) $paused->pause_reason);
+        $this->assertSame('Daily Reminder', $paused->template_display_name);
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+        $this->assertSame(WhatsAppBroadcastStatusEnum::CANCELLED, $scheduledRun->fresh()->status);
+        $this->assertSame(100, $this->remainingCredits());
+    }
+
+    #[Test]
+    public function an_inactive_template_pauses_the_series_before_a_run_is_created(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->template->update(['is_active' => false]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+
+        $this->assertSame(0, $this->service->generateDueRuns());
+
+        $paused = $series->fresh();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertNull($paused->next_run_at);
+        $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
+        $this->assertStringContainsString('deactivated', (string) $paused->pause_reason);
+        $this->assertSame(0, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+    }
+
+    #[Test]
+    public function an_unapproved_template_pauses_the_series_and_names_the_status(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->template->update(['status' => WhatsAppTemplateStatusEnum::PENDING]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+
+        $this->assertSame(0, $this->service->generateDueRuns());
+
+        $paused = $series->fresh();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
+        $this->assertStringContainsString('not approved', (string) $paused->pause_reason);
+        $this->assertStringContainsString('Pending', (string) $paused->pause_reason);
+        $this->assertSame(0, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+    }
+
+    #[Test]
+    public function resuming_before_the_template_is_fixed_keeps_the_series_paused_and_updates_the_reason(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->template->update(['is_active' => false]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->service->generateDueRuns();
+
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+
+        $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
+        $resumed = $this->service->resume($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $resumed->status);
+        $this->assertNull($resumed->next_run_at);
+        $this->assertStringContainsString('Daily Reminder', (string) $resumed->pause_reason);
+        $this->assertStringContainsString('deactivated', (string) $resumed->pause_reason);
+        $this->assertSame(0, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->count());
+    }
+
+    #[Test]
+    public function resuming_after_the_template_is_fixed_regenerates_the_next_slot_and_clears_the_reason(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->template->update(['is_active' => false]);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->service->generateDueRuns();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+
+        $this->template->update(['is_active' => true]);
+
+        $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
+        $resumed = $this->service->resume($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        $this->assertNull($resumed->pause_reason);
+        $this->assertSame('2026-12-13 09:00:00', $resumed->next_run_at?->format('Y-m-d H:i:s'));
+
+        /** @var WhatsAppBroadcast $rebuilt */
+        $rebuilt = WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->firstOrFail();
+
+        $this->assertSame('2026-12-12 09:00:00', $rebuilt->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(1, $resumed->generated_runs);
+        $this->assertSame(97, $this->remainingCredits());
+    }
+
+    #[Test]
+    public function reaching_the_maximum_run_count_completes_the_series_and_notifies_the_administrators_and_creator(): void
+    {
+        [$administrator, $creator, $unrelatedStaff] = $this->createNotificationRecipients();
+
+        $this->actingAs($creator);
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries(['max_runs' => 1]);
+        $this->assertSame($creator->id, $series->created_by_user_id);
+
+        $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
+        $this->assertSame(1, $this->service->generateDueRuns());
+
+        $completed = $series->fresh();
+        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $completed->status);
+        $this->assertTrue($completed->isCompleted());
+        $this->assertNull($completed->next_run_at);
+        $this->assertSame(1, $completed->generated_runs);
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+
+        $this->assertCompletionNotification($administrator);
+        $this->assertCompletionNotification($creator);
+        $this->assertSame(0, $unrelatedStaff->notifications()->count());
+    }
+
+    #[Test]
+    public function resuming_a_paused_series_that_has_reached_its_end_date_completes_it_and_notifies(): void
+    {
+        [$administrator, $creator, $unrelatedStaff] = $this->createNotificationRecipients();
+
+        $this->actingAs($creator);
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries(['end_date' => '2026-12-11']);
+        $this->service->pause($series->fresh());
+
+        $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
+        $completed = $this->service->resume($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $completed->status);
+        $this->assertNull($completed->next_run_at);
+        $this->assertSame(0, $completed->generated_runs);
+        $this->assertSame(0, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
+
+        $this->assertCompletionNotification($administrator);
+        $this->assertCompletionNotification($creator);
+        $this->assertSame(0, $unrelatedStaff->notifications()->count());
+    }
+
+    /**
+     * @return array{0: User, 1: User, 2: User}
+     */
+    private function createNotificationRecipients(): array
+    {
+        foreach (DefaultRole::elevatedRoleValues() as $roleName) {
+            Role::query()->firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
+        }
+        Role::query()->firstOrCreate(['name' => DefaultRole::MANAGER->value, 'guard_name' => 'web']);
+        Role::query()->firstOrCreate(['name' => DefaultRole::RECEPTIONIST->value, 'guard_name' => 'web']);
+
+        /** @var Role $adminRole */
+        $adminRole = Role::query()->firstOrCreate(['name' => DefaultRole::ADMIN->value, 'guard_name' => 'web']);
+        $adminRole->syncPermissions(Permission::query()
+            ->where('name', 'view_any_broadcast_series')
+            ->get());
+
+        $administrator = User::factory()->create()->assignRole(DefaultRole::ADMIN->value);
+        $administrator->gyms()->attach($this->gym);
+
+        $creator = User::factory()->create()->assignRole(DefaultRole::MANAGER->value);
+        $creator->gyms()->attach($this->gym);
+
+        $unrelatedStaff = User::factory()->create()->assignRole(DefaultRole::RECEPTIONIST->value);
+        $unrelatedStaff->gyms()->attach($this->gym);
+
+        return [$administrator, $creator, $unrelatedStaff];
+    }
+
+    private function assertCompletionNotification(User $user): void
+    {
+        $notification = $user->notifications()->first();
+
+        $this->assertNotNull($notification, 'Expected a completion notification for user ' . $user->id);
+        $this->assertStringContainsString('completed', mb_strtolower((string) data_get($notification->data, 'title')));
+        $this->assertStringContainsString('Daily Reminder', (string) data_get($notification->data, 'body'));
     }
 }

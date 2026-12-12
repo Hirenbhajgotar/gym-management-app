@@ -32,7 +32,8 @@ use Throwable;
 class BroadcastSeriesService
 {
     public function __construct(
-        private BroadcastOrchestrator $orchestrator
+        private BroadcastOrchestrator $orchestrator,
+        private BroadcastRunNotifier $notifier
     ) {}
 
     /**
@@ -158,6 +159,7 @@ class BroadcastSeriesService
             $locked->update([
                 'status' => BroadcastSeries::STATUS_PAUSED,
                 'next_run_at' => null,
+                'pause_reason' => null,
             ]);
 
             return $locked->refresh();
@@ -168,6 +170,10 @@ class BroadcastSeriesService
      * Resume a paused series from the current date. The stale next-run stamp
      * is deliberately discarded: the next slot is resolved again from now so
      * a long pause cannot replay slots that are already in the past.
+     *
+     * A template that is deleted, deactivated or no longer approved keeps the
+     * series paused and stores the current problem, because resuming would
+     * only generate a run that the orchestrator cannot send.
      */
     public function resume(BroadcastSeries $series): BroadcastSeries
     {
@@ -179,7 +185,18 @@ class BroadcastSeriesService
                 return $locked ?? $series;
             }
 
-            $locked->update(['status' => BroadcastSeries::STATUS_ACTIVE]);
+            [$template, $problem] = $this->templateProblem($locked);
+
+            if ($problem !== null) {
+                $this->pauseForTemplateProblem($locked, $template, $problem);
+
+                return $locked->refresh();
+            }
+
+            $locked->update([
+                'status' => BroadcastSeries::STATUS_ACTIVE,
+                'pause_reason' => null,
+            ]);
 
             return $this->regenerateFutureRuns($locked->refresh());
         });
@@ -361,17 +378,35 @@ class BroadcastSeriesService
         ?int $maxRuns,
         ?Carbon $endDate,
     ): bool {
+        return $this->completionReason($generatedRuns, $nextSlot, $maxRuns, $endDate) !== null;
+    }
+
+    /**
+     * The human-readable reason a series completed, or null while it can still
+     * produce runs. The reason is stored in the completion notification so the
+     * operator knows which bound ended the campaign.
+     */
+    private function completionReason(
+        int $generatedRuns,
+        Carbon $nextSlot,
+        ?int $maxRuns,
+        ?Carbon $endDate,
+    ): ?string {
         if ($maxRuns !== null && $generatedRuns >= $maxRuns) {
-            return true;
+            return "The maximum run count ({$maxRuns}) was reached.";
         }
 
         if ($endDate !== null && $nextSlot->copy()->startOfDay()->greaterThan($endDate->copy()->startOfDay())) {
-            return true;
+            return "The end date ({$endDate->toDateString()}) was reached.";
         }
 
-        return $maxRuns === null
+        if ($maxRuns === null
             && $endDate === null
-            && $generatedRuns >= BroadcastSeries::MAX_RUNS_SAFETY_CAP;
+            && $generatedRuns >= BroadcastSeries::MAX_RUNS_SAFETY_CAP) {
+            return 'The ' . BroadcastSeries::MAX_RUNS_SAFETY_CAP . '-run safety cap was reached.';
+        }
+
+        return null;
     }
 
     /**
@@ -646,6 +681,107 @@ class BroadcastSeriesService
     }
 
     /**
+     * Inspect the template stored on the series without hiding soft-deleted
+     * rows: an operator needs to know whether the template was deleted,
+     * deactivated or is waiting for approval, not a generic "missing".
+     *
+     * @return array{0: WhatsAppTemplate|null, 1: string|null} Template and problem text
+     */
+    private function templateProblem(BroadcastSeries $series): array
+    {
+        $storedName = $series->template_display_name;
+        $fallbackName = filled($storedName) ? (string) $storedName : 'the selected template';
+
+        if ($series->whatsapp_template_id === null) {
+            return [
+                null,
+                "Template '{$fallbackName}' is missing. Restore or recreate it in WhatsApp Templates, then resume the series.",
+            ];
+        }
+
+        /** @var WhatsAppTemplate|null $template */
+        $template = WhatsAppTemplate::withTrashed()
+            ->where('gym_id', $series->gym_id)
+            ->find($series->whatsapp_template_id);
+
+        if ($template === null) {
+            return [
+                null,
+                "Template '{$fallbackName}' was deleted or is no longer available. Restore or recreate it in WhatsApp Templates, then resume the series.",
+            ];
+        }
+
+        $name = filled($template->display_name) ? (string) $template->display_name : $fallbackName;
+
+        if ($template->trashed()) {
+            return [
+                $template,
+                "Template '{$name}' was deleted. Restore it in WhatsApp Templates, then resume the series.",
+            ];
+        }
+
+        if (! $template->is_active) {
+            return [
+                $template,
+                "Template '{$name}' is deactivated. Reactivate it in WhatsApp Templates and then resume the series.",
+            ];
+        }
+
+        if (! $template->isApproved()) {
+            $status = $template->status?->getLabel() ?? 'unknown';
+
+            return [
+                $template,
+                "Template '{$name}' is not approved (status: {$status}). Wait for approval or use an approved template, then resume the series.",
+            ];
+        }
+
+        return [$template, null];
+    }
+
+    /**
+     * Pause a series because its template cannot generate a valid run, cancel
+     * any run that was already scheduled, and keep the latest template name
+     * and problem as the stored warning the resource displays.
+     */
+    private function pauseForTemplateProblem(
+        BroadcastSeries $series,
+        ?WhatsAppTemplate $template,
+        string $reason,
+    ): BroadcastSeries {
+        $attributes = [
+            'status' => BroadcastSeries::STATUS_PAUSED,
+            'next_run_at' => null,
+            'pause_reason' => $reason,
+        ];
+
+        if ($template !== null && filled($template->display_name)) {
+            $attributes['template_display_name'] = (string) $template->display_name;
+        }
+
+        $this->cancelScheduledRuns($series);
+        $series->update($attributes);
+
+        return $series->refresh();
+    }
+
+    /**
+     * Mark a series completed and tell the same recipients as a skipped run
+     * that no further runs will be generated.
+     */
+    private function completeSeries(BroadcastSeries $series, int $generatedRuns, string $reason): void
+    {
+        $series->update([
+            'generated_runs' => $generatedRuns,
+            'status' => BroadcastSeries::STATUS_COMPLETED,
+            'next_run_at' => null,
+            'pause_reason' => null,
+        ]);
+
+        $this->notifier->notifySeriesCompleted($series->refresh(), $reason);
+    }
+
+    /**
      * Cancel runs that were created for this series but not yet dispatched.
      * Any SCHEDULED row still represents a future send, even when its slot has
      * just passed and the poller has not picked it up yet.
@@ -695,10 +831,8 @@ class BroadcastSeriesService
         );
 
         if ($this->seriesHasReachedItsEnd($series->generated_runs, $slot, $series->max_runs, $series->end_date)) {
-            $series->update([
-                'status' => BroadcastSeries::STATUS_COMPLETED,
-                'next_run_at' => null,
-            ]);
+            $reason = (string) $this->completionReason($series->generated_runs, $slot, $series->max_runs, $series->end_date);
+            $this->completeSeries($series, $series->generated_runs, $reason);
 
             return $series->refresh();
         }
@@ -725,11 +859,8 @@ class BroadcastSeriesService
         );
 
         if ($this->seriesHasReachedItsEnd($generatedRuns, $followingSlot, $series->max_runs, $series->end_date)) {
-            $series->update([
-                'generated_runs' => $generatedRuns,
-                'status' => BroadcastSeries::STATUS_COMPLETED,
-                'next_run_at' => null,
-            ]);
+            $reason = (string) $this->completionReason($generatedRuns, $followingSlot, $series->max_runs, $series->end_date);
+            $this->completeSeries($series, $generatedRuns, $reason);
 
             return $series->refresh();
         }
@@ -766,6 +897,17 @@ class BroadcastSeriesService
                 return false;
             }
 
+            [$template, $templateProblem] = $this->templateProblem($locked);
+
+            if ($templateProblem !== null) {
+                // A template that cannot be sent is a series-level fault:
+                // pause before any run exists and cancel the runs that were
+                // already queued, instead of recording one skipped run per slot.
+                $this->pauseForTemplateProblem($locked, $template, $templateProblem);
+
+                return false;
+            }
+
             // A retried pass must never create a second run for the same slot,
             // whether the first attempt produced a scheduled or a skipped run.
             if ($locked->broadcasts()
@@ -791,9 +933,9 @@ class BroadcastSeriesService
                     ['broadcast_series_id' => $locked->id],
                 );
             } catch (Throwable $exception) {
-                // An invalid template is still a hard failure: keep the slot
-                // due and the series active. #426 will attach template-invalid
-                // auto-pause with a stored pause reason at this seam.
+                // Template faults are handled before the orchestrator. Any
+                // other failure (audience, gate, sandbox) keeps the slot due
+                // so the next pass can retry instead of silently dropping it.
                 Log::warning('Broadcast series run was not generated', [
                     'broadcast_series_id' => $locked->id,
                     'gym_id' => $locked->gym_id,
@@ -822,11 +964,8 @@ class BroadcastSeriesService
         );
 
         if ($this->seriesHasReachedItsEnd($generatedRuns, $nextSlot, $series->max_runs, $series->end_date)) {
-            $series->update([
-                'generated_runs' => $generatedRuns,
-                'status' => BroadcastSeries::STATUS_COMPLETED,
-                'next_run_at' => null,
-            ]);
+            $reason = (string) $this->completionReason($generatedRuns, $nextSlot, $series->max_runs, $series->end_date);
+            $this->completeSeries($series, $generatedRuns, $reason);
 
             return true;
         }

@@ -187,6 +187,13 @@ class BroadcastSeriesResource extends BaseResource
                         default => 'gray',
                     }),
 
+                TextColumn::make('pause_reason')
+                    ->label('Pause reason')
+                    ->color('warning')
+                    ->wrap()
+                    ->placeholder('—')
+                    ->toggleable(),
+
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -230,8 +237,8 @@ class BroadcastSeriesResource extends BaseResource
                     ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
                         && $record->status === BroadcastSeries::STATUS_PAUSED)
                     ->action(function (BroadcastSeries $record): void {
-                        resolve(BroadcastSeriesService::class)->resume($record);
-                        Notification::make()->title('Series resumed')->success()->send();
+                        $resumed = resolve(BroadcastSeriesService::class)->resume($record);
+                        self::notifyResumeOutcome($resumed);
                     }),
 
                 Action::make('editTiming')
@@ -297,6 +304,32 @@ class BroadcastSeriesResource extends BaseResource
 
         return $user->hasRole(DefaultRole::SUPER_ADMIN->value)
             || $user->can('update_broadcast_series');
+    }
+
+    /**
+     * A resume request can leave the series paused when its template is still
+     * invalid, and can complete it when the end bound has passed. Report the
+     * real outcome instead of always claiming the series is active.
+     */
+    public static function notifyResumeOutcome(BroadcastSeries $series): void
+    {
+        if ($series->isActive()) {
+            Notification::make()->title('Series resumed')->success()->send();
+
+            return;
+        }
+
+        if ($series->isCompleted()) {
+            Notification::make()->title('Series completed')->success()->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title('Series still paused')
+            ->body($series->pause_reason)
+            ->warning()
+            ->send();
     }
 
     /**

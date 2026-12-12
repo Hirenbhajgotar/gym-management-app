@@ -6,6 +6,7 @@ namespace App\Services\WhatsApp;
 
 use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\DefaultRole;
+use App\Models\BroadcastSeries;
 use App\Models\Permission;
 use App\Models\User;
 use App\Models\WhatsAppBroadcast;
@@ -41,6 +42,25 @@ final class BroadcastRunNotifier
         );
     }
 
+    /**
+     * Tell the same recipients as a run outcome that the standing series has
+     * stopped generating runs because a bound was reached.
+     */
+    public function notifySeriesCompleted(BroadcastSeries $series, string $reason): void
+    {
+        $templateName = filled($series->template_display_name)
+            ? (string) $series->template_display_name
+            : 'Broadcast series';
+
+        foreach ($this->recipientsFor($series->gym_id, $series->created_by_user_id) as $user) {
+            Notification::make()
+                ->title('Broadcast series completed')
+                ->body("The broadcast series \"{$templateName}\" has completed. {$reason} No further runs will be generated.")
+                ->success()
+                ->sendToDatabase($user);
+        }
+    }
+
     private function send(WhatsAppBroadcast $run, string $title, string $body): void
     {
         foreach ($this->recipients($run) as $user) {
@@ -57,6 +77,14 @@ final class BroadcastRunNotifier
      */
     private function recipients(WhatsAppBroadcast $run): Collection
     {
+        return $this->recipientsFor($run->gym_id, $run->series?->created_by_user_id);
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private function recipientsFor(int $gymId, ?int $creatorId): Collection
+    {
         /** @var array<int, int> $permissionIds */
         $permissionIds = Permission::query()
             ->whereIn('name', ['view_any_broadcast_series', 'view_broadcast_series', 'page_broadcast'])
@@ -66,22 +94,20 @@ final class BroadcastRunNotifier
 
         /** @var Collection<int, User> $recipients */
         $recipients = User::query()
-            ->whereHas('gyms', static function (Builder $query) use ($run): void {
-                $query->where('gyms.id', $run->gym_id);
+            ->whereHas('gyms', static function (Builder $query) use ($gymId): void {
+                $query->where('gyms.id', $gymId);
             })
-            ->whereHas('roles', static function (Builder $query) use ($run, $permissionIds): void {
+            ->whereHas('roles', static function (Builder $query) use ($gymId, $permissionIds): void {
                 $query->whereIn('roles.name', DefaultRole::elevatedRoleValues())
-                    ->where(static function (Builder $roles) use ($run): void {
+                    ->where(static function (Builder $roles) use ($gymId): void {
                         $roles->whereNull('roles.gym_id')
-                            ->orWhere('roles.gym_id', $run->gym_id);
+                            ->orWhere('roles.gym_id', $gymId);
                     })
                     ->whereHas('permissions', static function (Builder $permissions) use ($permissionIds): void {
                         $permissions->whereIn('permissions.id', $permissionIds);
                     });
             })
             ->get();
-
-        $creatorId = $run->series?->created_by_user_id;
 
         if ($creatorId !== null) {
             /** @var User|null $creator */

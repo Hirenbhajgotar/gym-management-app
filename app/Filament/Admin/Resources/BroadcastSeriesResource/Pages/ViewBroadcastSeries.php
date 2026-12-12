@@ -47,9 +47,9 @@ class ViewBroadcastSeries extends ViewRecord
                 ->visible(fn (): bool => BroadcastSeriesResource::canManageSeries()
                     && $this->record->status === BroadcastSeries::STATUS_PAUSED)
                 ->action(function (): void {
-                    resolve(BroadcastSeriesService::class)->resume($this->record);
+                    $resumed = resolve(BroadcastSeriesService::class)->resume($this->record);
                     $this->record->refresh();
-                    Notification::make()->title('Series resumed')->success()->send();
+                    BroadcastSeriesResource::notifyResumeOutcome($resumed);
                 }),
 
             Action::make('editTiming')
@@ -91,6 +91,17 @@ class ViewBroadcastSeries extends ViewRecord
     {
         return $infolist
             ->schema([
+                Section::make('Template needs attention')
+                    ->description('This series is paused. Fix the template problem below, then resume the series.')
+                    ->schema([
+                        TextEntry::make('pause_reason')
+                            ->label('Why the series paused')
+                            ->color('warning'),
+                    ])
+                    ->visible(fn (?BroadcastSeries $record): bool => $record instanceof BroadcastSeries
+                        && $record->status === BroadcastSeries::STATUS_PAUSED
+                        && filled($record->pause_reason)),
+
                 Section::make('Series')
                     ->description('The stored instruction. Audience and template are fixed for an active series.')
                     ->schema([

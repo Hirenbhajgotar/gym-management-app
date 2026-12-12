@@ -333,15 +333,20 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertSame('2026-12-12 09:00:00', $this->series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
     }
 
-    public function test_a_failed_generation_leaves_the_series_active(): void
+    public function test_an_inactive_template_pauses_the_series_without_creating_a_run(): void
     {
         $this->template->update(['is_active' => false]);
 
         $service = resolve(BroadcastSeriesService::class);
 
         $this->assertSame(0, $service->generateDueRuns());
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $this->series->refresh()->status);
-        $this->assertSame('2026-12-11 09:00:00', $this->series->next_run_at?->format('Y-m-d H:i:s'));
+
+        $paused = $this->series->refresh();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertNull($paused->next_run_at);
+        $this->assertIsString($paused->pause_reason);
+        $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
+        $this->assertStringContainsString('deactivated', (string) $paused->pause_reason);
         $this->assertSame(0, WhatsAppBroadcast::query()->where('broadcast_series_id', $this->series->id)->count());
     }
 }
