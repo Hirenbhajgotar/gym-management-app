@@ -271,4 +271,55 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
             ->assertSeeText('Failed runs')
             ->assertSeeText('Skipped runs');
     }
+
+    #[Test]
+    public function the_resource_shows_the_stored_pause_warning_and_what_to_fix(): void
+    {
+        $reason = "Template 'Daily Reminder' is deactivated. Reactivate it in WhatsApp Templates and then resume the series.";
+
+        $series = $this->makeSeries([
+            'status' => BroadcastSeries::STATUS_PAUSED,
+            'next_run_at' => null,
+            'pause_reason' => $reason,
+        ]);
+
+        /** @var Testable $list */
+        $list = Livewire::test(ListBroadcastSeries::class);
+
+        $list->assertSeeText($reason);
+
+        /** @var Testable $detail */
+        $detail = Livewire::test(ViewBroadcastSeries::class, ['record' => $series->getKey()]);
+
+        $detail->assertSeeText($reason)
+            ->assertSeeText('Fix the template');
+    }
+
+    #[Test]
+    public function resuming_a_series_with_an_invalid_template_keeps_it_paused_and_shows_the_warning(): void
+    {
+        $this->template->update(['is_active' => false]);
+
+        $series = $this->makeSeries([
+            'status' => BroadcastSeries::STATUS_PAUSED,
+            'next_run_at' => null,
+            'pause_reason' => "Template 'Daily Reminder' is deactivated. Reactivate it in WhatsApp Templates and then resume the series.",
+        ]);
+
+        /** @var Testable $page */
+        $page = Livewire::test(ListBroadcastSeries::class);
+
+        $page->callTableAction('resume', $series);
+
+        $paused = $series->fresh();
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertNull($paused->next_run_at);
+        $this->assertStringContainsString('deactivated', (string) $paused->pause_reason);
+        $this->assertSame(0, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->count());
+
+        $page->assertSeeText('deactivated');
+    }
 }
