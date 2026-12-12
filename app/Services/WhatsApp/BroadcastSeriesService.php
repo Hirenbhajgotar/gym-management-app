@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Models\BroadcastSeries;
+use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppTemplate;
 use Exception;
 use Illuminate\Support\Arr;
@@ -130,6 +132,131 @@ class BroadcastSeriesService
         $data['cadence'] = BroadcastSeries::CADENCE_DAILY;
 
         return $this->createSeries($data, $gymId, $selectedMemberIds);
+    }
+
+    /**
+     * Pause a series and cancel the runs that were already created but have
+     * not been dispatched. Cancelling uses the broadcast model's own helper so
+     * upfront credits are refunded through the existing idempotent path.
+     *
+     * No audience, template or recurrence rule is rewritten here: pausing only
+     * removes the queued sends and stops the generator from selecting the row.
+     */
+    public function pause(BroadcastSeries $series): BroadcastSeries
+    {
+        return DB::transaction(function () use ($series): BroadcastSeries {
+            /** @var BroadcastSeries|null $locked */
+            $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
+
+            if ($locked === null || ! $locked->isActive()) {
+                return $locked ?? $series;
+            }
+
+            $this->cancelScheduledRuns($locked);
+            $locked->update([
+                'status' => BroadcastSeries::STATUS_PAUSED,
+                'next_run_at' => null,
+            ]);
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Resume a paused series from the current date. The stale next-run stamp
+     * is deliberately discarded: the next slot is resolved again from now so
+     * a long pause cannot replay slots that are already in the past.
+     */
+    public function resume(BroadcastSeries $series): BroadcastSeries
+    {
+        return DB::transaction(function () use ($series): BroadcastSeries {
+            /** @var BroadcastSeries|null $locked */
+            $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
+
+            if ($locked === null || $locked->status !== BroadcastSeries::STATUS_PAUSED) {
+                return $locked ?? $series;
+            }
+
+            $locked->update(['status' => BroadcastSeries::STATUS_ACTIVE]);
+
+            return $this->regenerateFutureRuns($locked->refresh());
+        });
+    }
+
+    /**
+     * Cancel a series outright. Cancelled series are terminal: resume() will
+     * not reactivate them, and the generator never selects them.
+     */
+    public function cancel(BroadcastSeries $series): BroadcastSeries
+    {
+        return DB::transaction(function () use ($series): BroadcastSeries {
+            /** @var BroadcastSeries|null $locked */
+            $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
+
+            if ($locked === null || in_array($locked->status, [
+                BroadcastSeries::STATUS_CANCELLED,
+                BroadcastSeries::STATUS_COMPLETED,
+            ], true)) {
+                return $locked ?? $series;
+            }
+
+            $this->cancelScheduledRuns($locked);
+            $locked->update([
+                'status' => BroadcastSeries::STATUS_CANCELLED,
+                'next_run_at' => null,
+            ]);
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Change only the timing knobs of a series. Audience and template are
+     * intentionally absent from the accepted keys: an active series must keep
+     * the audience and template it was created with. Stale scheduled runs are
+     * refunded and removed, then the next slot is rebuilt from the current
+     * date through the orchestrator.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws Exception On invalid clock time, bound or terminal series status
+     */
+    public function editTiming(BroadcastSeries $series, array $data): BroadcastSeries
+    {
+        $clockTimes = $this->normalizeClockTimes($data);
+        $endDate = $this->normalizeEndDate($data);
+        $maxRuns = $this->normalizeMaxRuns($data);
+
+        return DB::transaction(function () use ($series, $clockTimes, $endDate, $maxRuns): BroadcastSeries {
+            /** @var BroadcastSeries|null $locked */
+            $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
+
+            if ($locked === null) {
+                return $series;
+            }
+
+            throw_unless(in_array($locked->status, [
+                BroadcastSeries::STATUS_ACTIVE,
+                BroadcastSeries::STATUS_PAUSED,
+            ], true), Exception::class, 'Only active or paused series can be rescheduled');
+
+            $this->deleteScheduledRuns($locked);
+
+            $locked->update([
+                'clock_times' => $clockTimes,
+                'end_date' => $endDate?->toDateString(),
+                'max_runs' => $maxRuns,
+                'next_run_at' => null,
+            ]);
+
+            $updated = $locked->refresh();
+
+            if (! $updated->isActive()) {
+                return $updated;
+            }
+
+            return $this->regenerateFutureRuns($updated);
+        });
     }
 
     /**
@@ -514,6 +641,103 @@ class BroadcastSeriesService
         } catch (Throwable) {
             throw new Exception('Please choose a valid end date');
         }
+    }
+
+    /**
+     * Cancel runs that were created for this series but not yet dispatched.
+     * Any SCHEDULED row still represents a future send, even when its slot has
+     * just passed and the poller has not picked it up yet.
+     */
+    private function cancelScheduledRuns(BroadcastSeries $series): void
+    {
+        $series->broadcasts()
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED->value)
+            ->get()
+            ->each(function (WhatsAppBroadcast $run): void {
+                $run->markAsCancelled();
+            });
+    }
+
+    /**
+     * Remove stale scheduled rows on a timing edit. Credits are refunded first
+     * through the same cancellation path, so deleting a row never leaks a
+     * reservation. Completed and cancelled runs are historical and untouched.
+     */
+    private function deleteScheduledRuns(BroadcastSeries $series): void
+    {
+        $series->broadcasts()
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED->value)
+            ->get()
+            ->each(function (WhatsAppBroadcast $run): void {
+                $run->markAsCancelled();
+                $run->delete();
+            });
+    }
+
+    /**
+     * Rebuild the next scheduled run after a pause or a timing change.
+     *
+     * The slot is resolved from the current date with the same nextSlotAfter()
+     * helper the generator uses, the run is created through the orchestrator
+     * (so audience, gate and upfront credit reservation stay in one path), and
+     * the durable next-run stamp advances to the following slot. That keeps the
+     * generator from creating a duplicate for the slot we just scheduled.
+     */
+    private function regenerateFutureRuns(BroadcastSeries $series): BroadcastSeries
+    {
+        $slot = $this->nextSlotAfter(
+            $series->clock_times,
+            now(),
+            $series->cadence,
+            $series->anchor_date,
+        );
+
+        if ($this->seriesHasReachedItsEnd($series->generated_runs, $slot, $series->max_runs, $series->end_date)) {
+            $series->update([
+                'status' => BroadcastSeries::STATUS_COMPLETED,
+                'next_run_at' => null,
+            ]);
+
+            return $series->refresh();
+        }
+
+        $this->orchestrator->createAndDispatch(
+            [
+                'template_id' => $series->whatsapp_template_id,
+                'variables' => $series->template_variables ?? [],
+                'schedule_type' => 'later',
+                'scheduled_at' => $slot->toDateTimeString(),
+                'filters' => $series->target_filters ?? [],
+            ],
+            $series->gym_id,
+            [],
+            ['broadcast_series_id' => $series->id],
+        );
+
+        $generatedRuns = $series->generated_runs + 1;
+        $followingSlot = $this->nextSlotAfter(
+            $series->clock_times,
+            $slot,
+            $series->cadence,
+            $series->anchor_date,
+        );
+
+        if ($this->seriesHasReachedItsEnd($generatedRuns, $followingSlot, $series->max_runs, $series->end_date)) {
+            $series->update([
+                'generated_runs' => $generatedRuns,
+                'status' => BroadcastSeries::STATUS_COMPLETED,
+                'next_run_at' => null,
+            ]);
+
+            return $series->refresh();
+        }
+
+        $series->update([
+            'generated_runs' => $generatedRuns,
+            'next_run_at' => $followingSlot,
+        ]);
+
+        return $series->refresh();
     }
 
     /**

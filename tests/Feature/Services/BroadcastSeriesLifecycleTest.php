@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Services;
+
+use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Models\BroadcastSeries;
+use App\Models\Gym;
+use App\Models\GymMember;
+use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppMessageCredit;
+use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\BroadcastSeriesService;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\ReusesMigratedTestDatabase;
+use Tests\TestCase;
+
+#[CoversClass(BroadcastSeriesService::class)]
+final class BroadcastSeriesLifecycleTest extends TestCase
+{
+    use ReusesMigratedTestDatabase;
+
+    private Gym $gym;
+
+    private WhatsAppTemplate $template;
+
+    private BroadcastSeriesService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->gym = Gym::factory()->create();
+
+        $this->template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'display_name' => 'Daily Reminder',
+            'is_active' => true,
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+        ]);
+
+        GymMember::factory()->count(3)->create([
+            'gym_id' => $this->gym->id,
+        ]);
+
+        WhatsAppMessageCredit::query()->create([
+            'gym_id' => $this->gym->id,
+            'total_credits' => 100,
+            'used_credits' => 0,
+            'remaining_credits' => 100,
+        ]);
+
+        // Lifecycle actions regenerate runs in the same request. Remove the
+        // local cooldown and raise the allowance so the gate does not mask the
+        // behaviour under test; every run still goes through the orchestrator.
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 20,
+            'broadcast_cooldown_minutes' => 0,
+        ]);
+
+        $this->service = resolve(BroadcastSeriesService::class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function makeSeries(array $overrides = []): BroadcastSeries
+    {
+        return $this->service->createSeries(array_merge([
+            'template_id' => $this->template->id,
+            'variables' => ['name' => '[member_name]'],
+            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_FILTER,
+            'filters' => [],
+            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'clock_times' => ['09:00'],
+        ], $overrides), $this->gym->id);
+    }
+
+    private function remainingCredits(): int
+    {
+        /** @var WhatsAppMessageCredit|null $credit */
+        $credit = WhatsAppMessageCredit::query()->where('gym_id', $this->gym->id)->first();
+
+        return (int) ($credit?->remaining_credits ?? 0);
+    }
+
+    #[Test]
+    public function pausing_cancels_already_created_future_runs_and_stops_generation(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->editTiming($series, ['clock_times' => ['09:00']]);
+
+        /** @var WhatsAppBroadcast $run */
+        $run = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->firstOrFail();
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SCHEDULED, $run->status);
+        $this->assertSame('2026-12-11 09:00:00', $run->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(97, $this->remainingCredits());
+
+        $this->service->pause($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+        $this->assertNull($series->fresh()->next_run_at);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::CANCELLED, $run->fresh()->status);
+        $this->assertSame(100, $this->remainingCredits(), 'A cancelled future run must refund its reserved credits.');
+        $this->assertSame(0, $this->service->generateDueRuns(), 'A paused series must not generate runs.');
+    }
+
+    #[Test]
+    public function resuming_rebuilds_future_runs_from_the_current_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->editTiming($series, ['clock_times' => ['09:00']]);
+        $this->service->pause($series->fresh());
+
+        /** @var WhatsAppBroadcast $cancelledRun */
+        $cancelledRun = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->firstOrFail();
+
+        $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
+
+        $resumed = $this->service->resume($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        // The rebuilt run owns the 12th; the generator's durable stamp moves
+        // to the following slot so it cannot duplicate that run.
+        $this->assertSame('2026-12-13 09:00:00', $resumed->next_run_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(2, $resumed->generated_runs);
+
+        /** @var WhatsAppBroadcast $rebuiltRun */
+        $rebuiltRun = WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->firstOrFail();
+
+        $this->assertSame('2026-12-12 09:00:00', $rebuiltRun->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame($series->id, $rebuiltRun->broadcast_series_id);
+        $this->assertSame(3, $rebuiltRun->target_count, 'Rebuilt runs must reuse the orchestrator audience path.');
+        $this->assertSame(3, $rebuiltRun->credits_used, 'Rebuilt runs must reserve credits through the orchestrator.');
+        $this->assertSame(97, $this->remainingCredits());
+        $this->assertSame(WhatsAppBroadcastStatusEnum::CANCELLED, $cancelledRun->fresh()->status);
+    }
+
+    #[Test]
+    public function cancelling_stops_the_series_and_cancels_its_scheduled_runs(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->editTiming($series, ['clock_times' => ['09:00']]);
+
+        $cancelled = $this->service->cancel($series->fresh());
+
+        $this->assertSame(BroadcastSeries::STATUS_CANCELLED, $cancelled->status);
+        $this->assertNull($cancelled->next_run_at);
+        $this->assertSame(1, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::CANCELLED)
+            ->count());
+        $this->assertSame(100, $this->remainingCredits());
+        $this->assertSame(0, $this->service->generateDueRuns());
+    }
+
+    #[Test]
+    public function editing_timing_deletes_stale_scheduled_runs_and_creates_new_ones(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->editTiming($series, ['clock_times' => ['09:00']]);
+
+        /** @var WhatsAppBroadcast $staleRun */
+        $staleRun = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->firstOrFail();
+
+        $updated = $this->service->editTiming($series->fresh(), ['clock_times' => ['18:00']]);
+
+        $this->assertDatabaseMissing('whatsapp_broadcasts', ['id' => $staleRun->id]);
+        $this->assertSame(['18:00'], $updated->clock_times);
+        $this->assertSame('2026-12-12 18:00:00', $updated->next_run_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(2, $updated->generated_runs);
+
+        $runs = WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->get();
+        $this->assertCount(1, $runs);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SCHEDULED, $runs->first()->status);
+        $this->assertSame('2026-12-11 18:00:00', $runs->first()->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(97, $this->remainingCredits(), 'Only the replacement run keeps credits reserved.');
+    }
+
+    #[Test]
+    public function editing_timing_never_changes_the_series_audience_or_template(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries([
+            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_FILTER,
+            'filters' => [],
+            'variables' => ['name' => '[member_name]'],
+        ]);
+
+        $updated = $this->service->editTiming($series->fresh(), [
+            'clock_times' => ['18:00'],
+            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_MEMBER,
+            'whatsapp_template_id' => 9999,
+            'template_display_name' => 'Replaced template',
+            'template_variables' => ['name' => 'hacked'],
+            'target_filters' => ['member_ids' => [1]],
+            'selected_member_ids' => [1],
+        ]);
+
+        $this->assertSame(['18:00'], $updated->clock_times);
+        $this->assertSame($series->whatsapp_template_id, $updated->whatsapp_template_id);
+        $this->assertSame($series->template_display_name, $updated->template_display_name);
+        $this->assertSame($series->template_variables, $updated->template_variables);
+        $this->assertSame(BroadcastSeries::AUDIENCE_MODE_FILTER, $updated->audience_mode);
+        $this->assertSame($series->target_filters, $updated->target_filters);
+        $this->assertNull($updated->selected_member_ids);
+    }
+
+    #[Test]
+    public function a_paused_series_cannot_be_generated_and_an_inactive_series_is_not_regenerated(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $series = $this->makeSeries();
+        $this->service->pause($series->fresh());
+
+        $afterPause = $this->service->resume($series->fresh());
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $afterPause->status);
+
+        $this->service->cancel($afterPause->fresh());
+        $afterCancel = $this->service->resume($series->fresh());
+        $this->assertSame(BroadcastSeries::STATUS_CANCELLED, $afterCancel->status);
+        $this->assertSame(0, WhatsAppBroadcast::query()
+            ->where('broadcast_series_id', $series->id)
+            ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
+            ->count());
+    }
+}

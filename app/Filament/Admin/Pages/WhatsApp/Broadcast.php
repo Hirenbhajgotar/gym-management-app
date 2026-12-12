@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Pages\WhatsApp;
 
 use App\Enums\TemplateCategoryEnum;
 use App\Filament\Admin\Pages\GymSettings;
+use App\Filament\Admin\Resources\BroadcastSeriesResource;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Filament\BasePages\BasePage;
 use App\Forms\Components\SummaryStatCard;
@@ -152,6 +153,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             })
             ->approved()
             ->isActive()
+            ->get();
+    }
+
+    /**
+     * Active series shown in the composer banner. This is a read-only view of
+     * the tenant's standing campaigns: rendering the banner never changes the
+     * composer draft or creates a run.
+     *
+     * @return Collection<int, BroadcastSeries>
+     */
+    #[Computed]
+    public function activeSeries(): Collection
+    {
+        return BroadcastSeries::query()
+            ->where('gym_id', $this->getGymId())
+            ->active()
+            ->orderBy('next_run_at')
+            ->limit(3)
             ->get();
     }
 
@@ -566,6 +585,20 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         return $form
             ->schema([
+                Placeholder::make('active_series_banner')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->visible(fn (): bool => $this->activeSeries()->isNotEmpty())
+                    ->content(function (): HtmlString {
+                        /** @var Gym|null $tenant */
+                        $tenant = Filament::getTenant();
+
+                        return new HtmlString(view('filament.tenant.pages.broadcast-series-banner', [
+                            'series' => $this->activeSeries(),
+                            'seriesUrl' => BroadcastSeriesResource::getUrl('index', [], true, 'admin', $tenant),
+                        ])->render());
+                    }),
+
                 Grid::make(['default' => 1, 'lg' => 3])
                     ->extraAttributes(['class' => 'wa-broadcast-layout'])
                     ->schema([
