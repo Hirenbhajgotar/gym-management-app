@@ -243,6 +243,46 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertOutcomeNotification($this->administrator);
     }
 
+    public function test_a_series_run_is_skipped_when_the_meta_budget_cannot_cover_the_audience(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA->value,
+            'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP->value,
+            'broadcast_daily_limit' => 2,
+            'broadcast_cooldown_minutes' => 0,
+            'broadcast_limit_source' => 'meta',
+        ]);
+
+        $quota = $this->rateLimiter->getQuota($this->gym->id);
+        $this->assertSame(2, $quota['remaining']);
+
+        $run = $this->orchestrator->createAndDispatch($this->runData(), $this->gym->id, [], $this->seriesContext());
+
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SKIPPED, $run->status);
+        $this->assertSame(BroadcastRunSkipReasonEnum::RECIPIENT_BUDGET_EXHAUSTED->value, $run->skip_reason);
+        $this->assertSame(3, $run->target_count, 'A partially funded audience is still an exhausted budget.');
+        $this->assertCount(0, $run->recipients);
+        $this->assertSame(0, $run->credits_used);
+        $this->assertSame(0, $this->rateLimiter->getQuota($this->gym->id)['used']);
+        $this->assertOutcomeNotification($this->administrator);
+    }
+
+    public function test_a_series_run_with_an_empty_audience_records_a_skip_instead_of_throwing(): void
+    {
+        GymMember::query()->where('gym_id', $this->gym->id)->delete();
+
+        $run = $this->orchestrator->createAndDispatch($this->runData(), $this->gym->id, [], $this->seriesContext());
+
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SKIPPED, $run->status);
+        $this->assertSame(BroadcastRunSkipReasonEnum::NO_RECIPIENTS->value, $run->skip_reason);
+        $this->assertSame(0, $run->target_count);
+        $this->assertCount(0, $run->recipients);
+        $this->assertSame(0, $run->credits_used);
+        $this->assertSame(0, $this->rateLimiter->getQuota($this->gym->id)['used']);
+        $this->assertOutcomeNotification($this->administrator);
+    }
+
     public function test_a_series_run_is_skipped_during_the_cooldown_window(): void
     {
         WhatsAppAccount::query()->create([
@@ -331,6 +371,26 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertSame(1, $service->generateDueRuns());
         $this->assertSame(1, WhatsAppBroadcast::query()->where('broadcast_series_id', $this->series->id)->count());
         $this->assertSame('2026-12-12 09:00:00', $this->series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+    }
+
+    public function test_generation_advances_a_series_with_no_recipients_without_repeating_the_slot(): void
+    {
+        GymMember::query()->where('gym_id', $this->gym->id)->delete();
+
+        $service = resolve(BroadcastSeriesService::class);
+
+        $this->assertSame(1, $service->generateDueRuns());
+
+        $run = $this->skippedRun();
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SKIPPED, $run->status);
+        $this->assertSame(BroadcastRunSkipReasonEnum::NO_RECIPIENTS->value, $run->skip_reason);
+        $this->assertSame(0, $run->target_count);
+        $this->assertSame('2026-12-12 09:00:00', $this->series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $this->series->status);
+        $this->assertSame(1, $this->series->generated_runs);
+
+        $this->assertSame(0, $service->generateDueRuns(), 'The empty slot must not be retried.');
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('broadcast_series_id', $this->series->id)->count());
     }
 
     public function test_an_inactive_template_pauses_the_series_without_creating_a_run(): void

@@ -240,6 +240,20 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     }
 
     /**
+     * Whether a recurring-series field should be visible for the form state.
+     *
+     * @param  array<int, string>|null  $cadences  Restrict to these cadences; null shows the field for every cadence.
+     */
+    private function recurringFieldsVisible(callable $get, ?array $cadences = null): bool
+    {
+        if ($get('schedule_type') !== 'later' || ! (bool) $get('recurring_enabled')) {
+            return false;
+        }
+
+        return $cadences === null || in_array($get('recurring_cadence'), $cadences, true);
+    }
+
+    /**
      * Single source of truth for Recipient selection. The count, recipient
      * table and dispatch path all resolve members through this query.
      *
@@ -550,6 +564,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             });
     }
 
+    /**
+     * Whether the send control is blocked for the current composer state.
+     *
+     * Creating a recurring series creates no broadcast run and reserves no
+     * credits, so the send allowance and wallet must not block it. The gate is
+     * applied when each due slot generates a run through the orchestrator.
+     */
     public function isSendBlocked(): bool
     {
         if ($this->sendBlockedCache !== null) {
@@ -560,14 +581,11 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return $this->sendBlockedCache = true;
         }
 
-        // Creating a series creates no broadcast run and reserves no credits,
-        // so the send allowance and wallet must not block it. The gate is
-        // applied when each due slot generates a run through the orchestrator.
         if ($this->isRecurringSeries()) {
             return $this->sendBlockedCache = false;
         }
 
-        if (! $this->broadcastRateLimiter->canSend($this->getGymId())) {
+        if (! $this->broadcastRateLimiter->canSend($this->getGymId(), $this->targetCount)) {
             return $this->sendBlockedCache = true;
         }
 
@@ -753,20 +771,16 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->default(BroadcastSeries::CADENCE_DAILY)
                                         ->native(false)
                                         ->live()
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled'))
-                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled')),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
 
                                     Select::make('recurring_weekday')
                                         ->label('Weekday')
                                         ->options(BroadcastSeries::weekdayOptions())
                                         ->default(1)
                                         ->native(false)
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && $get('recurring_cadence') === BroadcastSeries::CADENCE_WEEKLY)
-                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && $get('recurring_cadence') === BroadcastSeries::CADENCE_WEEKLY),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_WEEKLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_WEEKLY])),
 
                                     Select::make('recurring_month')
                                         ->label('Month')
@@ -774,12 +788,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->default(1)
                                         ->native(false)
                                         ->live()
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && $get('recurring_cadence') === BroadcastSeries::CADENCE_YEARLY)
-                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && $get('recurring_cadence') === BroadcastSeries::CADENCE_YEARLY),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_YEARLY])),
 
                                     Select::make('recurring_day')
                                         ->label('Day of month')
@@ -788,12 +798,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ))
                                         ->default(1)
                                         ->native(false)
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && in_array($get('recurring_cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true))
-                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later'
-                                            && (bool) $get('recurring_enabled')
-                                            && in_array($get('recurring_cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true)),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY])),
 
                                     Repeater::make('recurring_clock_times')
                                         ->label('Send times')
@@ -808,8 +814,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->defaultItems(1)
                                         ->addActionLabel('Add another time')
                                         ->helperText('Uses the app timezone. A run may start up to five minutes after the chosen time.')
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled'))
-                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled'))
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get))
                                         ->columnSpanFull(),
 
                                     DatePicker::make('recurring_end_date')
@@ -817,7 +823,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->native(false)
                                         ->minDate(today())
                                         ->helperText('Optional. The series completes after the last run on this date.')
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled')),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
 
                                     TextInput::make('recurring_max_runs')
                                         ->label('Maximum runs')
@@ -825,7 +831,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->integer()
                                         ->minValue(1)
                                         ->helperText('Optional. Leave both bounds empty to keep running until the 500-run safety cap.')
-                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && (bool) $get('recurring_enabled')),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
 
                                     DateTimePicker::make('scheduled_at')
                                         ->label('Schedule Date & Time')
@@ -850,7 +856,6 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         )),
                                 ]),
 
-                            // Rate Limit Quota Display
                             Section::make('Broadcast Quota')
                                 ->schema([
                                     Placeholder::make('quota_info')
@@ -1209,6 +1214,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $gymId = $this->getGymId();
         $quota = $this->broadcastRateLimiter->getQuota($gymId);
         $remaining = (int) ($quota['remaining'] ?? 0);
+        $basis = (string) ($quota['basis'] ?? 'broadcasts');
+
+        if ($basis === 'recipients' && $remaining < $this->targetCount) {
+            return 'Meta\'s 24-hour recipient budget has ' . number_format($remaining)
+                . ' recipient(s) left; this send needs ' . number_format($this->targetCount)
+                . '. Adjust the audience or wait for the window to reset.';
+        }
 
         if ($remaining <= 0) {
             $used = (int) ($quota['used'] ?? 0);

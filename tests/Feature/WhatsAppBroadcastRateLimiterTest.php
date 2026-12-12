@@ -131,6 +131,58 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
         $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
     }
 
+    /**
+     * @return array<string, array{0: WhatsAppBroadcastStatusEnum}>
+     */
+    public static function nonAttemptStatuses(): array
+    {
+        return [
+            'scheduled' => [WhatsAppBroadcastStatusEnum::SCHEDULED],
+            'skipped' => [WhatsAppBroadcastStatusEnum::SKIPPED],
+            'cancelled' => [WhatsAppBroadcastStatusEnum::CANCELLED],
+        ];
+    }
+
+    #[DataProvider('nonAttemptStatuses')]
+    public function test_a_row_that_has_not_sent_does_not_start_the_cooldown(WhatsAppBroadcastStatusEnum $status): void
+    {
+        $broadcast = $this->createBroadcast();
+        $broadcast->update(['status' => $status]);
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinute(),
+        ]);
+
+        $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+    }
+
+    public function test_a_future_scheduled_run_does_not_start_the_cooldown(): void
+    {
+        $broadcast = $this->createBroadcast();
+        $broadcast->update(['status' => WhatsAppBroadcastStatusEnum::SCHEDULED]);
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'scheduled_at' => now()->addHours(2),
+            'created_at' => now()->addHours(2),
+        ]);
+
+        $this->assertNull($this->rateLimiter->getCooldown($this->gym->id));
+    }
+
+    public function test_a_failed_attempt_starts_the_cooldown_but_not_the_daily_quota(): void
+    {
+        $broadcast = $this->createBroadcast();
+        $broadcast->update(['status' => WhatsAppBroadcastStatusEnum::FAILED]);
+
+        WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->update([
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $this->assertNotNull($this->rateLimiter->getCooldown($this->gym->id));
+        $this->assertSame(0, $this->rateLimiter->getQuota($this->gym->id)['used']);
+        $this->assertFalse($this->rateLimiter->canSend($this->gym->id));
+    }
+
     private function createAccount(
         ?string $provider,
         ?int $dailyLimit,
@@ -173,6 +225,27 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
         ]);
 
         $this->assertSame(4, $this->rateLimiter->getQuota($this->gym->id)['limit']);
+    }
+
+    public function test_meta_recipient_budget_requires_enough_remaining_for_the_whole_target(): void
+    {
+        $this->createAccount(WhatsAppProviderTypeEnum::WABA->value, 49, 0, 'meta');
+
+        $quota = $this->rateLimiter->getQuota($this->gym->id);
+        $this->assertSame('recipients', $quota['basis']);
+        $this->assertSame(49, $quota['remaining']);
+
+        $this->assertFalse($this->rateLimiter->canSend($this->gym->id, 50));
+        $this->assertTrue($this->rateLimiter->canSend($this->gym->id, 49));
+        $this->assertTrue($this->rateLimiter->canSend($this->gym->id));
+    }
+
+    public function test_a_broadcast_count_tenant_keeps_the_any_remaining_slot_rule(): void
+    {
+        $this->createAccount(WhatsAppProviderTypeEnum::TWILIO->value, 2, 0);
+        $this->createBroadcast();
+
+        $this->assertTrue($this->rateLimiter->canSend($this->gym->id, 200));
     }
 
     public function test_tenant_cooldown_override_controls_the_window(): void
@@ -237,14 +310,14 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
         $this->assertFalse($this->rateLimiter->acquireLock($this->gym->id));
     }
 
-    public function test_failed_or_cancelled_broadcast_does_not_trigger_cooldown_or_quota(): void
+    public function test_a_cancelled_broadcast_does_not_trigger_cooldown_or_quota(): void
     {
         WhatsAppBroadcast::query()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'title' => 'Failed broadcast',
+            'title' => 'Cancelled broadcast',
             'target_count' => 1,
-            'status' => WhatsAppBroadcastStatusEnum::FAILED,
+            'status' => WhatsAppBroadcastStatusEnum::CANCELLED,
             'created_at' => now()->subMinutes(10),
         ]);
 
@@ -263,7 +336,6 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
         return [
             'draft' => [WhatsAppBroadcastStatusEnum::DRAFT],
             'cancelled' => [WhatsAppBroadcastStatusEnum::CANCELLED],
-            'failed' => [WhatsAppBroadcastStatusEnum::FAILED],
             'skipped' => [WhatsAppBroadcastStatusEnum::SKIPPED],
         ];
     }
@@ -288,19 +360,19 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: WhatsAppBroadcastStatusEnum}>
+     * @return array<string, array{0: WhatsAppBroadcastStatusEnum, 1: bool}>
      */
     public static function countingStatuses(): array
     {
         return [
-            'sending' => [WhatsAppBroadcastStatusEnum::SENDING],
-            'scheduled' => [WhatsAppBroadcastStatusEnum::SCHEDULED],
-            'completed' => [WhatsAppBroadcastStatusEnum::COMPLETED],
+            'sending' => [WhatsAppBroadcastStatusEnum::SENDING, false],
+            'scheduled' => [WhatsAppBroadcastStatusEnum::SCHEDULED, true],
+            'completed' => [WhatsAppBroadcastStatusEnum::COMPLETED, false],
         ];
     }
 
     #[DataProvider('countingStatuses')]
-    public function test_counting_status_counts_toward_quota(WhatsAppBroadcastStatusEnum $status): void
+    public function test_counting_status_counts_toward_quota(WhatsAppBroadcastStatusEnum $status, bool $sendAllowed): void
     {
         WhatsAppBroadcast::query()->create([
             'gym_id' => $this->gym->id,
@@ -312,6 +384,6 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
 
         $quota = $this->rateLimiter->getQuota($this->gym->id);
         $this->assertEquals(1, $quota['used']);
-        $this->assertFalse($this->rateLimiter->canSend($this->gym->id));
+        $this->assertSame($sendAllowed, $this->rateLimiter->canSend($this->gym->id));
     }
 }

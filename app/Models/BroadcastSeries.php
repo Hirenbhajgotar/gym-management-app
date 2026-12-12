@@ -111,10 +111,6 @@ class BroadcastSeries extends Model
         ];
     }
 
-    // =========================
-    // Relationships
-    // =========================
-
     /**
      * @return BelongsTo<Gym, $this>
      */
@@ -147,10 +143,6 @@ class BroadcastSeries extends Model
         return $this->hasMany(WhatsAppBroadcast::class, 'broadcast_series_id');
     }
 
-    // =========================
-    // Query scopes
-    // =========================
-
     /**
      * Series that are currently eligible to generate runs.
      *
@@ -174,10 +166,6 @@ class BroadcastSeries extends Model
             ->whereNotNull('next_run_at')
             ->where('next_run_at', '<=', now());
     }
-
-    // =========================
-    // Helpers
-    // =========================
 
     /**
      * @return array<string, string>
