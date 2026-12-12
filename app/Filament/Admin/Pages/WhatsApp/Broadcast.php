@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Pages\WhatsApp;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
 use App\Enums\TemplateCategoryEnum;
 use App\Filament\Admin\Pages\GymSettings;
 use App\Filament\Admin\Resources\BroadcastSeriesResource;
@@ -197,7 +199,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             'schedule_type' => 'now',
             'scheduled_at' => null,
             'recurring_enabled' => false,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_weekday' => 1,
             'recurring_day' => 1,
             'recurring_month' => 1,
@@ -242,7 +244,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     /**
      * Whether a recurring-series field should be visible for the form state.
      *
-     * @param  array<int, string>|null  $cadences  Restrict to these cadences; null shows the field for every cadence.
+     * @param  array<int, BroadcastSeriesCadenceEnum>|null  $cadences  Restrict to these cadences; null shows the field for every cadence.
      */
     private function recurringFieldsVisible(callable $get, ?array $cadences = null): bool
     {
@@ -250,7 +252,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return false;
         }
 
-        return $cadences === null || in_array($get('recurring_cadence'), $cadences, true);
+        if ($cadences === null) {
+            return true;
+        }
+
+        $cadence = BroadcastSeriesCadenceEnum::tryFrom((string) $get('recurring_cadence'));
+
+        return $cadence !== null && in_array($cadence, $cadences, true);
     }
 
     /**
@@ -585,11 +593,26 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return $this->sendBlockedCache = false;
         }
 
+        if ($this->isOneTimeScheduleWithoutDateTime()) {
+            return $this->sendBlockedCache = true;
+        }
+
         if (! $this->broadcastRateLimiter->canSend($this->getGymId(), $this->targetCount)) {
             return $this->sendBlockedCache = true;
         }
 
         return $this->sendBlockedCache = ! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits();
+    }
+
+    /**
+     * A one-time Schedule for Later broadcast needs a concrete date and time.
+     * A recurring series does not: it is driven by its clock times instead.
+     */
+    private function isOneTimeScheduleWithoutDateTime(): bool
+    {
+        return ($this->data['schedule_type'] ?? 'now') === 'later'
+            && ! $this->isRecurringSeries()
+            && blank($this->data['scheduled_at'] ?? null);
     }
 
     private function hasEnoughCredits(): bool
@@ -768,7 +791,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     Select::make('recurring_cadence')
                                         ->label('Cadence')
                                         ->options(BroadcastSeries::cadenceOptions())
-                                        ->default(BroadcastSeries::CADENCE_DAILY)
+                                        ->default(BroadcastSeriesCadenceEnum::DAILY->value)
                                         ->native(false)
                                         ->live()
                                         ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
@@ -779,8 +802,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->options(BroadcastSeries::weekdayOptions())
                                         ->default(1)
                                         ->native(false)
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_WEEKLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_WEEKLY])),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY])),
 
                                     Select::make('recurring_month')
                                         ->label('Month')
@@ -788,8 +811,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->default(1)
                                         ->native(false)
                                         ->live()
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_YEARLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_YEARLY])),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY])),
 
                                     Select::make('recurring_day')
                                         ->label('Day of month')
@@ -798,8 +821,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ))
                                         ->default(1)
                                         ->native(false)
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY])),
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY])),
 
                                     Repeater::make('recurring_clock_times')
                                         ->label('Send times')
@@ -812,6 +835,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ])
                                         ->minItems(1)
                                         ->defaultItems(1)
+                                        ->deletable(fn (Repeater $component): bool => count($component->getState() ?? []) > 1)
                                         ->addActionLabel('Add another time')
                                         ->helperText('Uses the app timezone. A run may start up to five minutes after the chosen time.')
                                         ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
@@ -836,6 +860,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                     DateTimePicker::make('scheduled_at')
                                         ->label('Schedule Date & Time')
                                         ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled'))
+                                        ->live()
                                         ->minDate(now())
                                         ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled')),
                                 ]),
@@ -1211,6 +1236,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Ready to create a series. No allowance is used until the first run is generated.';
         }
 
+        if ($this->isOneTimeScheduleWithoutDateTime()) {
+            return 'Choose a schedule date and time to enable scheduling.';
+        }
+
         $gymId = $this->getGymId();
         $quota = $this->broadcastRateLimiter->getQuota($gymId);
         $remaining = (int) ($quota['remaining'] ?? 0);
@@ -1302,21 +1331,21 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      */
     private function getRecurringScheduleSummary(): string
     {
-        $cadence = (string) ($this->data['recurring_cadence'] ?? BroadcastSeries::CADENCE_DAILY);
+        $cadence = BroadcastSeriesCadenceEnum::tryFrom((string) ($this->data['recurring_cadence'] ?? '')) ?? BroadcastSeriesCadenceEnum::DAILY;
         $times = $this->formatClockTimes($this->collectRecurringClockTimes());
 
         $summary = match ($cadence) {
-            BroadcastSeries::CADENCE_WEEKLY => 'Every '
+            BroadcastSeriesCadenceEnum::WEEKLY => 'Every '
                 . (BroadcastSeries::weekdayOptions()[(int) ($this->data['recurring_weekday'] ?? 1)] ?? 'Monday')
                 . ' at ' . $times,
-            BroadcastSeries::CADENCE_MONTHLY => 'Monthly on the '
+            BroadcastSeriesCadenceEnum::MONTHLY => 'Monthly on the '
                 . $this->ordinal((int) ($this->data['recurring_day'] ?? 1))
                 . ' at ' . $times,
-            BroadcastSeries::CADENCE_YEARLY => 'Yearly on '
+            BroadcastSeriesCadenceEnum::YEARLY => 'Yearly on '
                 . $this->monthOptions()[(int) ($this->data['recurring_month'] ?? 1)]
                 . ' ' . (int) ($this->data['recurring_day'] ?? 1)
                 . ' at ' . $times,
-            default => 'Daily at ' . $times,
+            BroadcastSeriesCadenceEnum::DAILY => 'Daily at ' . $times,
         };
 
         $bounds = [];
@@ -1475,10 +1504,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                     'template_id' => $this->data['template_id'],
                     'variables' => $this->data['variables'] ?? [],
                     'audience_mode' => $this->isSingleMemberMode()
-                        ? BroadcastSeries::AUDIENCE_MODE_MEMBER
-                        : BroadcastSeries::AUDIENCE_MODE_FILTER,
+                        ? BroadcastAudienceModeEnum::MEMBER
+                        : BroadcastAudienceModeEnum::FILTER,
                     'filters' => $this->isSingleMemberMode() ? [] : (array) ($this->data['filters'] ?? []),
-                    'cadence' => (string) ($this->data['recurring_cadence'] ?? BroadcastSeries::CADENCE_DAILY),
+                    'cadence' => BroadcastSeriesCadenceEnum::tryFrom((string) ($this->data['recurring_cadence'] ?? '')) ?? BroadcastSeriesCadenceEnum::DAILY,
                     'anchor_weekday' => $this->data['recurring_weekday'] ?? null,
                     'anchor_day' => $this->data['recurring_day'] ?? null,
                     'anchor_month' => $this->data['recurring_month'] ?? null,

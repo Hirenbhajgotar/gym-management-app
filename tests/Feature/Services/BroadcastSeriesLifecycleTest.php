@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
@@ -82,9 +85,9 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         return $this->service->createSeries(array_merge([
             'template_id' => $this->template->id,
             'variables' => ['name' => '[member_name]'],
-            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_FILTER,
+            'audience_mode' => BroadcastAudienceModeEnum::FILTER,
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
         ], $overrides), $this->gym->id);
     }
@@ -113,7 +116,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
 
         $this->service->pause($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $series->fresh()->status);
         $this->assertNull($series->fresh()->next_run_at);
         $this->assertSame(WhatsAppBroadcastStatusEnum::CANCELLED, $run->fresh()->status);
         $this->assertSame(100, $this->remainingCredits(), 'A cancelled future run must refund its reserved credits.');
@@ -136,7 +139,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
 
         $resumed = $this->service->resume($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $resumed->status);
         // The rebuilt run owns the 12th; the generator's durable stamp moves
         // to the following slot so it cannot duplicate that run.
         $this->assertSame('2026-12-13 09:00:00', $resumed->next_run_at?->format('Y-m-d H:i:s'));
@@ -171,7 +174,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-11 08:30:00'));
 
         $resumed = $this->service->resume($series->fresh());
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $resumed->status);
         $this->assertSame(1, WhatsAppBroadcast::query()
             ->where('broadcast_series_id', $series->id)
             ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
@@ -194,12 +197,12 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $series = $this->makeSeries();
 
         $updated = $this->service->editTiming($series->fresh(), [
-            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'cadence' => BroadcastSeriesCadenceEnum::WEEKLY,
             'anchor_weekday' => 1,
             'clock_times' => ['09:00'],
         ]);
 
-        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $updated->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::WEEKLY, $updated->cadence);
         $this->assertSame(1, $updated->anchor_date?->dayOfWeekIso);
         $this->assertSame('2026-12-21 09:00:00', $updated->next_run_at?->format('Y-m-d H:i:s'));
 
@@ -221,7 +224,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->expectExceptionMessage('weekday');
 
         $this->service->editTiming($series->fresh(), [
-            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'cadence' => BroadcastSeriesCadenceEnum::WEEKLY,
             'clock_times' => ['09:00'],
         ]);
     }
@@ -236,7 +239,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
 
         $cancelled = $this->service->cancel($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_CANCELLED, $cancelled->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::CANCELLED, $cancelled->status);
         $this->assertNull($cancelled->next_run_at);
         $this->assertSame(1, WhatsAppBroadcast::query()
             ->where('broadcast_series_id', $series->id)
@@ -277,14 +280,14 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
 
         $series = $this->makeSeries([
-            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_FILTER,
+            'audience_mode' => BroadcastAudienceModeEnum::FILTER,
             'filters' => [],
             'variables' => ['name' => '[member_name]'],
         ]);
 
         $updated = $this->service->editTiming($series->fresh(), [
             'clock_times' => ['18:00'],
-            'audience_mode' => BroadcastSeries::AUDIENCE_MODE_MEMBER,
+            'audience_mode' => BroadcastAudienceModeEnum::MEMBER,
             'whatsapp_template_id' => 9999,
             'template_display_name' => 'Replaced template',
             'template_variables' => ['name' => 'hacked'],
@@ -296,7 +299,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame($series->whatsapp_template_id, $updated->whatsapp_template_id);
         $this->assertSame($series->template_display_name, $updated->template_display_name);
         $this->assertSame($series->template_variables, $updated->template_variables);
-        $this->assertSame(BroadcastSeries::AUDIENCE_MODE_FILTER, $updated->audience_mode);
+        $this->assertSame(BroadcastAudienceModeEnum::FILTER, $updated->audience_mode);
         $this->assertSame($series->target_filters, $updated->target_filters);
         $this->assertNull($updated->selected_member_ids);
     }
@@ -310,11 +313,11 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->service->pause($series->fresh());
 
         $afterPause = $this->service->resume($series->fresh());
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $afterPause->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $afterPause->status);
 
         $this->service->cancel($afterPause->fresh());
         $afterCancel = $this->service->resume($series->fresh());
-        $this->assertSame(BroadcastSeries::STATUS_CANCELLED, $afterCancel->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::CANCELLED, $afterCancel->status);
         $this->assertSame(0, WhatsAppBroadcast::query()
             ->where('broadcast_series_id', $series->id)
             ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
@@ -341,7 +344,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame(0, $this->service->generateDueRuns());
 
         $paused = $series->fresh();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $paused->status);
         $this->assertNull($paused->next_run_at);
         $this->assertIsString($paused->pause_reason);
         $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
@@ -365,7 +368,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame(0, $this->service->generateDueRuns());
 
         $paused = $series->fresh();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $paused->status);
         $this->assertNull($paused->next_run_at);
         $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
         $this->assertStringContainsString('deactivated', (string) $paused->pause_reason);
@@ -385,7 +388,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame(0, $this->service->generateDueRuns());
 
         $paused = $series->fresh();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $paused->status);
         $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);
         $this->assertStringContainsString('not approved', (string) $paused->pause_reason);
         $this->assertStringContainsString('Pending', (string) $paused->pause_reason);
@@ -403,12 +406,12 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
         $this->service->generateDueRuns();
 
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $series->fresh()->status);
 
         $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
         $resumed = $this->service->resume($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $resumed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $resumed->status);
         $this->assertNull($resumed->next_run_at);
         $this->assertStringContainsString('Daily Reminder', (string) $resumed->pause_reason);
         $this->assertStringContainsString('deactivated', (string) $resumed->pause_reason);
@@ -428,14 +431,14 @@ final class BroadcastSeriesLifecycleTest extends TestCase
 
         $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
         $this->service->generateDueRuns();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $series->fresh()->status);
 
         $this->template->update(['is_active' => true]);
 
         $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
         $resumed = $this->service->resume($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $resumed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $resumed->status);
         $this->assertNull($resumed->pause_reason);
         $this->assertSame('2026-12-13 09:00:00', $resumed->next_run_at?->format('Y-m-d H:i:s'));
 
@@ -465,7 +468,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->assertSame(1, $this->service->generateDueRuns());
 
         $completed = $series->fresh();
-        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $completed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::COMPLETED, $completed->status);
         $this->assertTrue($completed->isCompleted());
         $this->assertNull($completed->next_run_at);
         $this->assertSame(1, $completed->generated_runs);
@@ -490,7 +493,7 @@ final class BroadcastSeriesLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-12 07:00:00'));
         $completed = $this->service->resume($series->fresh());
 
-        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $completed->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::COMPLETED, $completed->status);
         $this->assertNull($completed->next_run_at);
         $this->assertSame(0, $completed->generated_runs);
         $this->assertSame(0, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());

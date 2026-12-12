@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Console\Commands;
 
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -72,7 +73,7 @@ final class GenerateBroadcastSeriesRunsCommandTest extends TestCase
             'template_display_name' => 'Daily Reminder',
             'clock_times' => ['09:00'],
             'next_run_at' => Carbon::parse('2026-12-11 09:00:00'),
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE,
         ], $overrides));
     }
 
@@ -122,7 +123,7 @@ final class GenerateBroadcastSeriesRunsCommandTest extends TestCase
         ]);
 
         $paused = $this->makeSeries([
-            'status' => BroadcastSeries::STATUS_PAUSED,
+            'status' => BroadcastSeriesStatusEnum::PAUSED,
             'next_run_at' => Carbon::parse('2026-12-11 07:00:00'),
         ]);
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -90,7 +92,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
             'template_display_name' => 'Daily Reminder',
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE,
             'clock_times' => ['09:00'],
             'next_run_at' => now()->addDay(),
         ], $overrides));
@@ -118,7 +120,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
     public function it_shows_series_details_and_its_run_history(): void
     {
         $series = $this->makeSeries([
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'generated_runs' => 2,
         ]);
 
@@ -165,10 +167,10 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $page = Livewire::test(ListBroadcastSeries::class);
 
         $page->callTableAction('pause', $series);
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $series->fresh()->status);
 
         $page->callTableAction('resume', $series->fresh());
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $series->fresh()->status);
         $this->assertSame(1, WhatsAppBroadcast::query()
             ->where('broadcast_series_id', $series->id)
             ->where('status', WhatsAppBroadcastStatusEnum::SCHEDULED)
@@ -186,7 +188,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $this->assertSame('2026-12-12 18:00:00', $series->fresh()->next_run_at?->format('Y-m-d H:i:s'));
 
         $page->callTableAction('cancel', $series->fresh());
-        $this->assertSame(BroadcastSeries::STATUS_CANCELLED, $series->fresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::CANCELLED, $series->fresh()->status);
         $this->assertNull($series->fresh()->next_run_at);
         $this->assertSame(0, WhatsAppBroadcast::query()
             ->where('broadcast_series_id', $series->id)
@@ -207,7 +209,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $page->mountTableAction('editTiming', $series);
         $statePath = 'mountedTableActionsData.' . array_key_last($page->instance()->mountedTableActionsData);
 
-        $page->set($statePath . '.cadence', BroadcastSeries::CADENCE_WEEKLY);
+        $page->set($statePath . '.cadence', BroadcastSeriesCadenceEnum::WEEKLY->value);
         $page->set($statePath . '.anchor_weekday', 1);
         $page->set($statePath . '.clock_times', [['time' => '09:00']]);
         $page->set($statePath . '.end_date', null);
@@ -215,7 +217,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $page->callMountedTableAction();
 
         $updated = $series->fresh();
-        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $updated->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::WEEKLY, $updated->cadence);
         $this->assertSame(1, $updated->anchor_date?->dayOfWeekIso);
         $this->assertSame('2026-12-21 09:00:00', $updated->next_run_at?->format('Y-m-d H:i:s'));
         $this->assertSame($this->template->id, $updated->whatsapp_template_id);
@@ -310,7 +312,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $reason = "Template 'Daily Reminder' is deactivated. Reactivate it in WhatsApp Templates and then resume the series.";
 
         $series = $this->makeSeries([
-            'status' => BroadcastSeries::STATUS_PAUSED,
+            'status' => BroadcastSeriesStatusEnum::PAUSED,
             'next_run_at' => null,
             'pause_reason' => $reason,
         ]);
@@ -333,7 +335,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $this->template->update(['is_active' => false]);
 
         $series = $this->makeSeries([
-            'status' => BroadcastSeries::STATUS_PAUSED,
+            'status' => BroadcastSeriesStatusEnum::PAUSED,
             'next_run_at' => null,
             'pause_reason' => "Template 'Daily Reminder' is deactivated. Reactivate it in WhatsApp Templates and then resume the series.",
         ]);
@@ -344,7 +346,7 @@ final class BroadcastSeriesResourceTest extends WhatsAppSetupTestCase
         $page->callTableAction('resume', $series);
 
         $paused = $series->fresh();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $paused->status);
         $this->assertNull($paused->next_run_at);
         $this->assertStringContainsString('deactivated', (string) $paused->pause_reason);
         $this->assertSame(0, WhatsAppBroadcast::query()
