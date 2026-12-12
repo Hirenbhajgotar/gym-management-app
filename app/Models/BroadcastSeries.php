@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $gym_id
+ * @property int|null $created_by_user_id
  * @property int|null $whatsapp_template_id
  * @property string|null $template_display_name
  * @property array<array-key, mixed>|null $template_variables
@@ -33,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Gym $gym
+ * @property-read User|null $creator
  * @property-read WhatsAppTemplate|null $template
  * @property-read \Illuminate\Database\Eloquent\Collection<int, WhatsAppBroadcast> $broadcasts
  *
@@ -75,6 +78,7 @@ class BroadcastSeries extends Model
 
     protected $fillable = [
         'gym_id',
+        'created_by_user_id',
         'whatsapp_template_id',
         'template_display_name',
         'template_variables',
@@ -117,6 +121,14 @@ class BroadcastSeries extends Model
     public function gym(): BelongsTo
     {
         return $this->belongsTo(Gym::class, 'gym_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
     /**
@@ -206,5 +218,37 @@ class BroadcastSeries extends Model
     public function isCompleted(): bool
     {
         return $this->status === self::STATUS_COMPLETED;
+    }
+
+    /**
+     * Runs that actually delivered at least one message. Non-counting statuses
+     * (draft, cancelled, failed, skipped) never appear in this figure.
+     */
+    public function sentRunsCount(): int
+    {
+        return $this->broadcasts()
+            ->whereIn('status', [
+                WhatsAppBroadcastStatusEnum::COMPLETED->value,
+                WhatsAppBroadcastStatusEnum::COMPLETED_WITH_ERRORS->value,
+            ])
+            ->count();
+    }
+
+    public function failedRunsCount(): int
+    {
+        return $this->broadcasts()
+            ->where('status', WhatsAppBroadcastStatusEnum::FAILED->value)
+            ->count();
+    }
+
+    /**
+     * Skipped runs are non-counting for quota and cooldown, but they remain a
+     * distinct audit figure in the resource.
+     */
+    public function skippedRunsCount(): int
+    {
+        return $this->broadcasts()
+            ->where('status', WhatsAppBroadcastStatusEnum::SKIPPED->value)
+            ->count();
     }
 }

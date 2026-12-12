@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Jobs\SendBroadcastJob;
 use Illuminate\Bus\Batch;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Bus;
  * @property array<array-key, mixed>|null $target_filters
  * @property int $target_count
  * @property WhatsAppBroadcastStatusEnum|null $status
+ * @property string|null $skip_reason
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $started_at
  * @property Carbon|null $completed_at
@@ -82,6 +84,7 @@ class WhatsAppBroadcast extends Model
         'target_filters',
         'target_count',
         'status',
+        'skip_reason',
         'batch_id',
         'scheduled_at',
         'started_at',
@@ -221,6 +224,19 @@ class WhatsAppBroadcast extends Model
         $this->update([
             'status' => WhatsAppBroadcastStatusEnum::FAILED,
             'completed_at' => null,
+        ]);
+    }
+
+    /**
+     * Record a run that never sent because a gate blocked it. Skipped runs are
+     * non-counting, so no credits are reserved and no refund is required.
+     */
+    public function markAsSkipped(BroadcastRunSkipReasonEnum $reason): void
+    {
+        $this->update([
+            'status' => WhatsAppBroadcastStatusEnum::SKIPPED,
+            'skip_reason' => $reason->value,
+            'completed_at' => now(),
         ]);
     }
 

@@ -264,6 +264,7 @@ class WhatsAppBroadcastRateLimiterTest extends TestCase
             'draft' => [WhatsAppBroadcastStatusEnum::DRAFT],
             'cancelled' => [WhatsAppBroadcastStatusEnum::CANCELLED],
             'failed' => [WhatsAppBroadcastStatusEnum::FAILED],
+            'skipped' => [WhatsAppBroadcastStatusEnum::SKIPPED],
         ];
     }
 
