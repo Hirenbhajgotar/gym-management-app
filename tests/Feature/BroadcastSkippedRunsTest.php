@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\BroadcastRunSkipReasonEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
@@ -347,7 +348,7 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertSame(WhatsAppBroadcastStatusEnum::SKIPPED, $run->status);
         $this->assertSame(BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED->value, $run->skip_reason);
         $this->assertSame('2026-12-12 09:00:00', $this->series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $this->series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $this->series->status);
         $this->assertSame(1, $this->series->generated_runs);
         $this->assertSame(1, $this->rateLimiter->getQuota($this->gym->id)['used']);
 
@@ -386,7 +387,7 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertSame(BroadcastRunSkipReasonEnum::NO_RECIPIENTS->value, $run->skip_reason);
         $this->assertSame(0, $run->target_count);
         $this->assertSame('2026-12-12 09:00:00', $this->series->refresh()->next_run_at?->format('Y-m-d H:i:s'));
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $this->series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $this->series->status);
         $this->assertSame(1, $this->series->generated_runs);
 
         $this->assertSame(0, $service->generateDueRuns(), 'The empty slot must not be retried.');
@@ -402,7 +403,7 @@ final class BroadcastSkippedRunsTest extends TestCase
         $this->assertSame(0, $service->generateDueRuns());
 
         $paused = $this->series->refresh();
-        $this->assertSame(BroadcastSeries::STATUS_PAUSED, $paused->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::PAUSED, $paused->status);
         $this->assertNull($paused->next_run_at);
         $this->assertIsString($paused->pause_reason);
         $this->assertStringContainsString('Daily Reminder', (string) $paused->pause_reason);

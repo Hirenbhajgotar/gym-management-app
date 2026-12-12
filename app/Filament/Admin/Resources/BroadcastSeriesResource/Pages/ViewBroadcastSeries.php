@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\BroadcastSeriesResource\Pages;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Filament\Admin\Resources\BroadcastSeriesResource;
 use App\Models\BroadcastSeries;
 use App\Services\WhatsApp\BroadcastSeriesService;
@@ -45,7 +48,7 @@ class ViewBroadcastSeries extends ViewRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->visible(fn (): bool => BroadcastSeriesResource::canManageSeries()
-                    && $this->record->status === BroadcastSeries::STATUS_PAUSED)
+                    && $this->record->status === BroadcastSeriesStatusEnum::PAUSED)
                 ->action(function (): void {
                     $resumed = resolve(BroadcastSeriesService::class)->resume($this->record);
                     $this->record->refresh();
@@ -58,8 +61,8 @@ class ViewBroadcastSeries extends ViewRecord
                 ->color('primary')
                 ->visible(fn (): bool => BroadcastSeriesResource::canManageSeries()
                     && in_array($this->record->status, [
-                        BroadcastSeries::STATUS_ACTIVE,
-                        BroadcastSeries::STATUS_PAUSED,
+                        BroadcastSeriesStatusEnum::ACTIVE,
+                        BroadcastSeriesStatusEnum::PAUSED,
                     ], true))
                 ->fillForm(fn (): array => BroadcastSeriesResource::timingValues($this->record))
                 ->form(BroadcastSeriesResource::timingSchema())
@@ -76,8 +79,8 @@ class ViewBroadcastSeries extends ViewRecord
                 ->requiresConfirmation()
                 ->visible(fn (): bool => BroadcastSeriesResource::canManageSeries()
                     && in_array($this->record->status, [
-                        BroadcastSeries::STATUS_ACTIVE,
-                        BroadcastSeries::STATUS_PAUSED,
+                        BroadcastSeriesStatusEnum::ACTIVE,
+                        BroadcastSeriesStatusEnum::PAUSED,
                     ], true))
                 ->action(function (): void {
                     resolve(BroadcastSeriesService::class)->cancel($this->record);
@@ -99,7 +102,7 @@ class ViewBroadcastSeries extends ViewRecord
                             ->color('warning'),
                     ])
                     ->visible(fn (?BroadcastSeries $record): bool => $record instanceof BroadcastSeries
-                        && $record->status === BroadcastSeries::STATUS_PAUSED
+                        && $record->status === BroadcastSeriesStatusEnum::PAUSED
                         && filled($record->pause_reason)),
 
                 Section::make('Series')
@@ -111,20 +114,15 @@ class ViewBroadcastSeries extends ViewRecord
                                 ->placeholder('—'),
                             TextEntry::make('status')
                                 ->badge()
-                                ->color(fn (string $state): string => match ($state) {
-                                    BroadcastSeries::STATUS_ACTIVE => 'success',
-                                    BroadcastSeries::STATUS_PAUSED => 'warning',
-                                    BroadcastSeries::STATUS_CANCELLED => 'danger',
-                                    default => 'gray',
-                                }),
+                                ->color(fn (BroadcastSeriesStatusEnum $state): string => $state->getColor()),
                             TextEntry::make('cadence')
-                                ->formatStateUsing(fn (string $state): string => BroadcastSeries::cadenceOptions()[$state] ?? ucfirst($state)),
+                                ->formatStateUsing(fn (BroadcastSeriesCadenceEnum $state): string => $state->getLabel()),
                             TextEntry::make('clock_times')
                                 ->label('Send times')
                                 ->formatStateUsing(fn (mixed $state): string => is_array($state) ? implode(', ', array_filter($state, 'is_string')) : '—'),
                             TextEntry::make('audience_mode')
                                 ->label('Audience')
-                                ->formatStateUsing(fn (string $state): string => $state === BroadcastSeries::AUDIENCE_MODE_MEMBER ? 'Selected members' : 'Audience filter'),
+                                ->formatStateUsing(fn (BroadcastAudienceModeEnum $state): string => $state->getLabel()),
                             TextEntry::make('next_run_at')
                                 ->label('Next run')
                                 ->dateTime('M d, Y h:i A')

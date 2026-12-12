@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Filament\Admin\Resources\BroadcastSeriesResource;
@@ -74,10 +76,10 @@ final class BroadcastSeriesComposerBannerTest extends WhatsAppSetupTestCase
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
             'template_display_name' => 'Daily Reminder',
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
             'next_run_at' => now()->addDay(),
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE,
         ]);
 
         $seriesUrl = BroadcastSeriesResource::getUrl('index', [], true, 'admin', $this->gym);
@@ -96,7 +98,7 @@ final class BroadcastSeriesComposerBannerTest extends WhatsAppSetupTestCase
         BroadcastSeries::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE,
         ]);
 
         $page = $this->createTestPage();
@@ -106,7 +108,7 @@ final class BroadcastSeriesComposerBannerTest extends WhatsAppSetupTestCase
             'variables' => ['name' => '[member_name]'],
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
         ]);
 
         $page->assertSeeHtml('target="_blank"')
@@ -122,7 +124,7 @@ final class BroadcastSeriesComposerBannerTest extends WhatsAppSetupTestCase
         BroadcastSeries::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => BroadcastSeries::STATUS_PAUSED,
+            'status' => BroadcastSeriesStatusEnum::PAUSED,
         ]);
 
         $this->createTestPage()

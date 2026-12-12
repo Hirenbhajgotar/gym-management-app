@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,17 +23,17 @@ use Illuminate\Support\Carbon;
  * @property int|null $whatsapp_template_id
  * @property string|null $template_display_name
  * @property array<array-key, mixed>|null $template_variables
- * @property string $audience_mode
+ * @property BroadcastAudienceModeEnum $audience_mode
  * @property array<array-key, mixed>|null $target_filters
  * @property array<int, int>|null $selected_member_ids
- * @property string $cadence
+ * @property BroadcastSeriesCadenceEnum $cadence
  * @property Carbon|null $anchor_date
  * @property array<int, string> $clock_times
  * @property Carbon|null $next_run_at
  * @property Carbon|null $end_date
  * @property int|null $max_runs
  * @property int $generated_runs
- * @property string $status
+ * @property BroadcastSeriesStatusEnum $status
  * @property string|null $pause_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -49,30 +52,10 @@ class BroadcastSeries extends Model
 {
     use HasFactory;
 
-    public const STATUS_ACTIVE = 'active';
-
-    public const STATUS_PAUSED = 'paused';
-
-    public const STATUS_CANCELLED = 'cancelled';
-
-    public const STATUS_COMPLETED = 'completed';
-
-    public const CADENCE_DAILY = 'daily';
-
-    public const CADENCE_WEEKLY = 'weekly';
-
-    public const CADENCE_MONTHLY = 'monthly';
-
-    public const CADENCE_YEARLY = 'yearly';
-
     /**
      * Safety cap for a series with neither an end date nor a maximum run count.
      */
     public const MAX_RUNS_SAFETY_CAP = 500;
-
-    public const AUDIENCE_MODE_FILTER = 'filter';
-
-    public const AUDIENCE_MODE_MEMBER = 'member';
 
     protected $table = 'broadcast_series';
 
@@ -108,6 +91,9 @@ class BroadcastSeries extends Model
             'end_date' => 'date',
             'max_runs' => 'integer',
             'generated_runs' => 'integer',
+            'cadence' => BroadcastSeriesCadenceEnum::class,
+            'audience_mode' => BroadcastAudienceModeEnum::class,
+            'status' => BroadcastSeriesStatusEnum::class,
         ];
     }
 
@@ -151,7 +137,7 @@ class BroadcastSeries extends Model
     #[Scope]
     protected function active(Builder $query): void
     {
-        $query->where('status', self::STATUS_ACTIVE);
+        $query->where('status', BroadcastSeriesStatusEnum::ACTIVE->value);
     }
 
     /**
@@ -162,22 +148,25 @@ class BroadcastSeries extends Model
     #[Scope]
     protected function due(Builder $query): void
     {
-        $query->where('status', self::STATUS_ACTIVE)
+        $query->where('status', BroadcastSeriesStatusEnum::ACTIVE->value)
             ->whereNotNull('next_run_at')
             ->where('next_run_at', '<=', now());
     }
 
     /**
+     * Filament option map for the cadence selects.
+     *
      * @return array<string, string>
      */
     public static function cadenceOptions(): array
     {
-        return [
-            self::CADENCE_DAILY => 'Daily',
-            self::CADENCE_WEEKLY => 'Weekly',
-            self::CADENCE_MONTHLY => 'Monthly',
-            self::CADENCE_YEARLY => 'Yearly',
-        ];
+        $options = [];
+
+        foreach (BroadcastSeriesCadenceEnum::cases() as $cadence) {
+            $options[$cadence->value] = $cadence->getLabel();
+        }
+
+        return $options;
     }
 
     /**
@@ -200,12 +189,12 @@ class BroadcastSeries extends Model
 
     public function isActive(): bool
     {
-        return $this->status === self::STATUS_ACTIVE;
+        return $this->status === BroadcastSeriesStatusEnum::ACTIVE;
     }
 
     public function isCompleted(): bool
     {
-        return $this->status === self::STATUS_COMPLETED;
+        return $this->status === BroadcastSeriesStatusEnum::COMPLETED;
     }
 
     /**

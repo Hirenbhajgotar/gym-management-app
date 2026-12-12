@@ -1,7 +1,3 @@
-@php
-    $cadenceLabels = \App\Models\BroadcastSeries::cadenceOptions();
-@endphp
-
 <style>
     .wa-series-banner-root {
         background-color: #f8fafc;
@@ -63,7 +59,7 @@
         @endphp
         <div class="flex flex-wrap items-center gap-4 mt-2 border-t border-gray-200 dark:border-gray-700 pt-2">
             <span class="wa-series-banner-name text-sm font-semibold">{{ $item->template_display_name }}</span>
-            <span class="wa-series-banner-detail text-xs">{{ $cadenceLabels[$item->cadence] ?? ucfirst($item->cadence) }}</span>
+            <span class="wa-series-banner-detail text-xs">{{ $item->cadence->getLabel() }}</span>
             @if ($times !== '')
                 <span class="wa-series-banner-detail text-xs">{{ $times }}</span>
             @endif

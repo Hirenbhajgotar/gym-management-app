@@ -116,6 +116,51 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_keeps_send_disabled_for_a_one_time_later_schedule_without_a_date_and_time(): void
+    {
+        $page = $this->createTestPage();
+
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'scheduled_at' => null,
+        ]);
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+
+        $page->assertActionDisabled('sendBroadcastAction');
+        $this->assertSame(
+            'Choose a schedule date and time to enable scheduling.',
+            $page->instance()->getSendBlockedGuidance(),
+        );
+
+        $page->set('data.scheduled_at', now()->addDay()->format('Y-m-d H:i:s'));
+        $page->assertActionEnabled('sendBroadcastAction');
+
+        $page->set('data.scheduled_at', null);
+        $page->assertActionDisabled('sendBroadcastAction');
+    }
+
+    #[Test]
+    public function it_keeps_send_enabled_for_a_recurring_series_with_clock_times_and_no_scheduled_at(): void
+    {
+        $page = $this->createTestPage();
+
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => 'daily',
+            'recurring_clock_times' => [['time' => '09:00']],
+            'scheduled_at' => null,
+        ]);
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+
+        $page->assertActionEnabled('sendBroadcastAction');
+    }
+
+    #[Test]
     public function it_fails_broadcast_when_no_members_are_selected_in_filtered_mode(): void
     {
         $this->createTestPage()

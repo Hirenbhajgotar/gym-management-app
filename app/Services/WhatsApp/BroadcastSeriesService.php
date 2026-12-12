@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Models\BroadcastSeries;
 use App\Models\WhatsAppBroadcast;
@@ -61,28 +64,16 @@ class BroadcastSeriesService
 
         throw_unless($template, Exception::class, 'Please select an approved template');
 
-        $cadence = (string) ($data['cadence'] ?? BroadcastSeries::CADENCE_DAILY);
-
-        throw_unless(
-            array_key_exists($cadence, BroadcastSeries::cadenceOptions()),
-            Exception::class,
-            'Please choose a valid repeat cadence',
-        );
+        $cadence = $this->resolveCadence($data['cadence'] ?? null);
 
         $clockTimes = $this->normalizeClockTimes($data);
 
-        $audienceMode = (string) ($data['audience_mode'] ?? BroadcastSeries::AUDIENCE_MODE_FILTER);
-
-        throw_unless(
-            in_array($audienceMode, [BroadcastSeries::AUDIENCE_MODE_FILTER, BroadcastSeries::AUDIENCE_MODE_MEMBER], true),
-            Exception::class,
-            'Please choose a valid audience mode',
-        );
+        $audienceMode = $this->resolveAudienceMode($data['audience_mode'] ?? null);
 
         $filters = is_array($data['filters'] ?? null) ? $data['filters'] : [];
         $memberIds = $this->normalizeMemberIds($selectedMemberIds);
 
-        if ($audienceMode === BroadcastSeries::AUDIENCE_MODE_MEMBER) {
+        if ($audienceMode === BroadcastAudienceModeEnum::MEMBER) {
             $filters = ['member_ids' => $memberIds];
 
             throw_if($memberIds === [], Exception::class, 'Select at least one member for the series audience');
@@ -106,7 +97,7 @@ class BroadcastSeriesService
             'template_variables' => is_array($data['variables'] ?? null) ? $data['variables'] : [],
             'audience_mode' => $audienceMode,
             'target_filters' => $filters,
-            'selected_member_ids' => $audienceMode === BroadcastSeries::AUDIENCE_MODE_MEMBER ? $memberIds : null,
+            'selected_member_ids' => $audienceMode === BroadcastAudienceModeEnum::MEMBER ? $memberIds : null,
             'cadence' => $cadence,
             'anchor_date' => $anchorDate?->toDateString(),
             'clock_times' => $clockTimes,
@@ -114,7 +105,7 @@ class BroadcastSeriesService
             'end_date' => $endDate?->toDateString(),
             'max_runs' => $maxRuns,
             'generated_runs' => 0,
-            'status' => $completed ? BroadcastSeries::STATUS_COMPLETED : BroadcastSeries::STATUS_ACTIVE,
+            'status' => $completed ? BroadcastSeriesStatusEnum::COMPLETED : BroadcastSeriesStatusEnum::ACTIVE,
             'pause_reason' => null,
         ]);
 
@@ -132,7 +123,7 @@ class BroadcastSeriesService
      */
     public function createDailySeries(array $data, int $gymId, array $selectedMemberIds = []): BroadcastSeries
     {
-        $data['cadence'] = BroadcastSeries::CADENCE_DAILY;
+        $data['cadence'] = BroadcastSeriesCadenceEnum::DAILY;
 
         return $this->createSeries($data, $gymId, $selectedMemberIds);
     }
@@ -157,7 +148,7 @@ class BroadcastSeriesService
 
             $this->cancelScheduledRuns($locked);
             $locked->update([
-                'status' => BroadcastSeries::STATUS_PAUSED,
+                'status' => BroadcastSeriesStatusEnum::PAUSED,
                 'next_run_at' => null,
                 'pause_reason' => null,
             ]);
@@ -181,7 +172,7 @@ class BroadcastSeriesService
             /** @var BroadcastSeries|null $locked */
             $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
 
-            if ($locked === null || $locked->status !== BroadcastSeries::STATUS_PAUSED) {
+            if ($locked === null || $locked->status !== BroadcastSeriesStatusEnum::PAUSED) {
                 return $locked ?? $series;
             }
 
@@ -194,7 +185,7 @@ class BroadcastSeriesService
             }
 
             $locked->update([
-                'status' => BroadcastSeries::STATUS_ACTIVE,
+                'status' => BroadcastSeriesStatusEnum::ACTIVE,
                 'pause_reason' => null,
             ]);
 
@@ -213,15 +204,15 @@ class BroadcastSeriesService
             $locked = BroadcastSeries::query()->whereKey($series->getKey())->lockForUpdate()->first();
 
             if ($locked === null || in_array($locked->status, [
-                BroadcastSeries::STATUS_CANCELLED,
-                BroadcastSeries::STATUS_COMPLETED,
+                BroadcastSeriesStatusEnum::CANCELLED,
+                BroadcastSeriesStatusEnum::COMPLETED,
             ], true)) {
                 return $locked ?? $series;
             }
 
             $this->cancelScheduledRuns($locked);
             $locked->update([
-                'status' => BroadcastSeries::STATUS_CANCELLED,
+                'status' => BroadcastSeriesStatusEnum::CANCELLED,
                 'next_run_at' => null,
             ]);
 
@@ -255,8 +246,8 @@ class BroadcastSeriesService
             }
 
             throw_unless(in_array($locked->status, [
-                BroadcastSeries::STATUS_ACTIVE,
-                BroadcastSeries::STATUS_PAUSED,
+                BroadcastSeriesStatusEnum::ACTIVE,
+                BroadcastSeriesStatusEnum::PAUSED,
             ], true), Exception::class, 'Only active or paused series can be rescheduled');
 
             $cadence = $this->editedCadence($data, $locked);
@@ -286,21 +277,53 @@ class BroadcastSeriesService
     /**
      * @param  array<string, mixed>  $data
      */
-    private function editedCadence(array $data, BroadcastSeries $series): string
+    private function editedCadence(array $data, BroadcastSeries $series): BroadcastSeriesCadenceEnum
     {
         if (! array_key_exists('cadence', $data) || blank($data['cadence'])) {
             return $series->cadence;
         }
 
-        $cadence = (string) $data['cadence'];
+        return $this->resolveCadence($data['cadence']);
+    }
 
-        throw_unless(
-            array_key_exists($cadence, BroadcastSeries::cadenceOptions()),
-            Exception::class,
-            'Please choose a valid repeat cadence',
-        );
+    /**
+     * Normalise a form string (or an already-resolved enum) into a cadence.
+     */
+    private function resolveCadence(mixed $cadence): BroadcastSeriesCadenceEnum
+    {
+        if ($cadence === null || $cadence === '') {
+            return BroadcastSeriesCadenceEnum::DAILY;
+        }
 
-        return $cadence;
+        if ($cadence instanceof BroadcastSeriesCadenceEnum) {
+            return $cadence;
+        }
+
+        $resolved = is_string($cadence) ? BroadcastSeriesCadenceEnum::tryFrom($cadence) : null;
+
+        throw_unless($resolved !== null, Exception::class, 'Please choose a valid repeat cadence');
+
+        return $resolved;
+    }
+
+    /**
+     * Normalise a form string (or an already-resolved enum) into an audience mode.
+     */
+    private function resolveAudienceMode(mixed $audienceMode): BroadcastAudienceModeEnum
+    {
+        if ($audienceMode === null || $audienceMode === '') {
+            return BroadcastAudienceModeEnum::FILTER;
+        }
+
+        if ($audienceMode instanceof BroadcastAudienceModeEnum) {
+            return $audienceMode;
+        }
+
+        $resolved = is_string($audienceMode) ? BroadcastAudienceModeEnum::tryFrom($audienceMode) : null;
+
+        throw_unless($resolved !== null, Exception::class, 'Please choose a valid audience mode');
+
+        return $resolved;
     }
 
     /**
@@ -309,9 +332,9 @@ class BroadcastSeriesService
      *
      * @param  array<string, mixed>  $data
      */
-    private function editedAnchorDate(string $cadence, array $data, BroadcastSeries $series): ?Carbon
+    private function editedAnchorDate(BroadcastSeriesCadenceEnum $cadence, array $data, BroadcastSeries $series): ?Carbon
     {
-        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+        if ($cadence === BroadcastSeriesCadenceEnum::DAILY) {
             return null;
         }
 
@@ -371,7 +394,7 @@ class BroadcastSeriesService
     public function nextSlotAfter(
         array $clockTimes,
         Carbon $after,
-        string $cadence = BroadcastSeries::CADENCE_DAILY,
+        BroadcastSeriesCadenceEnum $cadence = BroadcastSeriesCadenceEnum::DAILY,
         ?Carbon $anchorDate = null,
     ): Carbon {
         $timezone = (string) config('app.timezone', 'UTC');
@@ -382,7 +405,7 @@ class BroadcastSeriesService
         $reference = Carbon::parse($after->format('Y-m-d H:i:s'), $timezone);
         $referenceDate = $reference->copy()->startOfDay();
 
-        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+        if ($cadence === BroadcastSeriesCadenceEnum::DAILY) {
             foreach ($times as $time) {
                 $candidate = $referenceDate->copy()->setTimeFromTimeString($time);
 
@@ -394,22 +417,12 @@ class BroadcastSeriesService
             return $referenceDate->copy()->addDay()->setTimeFromTimeString($times[0]);
         }
 
-        throw_unless(
-            in_array($cadence, [
-                BroadcastSeries::CADENCE_WEEKLY,
-                BroadcastSeries::CADENCE_MONTHLY,
-                BroadcastSeries::CADENCE_YEARLY,
-            ], true),
-            Exception::class,
-            'Please choose a valid repeat cadence',
-        );
-
         throw_unless($anchorDate instanceof Carbon, Exception::class, 'Please choose a repeat anchor');
 
         $candidateDate = match ($cadence) {
-            BroadcastSeries::CADENCE_WEEKLY => $this->nextDateForWeekday($referenceDate, $anchorDate->dayOfWeekIso),
-            BroadcastSeries::CADENCE_MONTHLY => $this->nextDateForDayOfMonth($referenceDate, $anchorDate->day),
-            BroadcastSeries::CADENCE_YEARLY => $this->nextDateForMonthDay($referenceDate, $anchorDate->month, $anchorDate->day),
+            BroadcastSeriesCadenceEnum::WEEKLY => $this->nextDateForWeekday($referenceDate, $anchorDate->dayOfWeekIso),
+            BroadcastSeriesCadenceEnum::MONTHLY => $this->nextDateForDayOfMonth($referenceDate, $anchorDate->day),
+            BroadcastSeriesCadenceEnum::YEARLY => $this->nextDateForMonthDay($referenceDate, $anchorDate->month, $anchorDate->day),
         };
 
         foreach ($times as $time) {
@@ -476,15 +489,15 @@ class BroadcastSeriesService
      *
      * @param  array<string, mixed>  $data
      */
-    private function resolveAnchorDate(string $cadence, array $data, Carbon $now): ?Carbon
+    private function resolveAnchorDate(BroadcastSeriesCadenceEnum $cadence, array $data, Carbon $now): ?Carbon
     {
         $timezone = (string) config('app.timezone', 'UTC');
 
-        if ($cadence === BroadcastSeries::CADENCE_DAILY) {
+        if ($cadence === BroadcastSeriesCadenceEnum::DAILY) {
             return null;
         }
 
-        if ($cadence === BroadcastSeries::CADENCE_WEEKLY) {
+        if ($cadence === BroadcastSeriesCadenceEnum::WEEKLY) {
             $weekday = filter_var(
                 $data['anchor_weekday'] ?? $data['weekday'] ?? null,
                 FILTER_VALIDATE_INT,
@@ -513,7 +526,7 @@ class BroadcastSeriesService
             'Please choose a day of month between 1 and 31',
         );
 
-        if ($cadence === BroadcastSeries::CADENCE_MONTHLY) {
+        if ($cadence === BroadcastSeriesCadenceEnum::MONTHLY) {
             return Carbon::create(2026, 1, $dayOfMonth, 0, 0, 0, $timezone);
         }
 
@@ -569,19 +582,20 @@ class BroadcastSeriesService
         return $candidate;
     }
 
-    private function advanceOnePeriod(Carbon $date, string $cadence, Carbon $anchorDate): Carbon
+    private function advanceOnePeriod(Carbon $date, BroadcastSeriesCadenceEnum $cadence, Carbon $anchorDate): Carbon
     {
         return match ($cadence) {
-            BroadcastSeries::CADENCE_WEEKLY => $date->copy()->addDays(7)->startOfDay(),
-            BroadcastSeries::CADENCE_MONTHLY => $this->dateOnDayOfMonth(
+            BroadcastSeriesCadenceEnum::WEEKLY => $date->copy()->addDays(7)->startOfDay(),
+            BroadcastSeriesCadenceEnum::MONTHLY => $this->dateOnDayOfMonth(
                 $date->copy()->startOfMonth()->addMonthNoOverflow(),
                 $anchorDate->day,
             ),
-            BroadcastSeries::CADENCE_YEARLY => $this->dateInMonth(
+            BroadcastSeriesCadenceEnum::YEARLY => $this->dateInMonth(
                 $date->year + 1,
                 $anchorDate->month,
                 $anchorDate->day,
             ),
+            BroadcastSeriesCadenceEnum::DAILY => $date->copy()->addDay()->startOfDay(),
         };
     }
 
@@ -811,7 +825,7 @@ class BroadcastSeriesService
         string $reason,
     ): BroadcastSeries {
         $attributes = [
-            'status' => BroadcastSeries::STATUS_PAUSED,
+            'status' => BroadcastSeriesStatusEnum::PAUSED,
             'next_run_at' => null,
             'pause_reason' => $reason,
         ];
@@ -834,7 +848,7 @@ class BroadcastSeriesService
     {
         $series->update([
             'generated_runs' => $generatedRuns,
-            'status' => BroadcastSeries::STATUS_COMPLETED,
+            'status' => BroadcastSeriesStatusEnum::COMPLETED,
             'next_run_at' => null,
             'pause_reason' => null,
         ]);

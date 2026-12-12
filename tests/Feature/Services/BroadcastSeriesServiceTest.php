@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -74,8 +77,8 @@ final class BroadcastSeriesServiceTest extends TestCase
             'clock_time' => '09:00',
         ], $this->gym->id);
 
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->status);
-        $this->assertSame(BroadcastSeries::CADENCE_DAILY, $series->cadence);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $series->status);
+        $this->assertSame(BroadcastSeriesCadenceEnum::DAILY, $series->cadence);
         $this->assertSame(['09:00'], $series->clock_times);
         $this->assertSame('2026-12-11 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
         $this->assertSame('Daily Reminder', $series->template_display_name);
@@ -165,7 +168,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'clock_time' => '09:00',
         ], $this->gym->id, $memberIds);
 
-        $this->assertSame(BroadcastSeries::AUDIENCE_MODE_MEMBER, $series->audience_mode);
+        $this->assertSame(BroadcastAudienceModeEnum::MEMBER, $series->audience_mode);
         $this->assertSame($memberIds, $series->selected_member_ids);
         $this->assertSame(['member_ids' => $memberIds], $series->target_filters);
     }
@@ -180,12 +183,12 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'cadence' => BroadcastSeriesCadenceEnum::WEEKLY,
             'anchor_weekday' => 1,
             'clock_times' => ['09:00'],
         ], $this->gym->id);
 
-        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::WEEKLY, $series->cadence);
         $this->assertSame(1, $series->anchor_date?->dayOfWeekIso);
         $this->assertSame('2026-12-14 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
     }
@@ -201,7 +204,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'cadence' => BroadcastSeriesCadenceEnum::WEEKLY,
             'anchor_weekday' => 5,
             'clock_times' => ['09:00'],
         ], $this->gym->id);
@@ -219,12 +222,12 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_MONTHLY,
+            'cadence' => BroadcastSeriesCadenceEnum::MONTHLY,
             'anchor_day' => 31,
             'clock_times' => ['09:00'],
         ], $this->gym->id);
 
-        $this->assertSame(BroadcastSeries::CADENCE_MONTHLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::MONTHLY, $series->cadence);
         $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
 
         $this->travelTo(Carbon::parse('2026-02-28 09:00:00'));
@@ -249,13 +252,13 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_YEARLY,
+            'cadence' => BroadcastSeriesCadenceEnum::YEARLY,
             'anchor_month' => 2,
             'anchor_day' => 29,
             'clock_times' => ['09:00'],
         ], $this->gym->id);
 
-        $this->assertSame(BroadcastSeries::CADENCE_YEARLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::YEARLY, $series->cadence);
         $this->assertSame(2, $series->anchor_date?->month);
         $this->assertSame(29, $series->anchor_date?->day);
         $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
@@ -276,7 +279,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['18:00', '09:00'],
         ], $this->gym->id);
 
@@ -312,7 +315,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00', '09:05'],
         ], $this->gym->id);
 
@@ -358,7 +361,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00', '09:05'],
         ], $this->gym->id);
 
@@ -395,7 +398,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
             'end_date' => '2026-12-31',
             'max_runs' => 2,
@@ -403,13 +406,13 @@ final class BroadcastSeriesServiceTest extends TestCase
 
         $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
         $this->assertSame(1, $this->service->generateDueRuns());
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->refresh()->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $series->refresh()->status);
 
         $this->travelTo(Carbon::parse('2026-12-12 09:00:00'));
         $this->assertSame(1, $this->service->generateDueRuns());
 
         $series->refresh();
-        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::COMPLETED, $series->status);
         $this->assertSame(2, $series->generated_runs);
         $this->assertNull($series->next_run_at);
 
@@ -428,7 +431,7 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
             'end_date' => '2026-12-12',
             'max_runs' => 10,
@@ -442,7 +445,7 @@ final class BroadcastSeriesServiceTest extends TestCase
         $this->assertSame(1, $this->service->generateDueRuns());
 
         $series->refresh();
-        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::COMPLETED, $series->status);
         $this->assertSame(2, $series->generated_runs);
         $this->assertNull($series->next_run_at);
         $this->assertSame(2, WhatsAppBroadcast::query()->where('broadcast_series_id', $series->id)->count());
@@ -462,13 +465,13 @@ final class BroadcastSeriesServiceTest extends TestCase
             'end_date' => null,
             'max_runs' => null,
             'generated_runs' => BroadcastSeries::MAX_RUNS_SAFETY_CAP - 1,
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE,
         ]);
 
         $this->assertSame(1, $this->service->generateDueRuns());
 
         $series->refresh();
-        $this->assertSame(BroadcastSeries::STATUS_COMPLETED, $series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::COMPLETED, $series->status);
         $this->assertSame(BroadcastSeries::MAX_RUNS_SAFETY_CAP, $series->generated_runs);
         $this->assertNull($series->next_run_at);
 
@@ -486,14 +489,14 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
             'end_date' => '2026-12-31',
         ], $this->gym->id);
 
         $this->assertSame('2026-12-31', $endOnly->end_date?->format('Y-m-d'));
         $this->assertNull($endOnly->max_runs);
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $endOnly->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $endOnly->status);
         $this->assertSame('2026-12-11 09:00:00', $endOnly->next_run_at?->format('Y-m-d H:i:s'));
 
         $runsOnly = $this->service->createSeries([
@@ -501,14 +504,14 @@ final class BroadcastSeriesServiceTest extends TestCase
             'variables' => [],
             'audience_mode' => 'filter',
             'filters' => [],
-            'cadence' => BroadcastSeries::CADENCE_DAILY,
+            'cadence' => BroadcastSeriesCadenceEnum::DAILY,
             'clock_times' => ['09:00'],
             'max_runs' => 3,
         ], $this->gym->id);
 
         $this->assertNull($runsOnly->end_date);
         $this->assertSame(3, $runsOnly->max_runs);
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $runsOnly->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $runsOnly->status);
         $this->assertSame('2026-12-11 09:00:00', $runsOnly->next_run_at?->format('Y-m-d H:i:s'));
     }
 

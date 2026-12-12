@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\DefaultRole;
 use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ListBroadcastSeries;
 use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
@@ -101,7 +104,7 @@ class BroadcastSeriesResource extends BaseResource
             Select::make('cadence')
                 ->label('Cadence')
                 ->options(BroadcastSeries::cadenceOptions())
-                ->default(BroadcastSeries::CADENCE_DAILY)
+                ->default(BroadcastSeriesCadenceEnum::DAILY->value)
                 ->native(false)
                 ->live()
                 ->required(),
@@ -111,8 +114,8 @@ class BroadcastSeriesResource extends BaseResource
                 ->options(BroadcastSeries::weekdayOptions())
                 ->default(1)
                 ->native(false)
-                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_WEEKLY)
-                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_WEEKLY),
+                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeriesCadenceEnum::WEEKLY->value)
+                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeriesCadenceEnum::WEEKLY->value),
 
             Select::make('anchor_month')
                 ->label('Month')
@@ -120,8 +123,8 @@ class BroadcastSeriesResource extends BaseResource
                 ->default(1)
                 ->native(false)
                 ->live()
-                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_YEARLY)
-                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeries::CADENCE_YEARLY),
+                ->visible(fn (callable $get): bool => $get('cadence') === BroadcastSeriesCadenceEnum::YEARLY->value)
+                ->required(fn (callable $get): bool => $get('cadence') === BroadcastSeriesCadenceEnum::YEARLY->value),
 
             Select::make('anchor_day')
                 ->label('Day of month')
@@ -130,8 +133,14 @@ class BroadcastSeriesResource extends BaseResource
                 ))
                 ->default(1)
                 ->native(false)
-                ->visible(fn (callable $get): bool => in_array($get('cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true))
-                ->required(fn (callable $get): bool => in_array($get('cadence'), [BroadcastSeries::CADENCE_MONTHLY, BroadcastSeries::CADENCE_YEARLY], true)),
+                ->visible(fn (callable $get): bool => in_array($get('cadence'), [
+                    BroadcastSeriesCadenceEnum::MONTHLY->value,
+                    BroadcastSeriesCadenceEnum::YEARLY->value,
+                ], true))
+                ->required(fn (callable $get): bool => in_array($get('cadence'), [
+                    BroadcastSeriesCadenceEnum::MONTHLY->value,
+                    BroadcastSeriesCadenceEnum::YEARLY->value,
+                ], true)),
 
             Repeater::make('clock_times')
                 ->label('Send times')
@@ -171,12 +180,12 @@ class BroadcastSeriesResource extends BaseResource
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->description(fn (BroadcastSeries $record): string => ucfirst($record->audience_mode) . ' audience'),
+                    ->description(fn (BroadcastSeries $record): string => $record->audience_mode->getLabel()),
 
                 TextColumn::make('cadence')
                     ->badge()
                     ->sortable()
-                    ->formatStateUsing(fn (string $state): string => BroadcastSeries::cadenceOptions()[$state] ?? ucfirst($state)),
+                    ->formatStateUsing(fn (BroadcastSeriesCadenceEnum $state): string => $state->getLabel()),
 
                 TextColumn::make('clock_times')
                     ->label('Send times')
@@ -217,12 +226,7 @@ class BroadcastSeriesResource extends BaseResource
                 TextColumn::make('status')
                     ->badge()
                     ->sortable()
-                    ->color(fn (string $state): string => match ($state) {
-                        BroadcastSeries::STATUS_ACTIVE => 'success',
-                        BroadcastSeries::STATUS_PAUSED => 'warning',
-                        BroadcastSeries::STATUS_CANCELLED => 'danger',
-                        default => 'gray',
-                    }),
+                    ->color(fn (BroadcastSeriesStatusEnum $state): string => $state->getColor()),
 
                 TextColumn::make('pause_reason')
                     ->label('Pause reason')
@@ -239,10 +243,10 @@ class BroadcastSeriesResource extends BaseResource
             ->filters([
                 SelectFilter::make('status')
                     ->options([
-                        BroadcastSeries::STATUS_ACTIVE => 'Active',
-                        BroadcastSeries::STATUS_PAUSED => 'Paused',
-                        BroadcastSeries::STATUS_CANCELLED => 'Cancelled',
-                        BroadcastSeries::STATUS_COMPLETED => 'Completed',
+                        BroadcastSeriesStatusEnum::ACTIVE->value => BroadcastSeriesStatusEnum::ACTIVE->getLabel(),
+                        BroadcastSeriesStatusEnum::PAUSED->value => BroadcastSeriesStatusEnum::PAUSED->getLabel(),
+                        BroadcastSeriesStatusEnum::CANCELLED->value => BroadcastSeriesStatusEnum::CANCELLED->getLabel(),
+                        BroadcastSeriesStatusEnum::COMPLETED->value => BroadcastSeriesStatusEnum::COMPLETED->getLabel(),
                     ]),
                 SelectFilter::make('cadence')
                     ->options(BroadcastSeries::cadenceOptions()),
@@ -272,7 +276,7 @@ class BroadcastSeriesResource extends BaseResource
                     ->modalHeading('Resume this series?')
                     ->modalDescription('Future runs are rebuilt from the current date with the existing audience and template.')
                     ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
-                        && $record->status === BroadcastSeries::STATUS_PAUSED)
+                        && $record->status === BroadcastSeriesStatusEnum::PAUSED)
                     ->action(function (BroadcastSeries $record): void {
                         $resumed = resolve(BroadcastSeriesService::class)->resume($record);
                         self::notifyResumeOutcome($resumed);
@@ -284,8 +288,8 @@ class BroadcastSeriesResource extends BaseResource
                     ->color('primary')
                     ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
                         && in_array($record->status, [
-                            BroadcastSeries::STATUS_ACTIVE,
-                            BroadcastSeries::STATUS_PAUSED,
+                            BroadcastSeriesStatusEnum::ACTIVE,
+                            BroadcastSeriesStatusEnum::PAUSED,
                         ], true))
                     ->fillForm(fn (BroadcastSeries $record): array => self::timingValues($record))
                     ->form(self::timingSchema())
@@ -303,8 +307,8 @@ class BroadcastSeriesResource extends BaseResource
                     ->modalDescription('The series is stopped permanently and any scheduled runs are cancelled. This cannot be undone.')
                     ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
                         && in_array($record->status, [
-                            BroadcastSeries::STATUS_ACTIVE,
-                            BroadcastSeries::STATUS_PAUSED,
+                            BroadcastSeriesStatusEnum::ACTIVE,
+                            BroadcastSeriesStatusEnum::PAUSED,
                         ], true))
                     ->action(function (BroadcastSeries $record): void {
                         resolve(BroadcastSeriesService::class)->cancel($record);
@@ -393,7 +397,7 @@ class BroadcastSeriesResource extends BaseResource
         $anchor = $record->anchor_date;
 
         return [
-            'cadence' => $record->cadence,
+            'cadence' => $record->cadence->value,
             'anchor_weekday' => $anchor?->dayOfWeekIso ?? 1,
             'anchor_month' => $anchor?->month ?? 1,
             'anchor_day' => $anchor?->day ?? 1,

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
+use App\Enums\BroadcastSeriesStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -17,6 +20,7 @@ use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Support\Carbon;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -118,7 +122,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'variables' => ['name' => '[member_name]'],
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
         $this->setClockTimes($page, ['09:00']);
@@ -133,8 +137,8 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
         assert($series instanceof BroadcastSeries);
 
-        $this->assertSame(BroadcastSeries::CADENCE_DAILY, $series->cadence);
-        $this->assertSame(BroadcastSeries::AUDIENCE_MODE_FILTER, $series->audience_mode);
+        $this->assertSame(BroadcastSeriesCadenceEnum::DAILY, $series->cadence);
+        $this->assertSame(BroadcastAudienceModeEnum::FILTER, $series->audience_mode);
         $this->assertSame(['09:00'], $series->clock_times);
         $this->assertSame(['name' => '[member_name]'], $series->template_variables);
         $this->assertSame('Daily Reminder', $series->template_display_name);
@@ -160,7 +164,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['18:30']),
         ]);
         $this->setClockTimes($page, ['18:30']);
@@ -175,7 +179,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
         assert($series instanceof BroadcastSeries);
 
-        $this->assertSame(BroadcastSeries::AUDIENCE_MODE_MEMBER, $series->audience_mode);
+        $this->assertSame(BroadcastAudienceModeEnum::MEMBER, $series->audience_mode);
         $this->assertSame($memberIds, $series->selected_member_ids);
         $this->assertSame(['member_ids' => $memberIds], $series->target_filters);
         $this->assertSame('2026-12-11 18:30:00', $series->next_run_at?->format('Y-m-d H:i:s'));
@@ -208,7 +212,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
         $this->setClockTimes($page, ['09:00']);
@@ -224,7 +228,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $this->assertDatabaseHas('broadcast_series', [
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => BroadcastSeries::STATUS_ACTIVE,
+            'status' => BroadcastSeriesStatusEnum::ACTIVE->value,
         ]);
 
         // The pre-existing broadcast is still the only run; saving a series
@@ -244,7 +248,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::WEEKLY->value,
             'recurring_weekday' => 1,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
@@ -258,7 +262,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
         assert($series instanceof BroadcastSeries);
 
-        $this->assertSame(BroadcastSeries::CADENCE_WEEKLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::WEEKLY, $series->cadence);
         $this->assertSame(1, $series->anchor_date?->dayOfWeekIso);
         $this->assertSame('2026-12-14 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
     }
@@ -275,7 +279,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_MONTHLY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::MONTHLY->value,
             'recurring_day' => 31,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
@@ -289,7 +293,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
         assert($series instanceof BroadcastSeries);
 
-        $this->assertSame(BroadcastSeries::CADENCE_MONTHLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::MONTHLY, $series->cadence);
         $this->assertSame(31, $series->anchor_date?->day);
         $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
     }
@@ -306,7 +310,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_YEARLY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::YEARLY->value,
             'recurring_month' => 2,
             'recurring_day' => 29,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
@@ -321,7 +325,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $series = BroadcastSeries::query()->where('gym_id', $this->gym->id)->first();
         assert($series instanceof BroadcastSeries);
 
-        $this->assertSame(BroadcastSeries::CADENCE_YEARLY, $series->cadence);
+        $this->assertSame(BroadcastSeriesCadenceEnum::YEARLY, $series->cadence);
         $this->assertSame(2, $series->anchor_date?->month);
         $this->assertSame(29, $series->anchor_date?->day);
         $this->assertSame('2026-02-28 09:00:00', $series->next_run_at?->format('Y-m-d H:i:s'));
@@ -339,7 +343,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['18:00', '09:00']),
         ]);
         $this->setClockTimes($page, ['18:00', '09:00']);
@@ -368,7 +372,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
             'recurring_end_date' => '2026-12-31',
             'recurring_max_runs' => 4,
@@ -385,7 +389,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
 
         $this->assertSame('2026-12-31', $series->end_date?->format('Y-m-d'));
         $this->assertSame(4, $series->max_runs);
-        $this->assertSame(BroadcastSeries::STATUS_ACTIVE, $series->status);
+        $this->assertSame(BroadcastSeriesStatusEnum::ACTIVE, $series->status);
     }
 
     #[Test]
@@ -400,7 +404,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_DAILY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
             'recurring_clock_times' => $this->clockTimes(['09:00']),
         ]);
         $this->setClockTimes($page, ['09:00']);
@@ -424,7 +428,7 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             'template_id' => $this->template->id,
             'schedule_type' => 'later',
             'recurring_enabled' => true,
-            'recurring_cadence' => BroadcastSeries::CADENCE_WEEKLY,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::WEEKLY->value,
             'recurring_weekday' => 1,
             'recurring_clock_times' => $this->clockTimes(['09:00', '18:00']),
             'recurring_end_date' => '2026-12-31',
@@ -439,6 +443,39 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             ->assertSeeText('up to 4 runs')
             ->assertSeeText('until Dec 31, 2026')
             ->assertSeeText('whichever comes first');
+    }
+
+    #[Test]
+    public function it_hides_the_delete_control_when_only_one_send_time_remains(): void
+    {
+        $page = $this->createTestPage();
+        $page->set('data.schedule_type', 'later');
+        $page->set('data.recurring_enabled', true);
+        $page->set('data.recurring_clock_times', $this->clockTimes(['09:00']));
+
+        $this->assertFalse($this->clockTimesRepeater($page)->isDeletable());
+
+        $page->set('data.recurring_clock_times', $this->clockTimes(['09:00', '18:00']));
+
+        $this->assertTrue($this->clockTimesRepeater($page)->isDeletable());
+
+        $page->set('data.recurring_clock_times', $this->clockTimes(['09:00']));
+
+        $this->assertFalse(
+            $this->clockTimesRepeater($page)->isDeletable(),
+            'Deleting down to the last send time must hide the delete control again.',
+        );
+    }
+
+    private function clockTimesRepeater(Testable $page): Repeater
+    {
+        $repeater = collect($page->instance()->form->getFlatComponents(withHidden: true))
+            ->first(fn (mixed $component): bool => $component instanceof Repeater
+                && str_ends_with((string) $component->getKey(), 'recurring_clock_times'));
+
+        assert($repeater instanceof Repeater);
+
+        return $repeater;
     }
 
     #[Test]
@@ -460,13 +497,13 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
             ->assertSee('Maximum runs')
             ->assertDontSee('Weekday');
 
-        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_WEEKLY);
+        $page->set('data.recurring_cadence', BroadcastSeriesCadenceEnum::WEEKLY->value);
         $page->assertSee('Weekday');
 
-        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_MONTHLY);
+        $page->set('data.recurring_cadence', BroadcastSeriesCadenceEnum::MONTHLY->value);
         $page->assertSee('Day of month');
 
-        $page->set('data.recurring_cadence', BroadcastSeries::CADENCE_YEARLY);
+        $page->set('data.recurring_cadence', BroadcastSeriesCadenceEnum::YEARLY->value);
         $page->assertSee('Month')
             ->assertSee('Day of month');
     }
