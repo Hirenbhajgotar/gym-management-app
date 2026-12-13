@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { login } from './support/auth';
+import { contrastRatio, parseRgb } from './support/contrast';
 
 const baseUrl = process.env.PW_BASE_URL;
 const email = process.env.PW_ADMIN_EMAIL;
@@ -10,13 +12,7 @@ const skipMessage = 'Set PW_BASE_URL, PW_ADMIN_EMAIL, PW_ADMIN_PASSWORD and PW_T
 async function openComposer(page: import('@playwright/test').Page): Promise<void> {
     test.setTimeout(90000);
 
-    await page.goto(`${baseUrl}/admin/login`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('textbox', { name: 'Email address' }).fill(email!);
-    await page.getByRole('textbox', { name: 'Password' }).fill(password!);
-    await Promise.all([
-        page.waitForURL((url) => !url.pathname.endsWith('/admin/login')),
-        page.getByRole('button', { name: /sign in|log in/i }).click(),
-    ]);
+    await login(page);
     await page.goto(`${baseUrl}/admin/${tenant}/broadcast`, { waitUntil: 'domcontentloaded' });
 }
 
@@ -61,31 +57,6 @@ test.describe('Broadcast series scheduling', () => {
         expect(tokens.markBackground).not.toBeNull();
     });
 });
-
-function parseRgb(value: string): [number, number, number] {
-    const match = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (!match) {
-        throw new Error(`Unexpected CSS colour: ${value}`);
-    }
-
-    return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
-function luminance(colour: [number, number, number]): number {
-    const [red, green, blue] = colour.map((channel) => {
-        const value = channel / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-function contrastRatio(first: [number, number, number], second: [number, number, number]): number {
-    const a = luminance(first);
-    const b = luminance(second);
-
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
 
 test.describe('Broadcast series scheduling dark mode', () => {
     test.skip(!baseUrl || !email || !password || !tenant, skipMessage);

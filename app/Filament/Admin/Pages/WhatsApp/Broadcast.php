@@ -804,6 +804,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                                 ->options(BroadcastSeries::weekdayOptions())
                                                 ->default(1)
                                                 ->native(false)
+                                                ->live()
                                                 ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY]))
                                                 ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY])),
 
@@ -823,6 +824,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                                 ))
                                                 ->default(1)
                                                 ->native(false)
+                                                ->live()
                                                 ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY]))
                                                 ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY])),
                                         ]),
@@ -862,12 +864,14 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             DatePicker::make('recurring_end_date')
                                                 ->label('End date')
                                                 ->native(false)
+                                                ->live()
                                                 ->minDate(today())
                                                 ->helperText('Optional. The series completes after the last run on this date.')
                                                 ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
 
                                             TextInput::make('recurring_max_runs')
                                                 ->label('Maximum runs')
+                                                ->live()
                                                 ->numeric()
                                                 ->integer()
                                                 ->minValue(1)

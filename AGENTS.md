@@ -8,8 +8,8 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - **Build**: `npm run build` (Vite) or `composer run dev` (full stack)
 - **Lint**: `vendor/bin/pint --dirty --format agent` (PHP formatting)
 - **Check**: `composer check` (Pint, PHPStan configs and guardrail scripts)
-- **Test**: `composer run test` or `docker-compose exec app php artisan test`
-- **Focused test**: `composer test:focus -- tests/Feature/Path/ToTest.php`
+- **Test**: `docker-compose exec -T app composer test` (host `composer test*` cannot resolve `DB_HOST=db`; see `docs/codebase/TESTING.md`)
+- **Focused test**: `docker-compose exec -T app composer test:focus -- tests/Feature/Path/ToTest.php`
 - **Test DB reset**: `docker-compose exec app composer test:db:reset` (uses --env=testing, hits gym_app_test)
 - **Test + reset**: `docker-compose exec app composer test:fresh` (reset test DB, then run phpunit)
 - **Single test**: `docker-compose exec app php artisan test --filter=TestName`

@@ -20,6 +20,7 @@ use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TimePicker;
 use Illuminate\Support\Carbon;
@@ -489,13 +490,42 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         );
     }
 
+    #[Test]
+    public function schedule_preview_source_fields_bind_live(): void
+    {
+        $page = $this->createTestPage();
+
+        foreach ([
+            'recurring_cadence' => 'the cadence',
+            'recurring_weekday' => 'the weekday choice',
+            'recurring_month' => 'the month',
+            'recurring_day' => 'the day of month',
+            'recurring_end_date' => 'the end date',
+            'recurring_max_runs' => 'the maximum runs',
+        ] as $key => $label) {
+            $this->assertTrue(
+                $this->formField($page, $key)->isLive(),
+                "Changing {$label} must re-render the schedule preview.",
+            );
+        }
+    }
+
+    private function formField(Testable $page, string $keySuffix): Field
+    {
+        $field = collect($page->instance()->form->getFlatComponents(withHidden: true))
+            ->first(fn (mixed $component): bool => $component instanceof Field
+                && str_ends_with((string) $component->getKey(), $keySuffix));
+
+        $this->assertInstanceOf(Field::class, $field, "No form field ends with {$keySuffix}.");
+
+        return $field;
+    }
+
     private function clockTimesRepeater(Testable $page): Repeater
     {
-        $repeater = collect($page->instance()->form->getFlatComponents(withHidden: true))
-            ->first(fn (mixed $component): bool => $component instanceof Repeater
-                && str_ends_with((string) $component->getKey(), 'recurring_clock_times'));
+        $repeater = $this->formField($page, 'recurring_clock_times');
 
-        assert($repeater instanceof Repeater);
+        $this->assertInstanceOf(Repeater::class, $repeater);
 
         return $repeater;
     }

@@ -9,19 +9,89 @@ use Tests\TestCase;
 final class FilamentScopedStyleTest extends TestCase
 {
     /**
+     * Every partial the scoped-style guardrails inspect: the two form
+     * components with a local palette plus every Broadcast page partial.
+     *
      * @return array<string, string>
      */
     private function partials(): array
     {
-        return [
-            'template-preview.blade.php' => (string) file_get_contents(resource_path('views/forms/components/template-preview.blade.php')),
-            'template-picker.blade.php' => (string) file_get_contents(resource_path('views/forms/components/template-picker.blade.php')),
-        ];
+        return $this->sourceFiles([
+            resource_path('views/forms/components/template-preview.blade.php'),
+            resource_path('views/forms/components/template-picker.blade.php'),
+            ...glob(resource_path('views/filament/tenant/pages/broadcast-*.blade.php')) ?: [],
+        ]);
+    }
+
+    /**
+     * Partials that ship their own scoped palette and must keep dark rules.
+     *
+     * @return array<string, string>
+     */
+    private function scopedPartials(): array
+    {
+        return $this->sourceFiles([
+            resource_path('views/forms/components/template-preview.blade.php'),
+            resource_path('views/forms/components/template-picker.blade.php'),
+        ]);
+    }
+
+    /**
+     * The Broadcast series partials, discovered by filename so a new series
+     * partial joins the palette guardrail without editing the test.
+     *
+     * @return array<string, string>
+     */
+    private function seriesPartials(): array
+    {
+        return $this->sourceFiles(
+            glob(resource_path('views/filament/tenant/pages/broadcast-series-*.blade.php')) ?: [],
+        );
+    }
+
+    /**
+     * Series partials that declare their own scoped palette.
+     *
+     * @return array<string, string>
+     */
+    private function scopedSeriesPartials(): array
+    {
+        return array_filter(
+            $this->seriesPartials(),
+            static fn (string $source): bool => str_contains($source, '<style>'),
+        );
+    }
+
+    /**
+     * @param  array<int, string>  $paths
+     * @return array<string, string>
+     */
+    private function sourceFiles(array $paths): array
+    {
+        $sources = [];
+
+        foreach ($paths as $path) {
+            $sources[basename($path)] = (string) file_get_contents($path);
+        }
+
+        return $sources;
+    }
+
+    public function test_every_broadcast_partial_is_inspected_by_the_guardrail(): void
+    {
+        $files = glob(resource_path('views/filament/tenant/pages/broadcast-*.blade.php')) ?: [];
+        $partials = $this->partials();
+
+        $this->assertNotEmpty($files);
+
+        foreach ($files as $path) {
+            $this->assertArrayHasKey(basename($path), $partials);
+        }
     }
 
     public function test_broadcast_preview_and_picker_keep_their_dark_palette_locally(): void
     {
-        foreach ($this->partials() as $name => $source) {
+        foreach ($this->scopedPartials() as $name => $source) {
             $this->assertStringContainsString('<style>', $source, "{$name} must declare scoped styles");
             $this->assertStringContainsString('.dark', $source, "{$name} must declare dark rules");
         }
@@ -62,6 +132,35 @@ final class FilamentScopedStyleTest extends TestCase
         $provider = (string) file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
 
         $this->assertDoesNotMatchRegularExpression('/^\s*->viteTheme\(/m', $provider);
+    }
+
+    public function test_broadcast_series_partials_use_the_panel_primary_palette(): void
+    {
+        $partials = $this->scopedSeriesPartials();
+
+        $this->assertNotEmpty($partials, 'The series palette guardrail must inspect at least one scoped partial.');
+
+        foreach ($partials as $name => $source) {
+            $this->assertStringContainsString(
+                'var(--primary-',
+                $source,
+                "{$name} must draw its accent from the panel primary palette.",
+            );
+
+            $this->assertMatchesRegularExpression(
+                '/\.dark\s+\.wa-series-/',
+                $source,
+                "{$name} must scope its dark-mode rules to its own classes.",
+            );
+
+            foreach (['#0f766e', '#0d9488', '#115e59', '#2dd4bf', '#5eead4'] as $teal) {
+                $this->assertStringNotContainsString(
+                    $teal,
+                    $source,
+                    "{$name} still hardcodes the teal accent {$teal}; use a panel token instead.",
+                );
+            }
+        }
     }
 
     public function test_broadcast_partials_do_not_rely_on_css_that_filament_never_loads(): void

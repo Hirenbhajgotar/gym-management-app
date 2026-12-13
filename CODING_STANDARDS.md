@@ -8,6 +8,10 @@ Model attributes representing a closed set of states must use a PHP backed enum 
 
 Rationale: spec #419 first modelled series status, cadence and audience mode as string constants; review and user feedback required a typed refactor afterwards. A closed domain set deserves a type that can be searched, exhaustively matched, and cast in one place.
 
+## Form-derived previews stay reactive
+
+When a Placeholder, summary strip or preview derives text from Livewire form state, mark every source field `->live()` so the preview re-renders as the operator edits it. An initial render showing the default values is not proof: check the preview when each source changes. The Broadcast series schedule strip is the worked example, and `tests/Feature/BroadcastSeriesComposerTest.php` asserts every source field is live.
+
 ## Navigation
 
 - Laravel/PHP version conventions: `.cursor/rules/laravel-boost.mdc`
