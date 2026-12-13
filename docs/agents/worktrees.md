@@ -19,7 +19,7 @@ cd ../<slug>
 composer test:isolated -- tests/Feature/Path/ToTest.php
 ```
 
-The first run creates and migrates `gym_app_test_<suffix>` through `app:test-db-fresh` and runs the tests with `DB_TEST_DATABASE` set. The suffix comes from `TEST_DB_SUFFIX`, or from the branch name when the variable is absent; a detached HEAD falls back to the short commit SHA. Reruns should reuse the schema: pass `--no-reset` or set `TEST_DB_NO_RESET=1` to skip the reset and run against the existing database.
+The first run creates and migrates `gym_app_test_<suffix>` through `app:test-db-fresh` and runs the tests with `DB_TEST_DATABASE` set. The suffix comes from `TEST_DB_SUFFIX`, or from the branch name when the variable is absent; a detached HEAD falls back to the short commit SHA. Reruns automatically reuse a schema that already has the `migrations` table, so the slow DDL replay runs only once. Pass `--no-reset` or set `TEST_DB_NO_RESET=1` to skip detection and force reuse.
 
 ```bash
 TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php

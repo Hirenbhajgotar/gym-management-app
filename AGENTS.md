@@ -30,7 +30,7 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - Use artisan commands for file generation
 - Use docker-compose command for docker and artisan commands
 - Test with PHPUnit/Pest, eager loading for N+1 prevention
-- Run pint before commits, use Volt for interactive components
+- Use Volt for interactive components; review-time judgement calls: `CODING_STANDARDS.md`
 - Run larastan/phpstan for static analysis
 - Use Boost's `database-schema`, `database-query` and `tinker` tools for database inspection and debugging.
 
@@ -43,7 +43,7 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
 - **Webhook changes**: read `docs/agents/webhooks.md` before adding or changing a provider webhook.
 - **Isolated worktrees and subagent batches**: see `docs/agents/worktrees.md` for bootstrap, isolated test databases, host test commands, and the two-subagent limit.
-- **Page changes**: when a change touches any page (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` as the **last verification step**, after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. It takes several minutes, which is why it runs last. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
+- **Page changes**: when a change touches any page (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` as the **last verification step**, after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. It takes several minutes, which is why it runs last. On an integration branch with several page-changing tickets, run focused page tests per ticket and the full scan once at the final integration tip instead of after every merge. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
 
 Before Laravel/PHP work: read `.cursor/rules/laravel-boost.mdc` (source of truth for version-specific conventions) and activate the relevant domain skills.
 

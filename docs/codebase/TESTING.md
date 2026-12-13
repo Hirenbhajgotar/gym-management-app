@@ -26,9 +26,9 @@ docker-compose exec app composer test:db:reset
 # Focused suite with compact output
 composer test:focus -- tests/Feature/WhatsAppBroadcastChunkJobTest.php
 
-# Isolated per-worktree database: first run resets and migrates, rerun reuses it
+# Isolated per-worktree database: first run resets and migrates, reruns reuse a fully migrated schema
 composer test:isolated -- tests/Feature/Path/ToTest.php
-TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php
+TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php # force reuse, skip detection
 
 # Local quality gate: Pint, PHPStan configs and guardrail scripts
 composer check
