@@ -43,6 +43,9 @@ use Illuminate\Support\Facades\Crypt;
  * @property string|null $business_description
  * @property WhatsAppProviderTypeEnum|null $provider_type
  * @property WhatsAppBillingModeEnum|null $billing_mode
+ * @property int|null $broadcast_daily_limit
+ * @property int|null $broadcast_cooldown_minutes
+ * @property string|null $broadcast_limit_source
  * @property Carbon|null $verified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -119,6 +122,9 @@ class WhatsAppAccount extends Model
         'verified_at',
         'provider_type',
         'billing_mode',
+        'broadcast_daily_limit',
+        'broadcast_cooldown_minutes',
+        'broadcast_limit_source',
     ];
 
     protected $hidden = [
@@ -135,6 +141,8 @@ class WhatsAppAccount extends Model
             'verified_at' => 'datetime',
             'provider_type' => WhatsAppProviderTypeEnum::class,
             'billing_mode' => WhatsAppBillingModeEnum::class,
+            'broadcast_daily_limit' => 'integer',
+            'broadcast_cooldown_minutes' => 'integer',
             'waba_status_synced_at' => 'datetime',
         ];
     }

@@ -8,6 +8,7 @@ use App\Actions\WhatsAppAccount\UpdateBillingModeAction;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Filament\Admin\Pages\GymSettings;
 use App\Filament\Admin\Pages\WhatsApp\WhatsappDashboard;
 use App\Jobs\SendMessageChunkJob;
 use App\Models\Gym;
@@ -339,6 +340,39 @@ class WhatsappDashboardTest extends WhatsAppSetupTestCase
         $this->assertSame(1, $stats['delivered']);
         $this->assertSame(1, $stats['failed']);
         $this->assertEqualsWithDelta(33.3, $stats['delivery_rate'], 0.01);
+    }
+
+    #[Test]
+    public function the_dashboard_links_to_the_broadcast_series_resource(): void
+    {
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $seriesUrl = route('filament.admin.resources.broadcast-series.index', [
+            'tenant' => $this->gym->slug,
+        ]);
+
+        $page->assertSeeHtml('href="' . $seriesUrl . '"')
+            ->assertSeeText('Broadcast Series');
+    }
+
+    #[Test]
+    public function the_dashboard_links_to_the_broadcast_limits_settings_tab(): void
+    {
+        /** @var Testable $page */
+        $page = Livewire::actingAs($this->user)
+            ->test(WhatsappDashboard::class);
+
+        $limitsUrl = GymSettings::getUrl(
+            ['tab' => GymSettings::BROADCAST_LIMITS_TAB_ID],
+            true,
+            'admin',
+            $this->gym,
+        );
+
+        $page->assertSeeHtml('href="' . $limitsUrl . '"')
+            ->assertSeeText('Broadcast Limits');
     }
 
     #[Test]

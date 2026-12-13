@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Pages\WhatsApp;
 
+use App\Enums\BroadcastAudienceModeEnum;
+use App\Enums\BroadcastSeriesCadenceEnum;
 use App\Enums\TemplateCategoryEnum;
+use App\Filament\Admin\Pages\GymSettings;
+use App\Filament\Admin\Resources\BroadcastSeriesResource;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Filament\BasePages\BasePage;
 use App\Forms\Components\SummaryStatCard;
 use App\Forms\Components\TemplatePicker;
 use App\Forms\Components\TemplatePreview;
+use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\MembershipPlan;
@@ -21,6 +26,7 @@ use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\BroadcastMemberQuery;
 use App\Services\WhatsApp\BroadcastOrchestrator;
 use App\Services\WhatsApp\BroadcastRateLimiter;
+use App\Services\WhatsApp\BroadcastSeriesService;
 use App\Services\WhatsAppBillingService;
 use App\Services\WhatsAppVariableResolver;
 use Exception;
@@ -30,14 +36,18 @@ use Filament\Actions\Contracts\HasActions;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Actions;
 use Filament\Forms\Components\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Group;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -51,10 +61,12 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Throwable;
 
 /**
  * @property Form $form
@@ -98,12 +110,18 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     protected BroadcastRateLimiter $broadcastRateLimiter;
 
+    protected BroadcastSeriesService $broadcastSeriesService;
+
     private ?bool $sendBlockedCache = null;
 
-    public function boot(BroadcastOrchestrator $broadcastOrchestrator, BroadcastRateLimiter $broadcastRateLimiter): void
-    {
+    public function boot(
+        BroadcastOrchestrator $broadcastOrchestrator,
+        BroadcastRateLimiter $broadcastRateLimiter,
+        BroadcastSeriesService $broadcastSeriesService,
+    ): void {
         $this->broadcastOrchestrator = $broadcastOrchestrator;
         $this->broadcastRateLimiter = $broadcastRateLimiter;
+        $this->broadcastSeriesService = $broadcastSeriesService;
     }
 
     public function mount(): void
@@ -140,6 +158,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->get();
     }
 
+    /**
+     * Active series shown in the composer banner. This is a read-only view of
+     * the tenant's standing campaigns: rendering the banner never changes the
+     * composer draft or creates a run.
+     *
+     * @return Collection<int, BroadcastSeries>
+     */
+    #[Computed]
+    public function activeSeries(): Collection
+    {
+        return BroadcastSeries::query()
+            ->where('gym_id', $this->getGymId())
+            ->active()
+            ->orderBy('next_run_at')
+            ->limit(3)
+            ->get();
+    }
+
     #[Computed]
     public function lastBroadcast(): ?WhatsAppBroadcast
     {
@@ -162,6 +198,14 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             'variables' => [],
             'schedule_type' => 'now',
             'scheduled_at' => null,
+            'recurring_enabled' => false,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
+            'recurring_weekday' => 1,
+            'recurring_day' => 1,
+            'recurring_month' => 1,
+            'recurring_clock_times' => [['time' => '09:00']],
+            'recurring_end_date' => null,
+            'recurring_max_runs' => null,
             'filters' => [
                 'plans' => null,
                 'trainers' => null,
@@ -185,6 +229,36 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     private function isSingleMemberMode(): bool
     {
         return ($this->data['broadcast_mode'] ?? 'filter') === 'member';
+    }
+
+    /**
+     * Whether the composer is saving a recurring series instead of a one-time
+     * scheduled broadcast.
+     */
+    private function isRecurringSeries(): bool
+    {
+        return ($this->data['schedule_type'] ?? 'now') === 'later'
+            && (bool) ($this->data['recurring_enabled'] ?? false);
+    }
+
+    /**
+     * Whether a recurring-series field should be visible for the form state.
+     *
+     * @param  array<int, BroadcastSeriesCadenceEnum>|null  $cadences  Restrict to these cadences; null shows the field for every cadence.
+     */
+    private function recurringFieldsVisible(callable $get, ?array $cadences = null): bool
+    {
+        if ($get('schedule_type') !== 'later' || ! (bool) $get('recurring_enabled')) {
+            return false;
+        }
+
+        if ($cadences === null) {
+            return true;
+        }
+
+        $cadence = BroadcastSeriesCadenceEnum::tryFrom((string) $get('recurring_cadence'));
+
+        return $cadence !== null && in_array($cadence, $cadences, true);
     }
 
     /**
@@ -498,6 +572,13 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             });
     }
 
+    /**
+     * Whether the send control is blocked for the current composer state.
+     *
+     * Creating a recurring series creates no broadcast run and reserves no
+     * credits, so the send allowance and wallet must not block it. The gate is
+     * applied when each due slot generates a run through the orchestrator.
+     */
     public function isSendBlocked(): bool
     {
         if ($this->sendBlockedCache !== null) {
@@ -508,11 +589,30 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return $this->sendBlockedCache = true;
         }
 
-        if (! $this->broadcastRateLimiter->canSend($this->getGymId())) {
+        if ($this->isRecurringSeries()) {
+            return $this->sendBlockedCache = false;
+        }
+
+        if ($this->isOneTimeScheduleWithoutDateTime()) {
+            return $this->sendBlockedCache = true;
+        }
+
+        if (! $this->broadcastRateLimiter->canSend($this->getGymId(), $this->targetCount)) {
             return $this->sendBlockedCache = true;
         }
 
         return $this->sendBlockedCache = ! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits();
+    }
+
+    /**
+     * A one-time Schedule for Later broadcast needs a concrete date and time.
+     * A recurring series does not: it is driven by its clock times instead.
+     */
+    private function isOneTimeScheduleWithoutDateTime(): bool
+    {
+        return ($this->data['schedule_type'] ?? 'now') === 'later'
+            && ! $this->isRecurringSeries()
+            && blank($this->data['scheduled_at'] ?? null);
     }
 
     private function hasEnoughCredits(): bool
@@ -526,6 +626,20 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         return $form
             ->schema([
+                Placeholder::make('active_series_banner')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->visible(fn (): bool => $this->activeSeries()->isNotEmpty())
+                    ->content(function (): HtmlString {
+                        /** @var Gym|null $tenant */
+                        $tenant = Filament::getTenant();
+
+                        return new HtmlString(view('filament.tenant.pages.broadcast-series-banner', [
+                            'series' => $this->activeSeries(),
+                            'seriesUrl' => BroadcastSeriesResource::getUrl('index', [], true, 'admin', $tenant),
+                        ])->render());
+                    }),
+
                 Grid::make(['default' => 1, 'lg' => 3])
                     ->extraAttributes(['class' => 'wa-broadcast-layout'])
                     ->schema([
@@ -668,11 +782,87 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->inlineLabel(false)
                                         ->live(),
 
+                                    Toggle::make('recurring_enabled')
+                                        ->label('Repeat as a series')
+                                        ->helperText('Creates a broadcast series. No allowance or credits are used until the first run is generated.')
+                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later')
+                                        ->live(),
+
+                                    Select::make('recurring_cadence')
+                                        ->label('Cadence')
+                                        ->options(BroadcastSeries::cadenceOptions())
+                                        ->default(BroadcastSeriesCadenceEnum::DAILY->value)
+                                        ->native(false)
+                                        ->live()
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+
+                                    Select::make('recurring_weekday')
+                                        ->label('Weekday')
+                                        ->options(BroadcastSeries::weekdayOptions())
+                                        ->default(1)
+                                        ->native(false)
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY])),
+
+                                    Select::make('recurring_month')
+                                        ->label('Month')
+                                        ->options($this->monthOptions())
+                                        ->default(1)
+                                        ->native(false)
+                                        ->live()
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY])),
+
+                                    Select::make('recurring_day')
+                                        ->label('Day of month')
+                                        ->options(fn (callable $get): array => $this->dayOfMonthOptions(
+                                            (int) ($get('recurring_month') ?? 1),
+                                        ))
+                                        ->default(1)
+                                        ->native(false)
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY]))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY])),
+
+                                    Repeater::make('recurring_clock_times')
+                                        ->label('Send times')
+                                        ->schema([
+                                            TimePicker::make('time')
+                                                ->label('Time')
+                                                ->seconds(false)
+                                                ->default('09:00')
+                                                ->required(),
+                                        ])
+                                        ->minItems(1)
+                                        ->defaultItems(1)
+                                        ->deletable(fn (Repeater $component): bool => count($component->getState() ?? []) > 1)
+                                        ->addActionLabel('Add another time')
+                                        ->helperText('Uses the app timezone. A run may start up to five minutes after the chosen time.')
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->columnSpanFull(),
+
+                                    DatePicker::make('recurring_end_date')
+                                        ->label('End date')
+                                        ->native(false)
+                                        ->minDate(today())
+                                        ->helperText('Optional. The series completes after the last run on this date.')
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+
+                                    TextInput::make('recurring_max_runs')
+                                        ->label('Maximum runs')
+                                        ->numeric()
+                                        ->integer()
+                                        ->minValue(1)
+                                        ->helperText('Optional. Leave both bounds empty to keep running until the 500-run safety cap.')
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+
                                     DateTimePicker::make('scheduled_at')
                                         ->label('Schedule Date & Time')
-                                        ->visible(fn (callable $get) => $get('schedule_type') === 'later')
+                                        ->visible(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled'))
+                                        ->live()
                                         ->minDate(now())
-                                        ->required(fn (callable $get) => $get('schedule_type') === 'later'),
+                                        ->required(fn (callable $get): bool => $get('schedule_type') === 'later' && ! (bool) $get('recurring_enabled')),
                                 ]),
                         ])->columnSpan(['default' => 1, 'lg' => 2]),
 
@@ -691,7 +881,6 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         )),
                                 ]),
 
-                            // Rate Limit Quota Display
                             Section::make('Broadcast Quota')
                                 ->schema([
                                     Placeholder::make('quota_info')
@@ -704,24 +893,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                             $quota = $rateLimiter->getQuota($gymId);
 
                                             $remaining = $quota['remaining'];
+                                            $cooldownMinutes = $rateLimiter->getCooldownMinutes($gymId);
+                                            $minutesLeft = $rateLimiter->getCooldown($gymId);
 
-                                            /** @var WhatsAppBroadcast|null $lastBroadcast */
-                                            $lastBroadcast = WhatsAppBroadcast::query()->where('gym_id', $gymId)
-                                                ->excludingTerminalStatuses()
-                                                ->latest()
-                                                ->first();
-
-                                            $minutesLeft = null;
-                                            if ($lastBroadcast && $lastBroadcast->created_at?->gt(now()->subHour())) {
-                                                $nextAllowed = $lastBroadcast->created_at->copy()->addHour();
-                                                $minutesLeft = (int) now()->diffInMinutes($nextAllowed, false);
-                                            }
+                                            /** @var Gym|null $tenant */
+                                            $tenant = Filament::getTenant();
 
                                             return new HtmlString(
                                                 view('filament.tenant.pages.broadcast-quota', [
                                                     'remaining' => is_int($remaining) ? $remaining : 0,
                                                     'limit' => (int) ($quota['limit'] ?? 0),
+                                                    'cooldownMinutes' => $cooldownMinutes,
                                                     'minutesLeft' => $minutesLeft,
+                                                    'manageLimitsUrl' => GymSettings::getUrl(
+                                                        ['tab' => GymSettings::BROADCAST_LIMITS_TAB_ID],
+                                                        true,
+                                                        'admin',
+                                                        $tenant,
+                                                    ),
                                                 ])->render(),
                                             );
                                         }),
@@ -1043,9 +1232,24 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Add at least one recipient by applying audience filters or selecting members.';
         }
 
+        if ($this->isRecurringSeries()) {
+            return 'Ready to create a series. No allowance is used until the first run is generated.';
+        }
+
+        if ($this->isOneTimeScheduleWithoutDateTime()) {
+            return 'Choose a schedule date and time to enable scheduling.';
+        }
+
         $gymId = $this->getGymId();
         $quota = $this->broadcastRateLimiter->getQuota($gymId);
         $remaining = (int) ($quota['remaining'] ?? 0);
+        $basis = (string) ($quota['basis'] ?? 'broadcasts');
+
+        if ($basis === 'recipients' && $remaining < $this->targetCount) {
+            return 'Meta\'s 24-hour recipient budget has ' . number_format($remaining)
+                . ' recipient(s) left; this send needs ' . number_format($this->targetCount)
+                . '. Adjust the audience or wait for the window to reset.';
+        }
 
         if ($remaining <= 0) {
             $used = (int) ($quota['used'] ?? 0);
@@ -1057,7 +1261,9 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         $cooldown = $this->broadcastRateLimiter->getCooldown($gymId);
 
         if ($cooldown !== null) {
-            return 'Please wait ' . number_format($cooldown) . ' more minute(s) before sending another broadcast (minimum 1 hour between sends).';
+            $gapMinutes = $this->broadcastRateLimiter->getCooldownMinutes($gymId);
+
+            return 'Please wait ' . number_format($cooldown) . ' more minute(s) before sending another broadcast (minimum ' . number_format($gapMinutes) . ' minutes between sends).';
         }
 
         if (! $this->isSelfManagedBilling() && ! $this->hasEnoughCredits()) {
@@ -1074,7 +1280,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      * Data for the send confirmation modal. Built from the same recipient,
      * billing and schedule state as the summary rail so the two cannot drift.
      *
-     * @return array{recipients: string, excluded: string, template: string, schedule: string, billing: string, is_now: bool}
+     * @return array{recipients: string, excluded: string, template: string, schedule: string, billing: string, is_now: bool, is_recurring: bool}
      */
     public function getBroadcastConfirmationData(): array
     {
@@ -1095,6 +1301,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             'schedule' => $this->getScheduleSummary(),
             'billing' => $this->getBillingSummary($this->targetCount),
             'is_now' => ($this->data['schedule_type'] ?? 'now') !== 'later',
+            'is_recurring' => $this->isRecurringSeries(),
         ];
     }
 
@@ -1104,6 +1311,10 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             return 'Send now';
         }
 
+        if ($this->isRecurringSeries()) {
+            return $this->getRecurringScheduleSummary();
+        }
+
         $scheduledAt = $this->data['scheduled_at'] ?? null;
 
         if (blank($scheduledAt)) {
@@ -1111,6 +1322,150 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         return Carbon::parse($scheduledAt)->format('M d, Y g:i A');
+    }
+
+    /**
+     * Human-readable recurrence for the summary rail, confirmation modal and
+     * post-save notification. The cadence anchor and both optional bounds are
+     * included so the operator can verify what was stored.
+     */
+    private function getRecurringScheduleSummary(): string
+    {
+        $cadence = BroadcastSeriesCadenceEnum::tryFrom((string) ($this->data['recurring_cadence'] ?? '')) ?? BroadcastSeriesCadenceEnum::DAILY;
+        $times = $this->formatClockTimes($this->collectRecurringClockTimes());
+
+        $summary = match ($cadence) {
+            BroadcastSeriesCadenceEnum::WEEKLY => 'Every '
+                . (BroadcastSeries::weekdayOptions()[(int) ($this->data['recurring_weekday'] ?? 1)] ?? 'Monday')
+                . ' at ' . $times,
+            BroadcastSeriesCadenceEnum::MONTHLY => 'Monthly on the '
+                . $this->ordinal((int) ($this->data['recurring_day'] ?? 1))
+                . ' at ' . $times,
+            BroadcastSeriesCadenceEnum::YEARLY => 'Yearly on '
+                . $this->monthOptions()[(int) ($this->data['recurring_month'] ?? 1)]
+                . ' ' . (int) ($this->data['recurring_day'] ?? 1)
+                . ' at ' . $times,
+            BroadcastSeriesCadenceEnum::DAILY => 'Daily at ' . $times,
+        };
+
+        $bounds = [];
+
+        $endDate = $this->data['recurring_end_date'] ?? null;
+
+        if (filled($endDate)) {
+            $bounds[] = 'until ' . Carbon::parse($endDate)->format('M d, Y');
+        }
+
+        $maxRuns = $this->data['recurring_max_runs'] ?? null;
+
+        if (filled($maxRuns) && is_numeric($maxRuns)) {
+            $runs = (int) $maxRuns;
+            $bounds[] = 'up to ' . $runs . ' ' . ($runs === 1 ? 'run' : 'runs');
+        }
+
+        if ($bounds !== []) {
+            $summary .= ' (' . implode(', ', $bounds);
+
+            if (count($bounds) === 2) {
+                $summary .= '; whichever comes first';
+            }
+
+            $summary .= ')';
+        }
+
+        return $summary;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function collectRecurringClockTimes(): array
+    {
+        $raw = $this->data['recurring_clock_times'] ?? [];
+        $values = is_array($raw) ? Arr::flatten($raw) : [$raw];
+
+        $times = [];
+
+        foreach ($values as $value) {
+            if (! is_string($value) || trim($value) === '') {
+                continue;
+            }
+
+            try {
+                $times[] = Carbon::parse($value)->format('H:i');
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
+        $times = array_values(array_unique($times));
+
+        if ($times === []) {
+            return ['09:00'];
+        }
+
+        sort($times);
+
+        return $times;
+    }
+
+    /**
+     * @param  array<int, string>  $times
+     */
+    private function formatClockTimes(array $times): string
+    {
+        return implode(' and ', array_map(
+            static fn (string $time): string => Carbon::parse($time)->format('g:i A'),
+            $times,
+        ));
+    }
+
+    private function ordinal(int $day): string
+    {
+        $suffix = match (true) {
+            $day % 100 >= 11 && $day % 100 <= 13 => 'th',
+            $day % 10 === 1 => 'st',
+            $day % 10 === 2 => 'nd',
+            $day % 10 === 3 => 'rd',
+            default => 'th',
+        };
+
+        return $day . $suffix;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function monthOptions(): array
+    {
+        return [
+            1 => 'January',
+            2 => 'February',
+            3 => 'March',
+            4 => 'April',
+            5 => 'May',
+            6 => 'June',
+            7 => 'July',
+            8 => 'August',
+            9 => 'September',
+            10 => 'October',
+            11 => 'November',
+            12 => 'December',
+        ];
+    }
+
+    /**
+     * February offers 29 so a leap-day yearly anchor stays selectable; the
+     * service clamps it to February 28 in non-leap years.
+     *
+     * @return array<int, int>
+     */
+    private function dayOfMonthOptions(int $month = 1): array
+    {
+        $month = max(1, min(12, $month));
+        $days = in_array($month, [4, 6, 9, 11], true) ? 30 : ($month === 2 ? 29 : 31);
+
+        return array_combine(range(1, $days), range(1, $days));
     }
 
     public function sendBroadcast(): void
@@ -1144,6 +1499,40 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
         }
 
         try {
+            if ($this->isRecurringSeries()) {
+                $series = $this->broadcastSeriesService->createSeries([
+                    'template_id' => $this->data['template_id'],
+                    'variables' => $this->data['variables'] ?? [],
+                    'audience_mode' => $this->isSingleMemberMode()
+                        ? BroadcastAudienceModeEnum::MEMBER
+                        : BroadcastAudienceModeEnum::FILTER,
+                    'filters' => $this->isSingleMemberMode() ? [] : (array) ($this->data['filters'] ?? []),
+                    'cadence' => BroadcastSeriesCadenceEnum::tryFrom((string) ($this->data['recurring_cadence'] ?? '')) ?? BroadcastSeriesCadenceEnum::DAILY,
+                    'anchor_weekday' => $this->data['recurring_weekday'] ?? null,
+                    'anchor_day' => $this->data['recurring_day'] ?? null,
+                    'anchor_month' => $this->data['recurring_month'] ?? null,
+                    'clock_times' => (array) ($this->data['recurring_clock_times'] ?? []),
+                    'end_date' => $this->data['recurring_end_date'] ?? null,
+                    'max_runs' => $this->data['recurring_max_runs'] ?? null,
+                ], $this->getGymId(), $this->selectedMemberIds);
+
+                $body = $this->getRecurringScheduleSummary() . '. ';
+
+                $body .= $series->next_run_at !== null
+                    ? 'First run ' . $series->next_run_at->format('M d, Y g:i A') . '.'
+                    : 'No run falls within the chosen bounds, so the series is completed.';
+
+                Notification::make()
+                    ->title('Broadcast Series Created!')
+                    ->body($body)
+                    ->success()
+                    ->send();
+
+                $this->flushCachedTableRecords();
+
+                return;
+            }
+
             $filters = $this->isSingleMemberMode()
                 ? ['member_ids' => array_values(array_map(
                     static fn (mixed $id): int => is_scalar($id) ? (int) $id : 0,

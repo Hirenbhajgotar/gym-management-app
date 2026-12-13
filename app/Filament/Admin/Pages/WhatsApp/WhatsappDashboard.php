@@ -7,7 +7,9 @@ namespace App\Filament\Admin\Pages\WhatsApp;
 use App\Actions\WhatsAppAccount\UpdateBillingModeAction;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
+use App\Filament\Admin\Pages\GymSettings;
 use App\Filament\BasePages\BasePage;
+use App\Models\Gym;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppUsageLog;
@@ -213,5 +215,21 @@ class WhatsappDashboard extends BasePage implements HasActions, HasForms
     public function getTenantSlug(): string
     {
         return Filament::getTenant()->slug;
+    }
+
+    /**
+     * Deep link to the Broadcast Limits tab on the gym Settings page.
+     */
+    public function broadcastLimitsUrl(): string
+    {
+        /** @var Gym|null $tenant */
+        $tenant = Filament::getTenant();
+
+        return GymSettings::getUrl(
+            ['tab' => GymSettings::BROADCAST_LIMITS_TAB_ID],
+            true,
+            'admin',
+            $tenant,
+        );
     }
 }

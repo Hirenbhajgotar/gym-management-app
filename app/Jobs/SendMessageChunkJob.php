@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
 use App\Exceptions\BroadcastConnectionException;
 use App\Exceptions\RateLimitExceededException;
@@ -15,6 +16,7 @@ use App\Providers\MetaWhatsAppProvider;
 use App\Providers\TwilioWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Meta\MetaTemplateService;
+use App\Services\WhatsApp\BroadcastRunRejectionRecorder;
 use App\Services\WhatsApp\BroadcastUsageLedger;
 use App\Services\WhatsApp\WhatsAppStatsPublisher;
 use Carbon\CarbonInterface;
@@ -237,6 +239,18 @@ class SendMessageChunkJob implements ShouldQueue
                         $failureReasons[$recipient['id']] = $rateLimitError;
                     }
                 }
+            }
+        }
+
+        if ($this->attempts() >= $this->tries) {
+            $rejectionReason = $this->providerRejectionReason($failureReasons, $rateLimitError);
+
+            if ($rejectionReason !== null) {
+                resolve(BroadcastRunRejectionRecorder::class)->record(
+                    $this->broadcastId,
+                    $this->gymId,
+                    $rejectionReason,
+                );
             }
         }
 
@@ -535,6 +549,27 @@ class SendMessageChunkJob implements ShouldQueue
         }
 
         Log::warning($channel, $payload);
+    }
+
+    /**
+     * Build the exact reason for a terminal provider rejection. Throttling is
+     * checked first so a 429 is never mislabelled as a messaging-limit error.
+     *
+     * @param  array<int, string>  $failureReasons
+     */
+    private function providerRejectionReason(array $failureReasons, ?string $rateLimitError): ?string
+    {
+        if ($rateLimitError !== null) {
+            return BroadcastRunSkipReasonEnum::THROTTLED->value . ': ' . $rateLimitError;
+        }
+
+        foreach ($failureReasons as $reason) {
+            if (is_string($reason) && WhatsAppFailureClassifier::isMessagingLimitMessage($reason)) {
+                return BroadcastRunSkipReasonEnum::MESSAGING_LIMIT_REJECTED->value . ': ' . $reason;
+            }
+        }
+
+        return null;
     }
 
     /**

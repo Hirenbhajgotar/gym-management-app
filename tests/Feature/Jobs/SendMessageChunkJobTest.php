@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Jobs;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
+use App\Enums\DefaultRole;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
@@ -16,6 +18,9 @@ use App\Jobs\PublishWhatsAppStats;
 use App\Jobs\SendMessageChunkJob;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
@@ -1492,5 +1497,86 @@ final class SendMessageChunkJobTest extends TestCase
             PublishWhatsAppStats::class,
             fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id
         );
+    }
+
+    /**
+     * Create an administrator who can see broadcast series and belongs to the gym.
+     */
+    private function makeNotifiableAdministrator(Gym $gym): User
+    {
+        /** @var Role $adminRole */
+        $adminRole = Role::query()->firstOrCreate([
+            'name' => DefaultRole::ADMIN->value,
+            'guard_name' => 'web',
+        ]);
+        $adminRole->syncPermissions(Permission::query()
+            ->where('name', 'view_any_broadcast_series')
+            ->get());
+
+        $admin = User::factory()->create()->assignRole(DefaultRole::ADMIN->value);
+        $admin->gyms()->attach($gym);
+
+        return $admin;
+    }
+
+    #[Test]
+    public function it_records_a_terminal_429_rejection_on_the_run_and_notifies_administrators(): void
+    {
+        $scenario = $this->setupStandardBroadcastScenario();
+        $admin = $this->makeNotifiableAdministrator($scenario['gym']);
+
+        Http::fake([
+            '*' => Http::response([
+                'error' => ['message' => 'User rate limit exceeded, retry in 15 seconds'],
+            ], 429),
+        ]);
+        // Notifications are queued database notifications; leave the sync queue
+        // real so the persisted notification can be asserted below.
+
+        /** @var Job&Mockery\MockInterface $mockQueueJob */
+        $mockQueueJob = Mockery::mock(Job::class);
+        $mockQueueJob->shouldReceive('attempts')->andReturn(3);
+
+        $job = $this->makeJob($scenario['broadcast']->id, $scenario['chunk'], $scenario['gym']->id);
+        $job->setJob($mockQueueJob);
+        $job->handle();
+
+        $run = $scenario['broadcast']->fresh();
+        assert($run instanceof WhatsAppBroadcast);
+
+        $this->assertNotNull($run->skip_reason);
+        $this->assertStringContainsString(BroadcastRunSkipReasonEnum::THROTTLED->value, $run->skip_reason);
+        $this->assertStringContainsString('429', $run->skip_reason);
+        $this->assertSame(1, $admin->notifications()->count());
+    }
+
+    #[Test]
+    public function it_records_a_provider_messaging_limit_rejection_on_the_run(): void
+    {
+        $scenario = $this->setupStandardBroadcastScenario();
+        $admin = $this->makeNotifiableAdministrator($scenario['gym']);
+
+        Http::fake([
+            '*' => Http::response([
+                'error' => ['message' => 'Messaging limit reached for this WABA'],
+            ], 400),
+        ]);
+        // Notifications are queued database notifications; leave the sync queue
+        // real so the persisted notification can be asserted below.
+
+        /** @var Job&Mockery\MockInterface $mockQueueJob */
+        $mockQueueJob = Mockery::mock(Job::class);
+        $mockQueueJob->shouldReceive('attempts')->andReturn(3);
+
+        $job = $this->makeJob($scenario['broadcast']->id, $scenario['chunk'], $scenario['gym']->id);
+        $job->setJob($mockQueueJob);
+        $job->handle();
+
+        $run = $scenario['broadcast']->fresh();
+        assert($run instanceof WhatsAppBroadcast);
+
+        $this->assertNotNull($run->skip_reason);
+        $this->assertStringContainsString(BroadcastRunSkipReasonEnum::MESSAGING_LIMIT_REJECTED->value, $run->skip_reason);
+        $this->assertSame(1, $admin->notifications()->count());
     }
 }
