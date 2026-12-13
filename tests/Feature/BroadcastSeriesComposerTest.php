@@ -21,6 +21,7 @@ use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\TimePicker;
 use Illuminate\Support\Carbon;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -464,6 +465,27 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
         $this->assertFalse(
             $this->clockTimesRepeater($page)->isDeletable(),
             'Deleting down to the last send time must hide the delete control again.',
+        );
+    }
+
+    #[Test]
+    public function send_time_fields_bind_live_so_the_schedule_preview_refreshes(): void
+    {
+        $repeater = $this->clockTimesRepeater($this->createTestPage());
+
+        $this->assertTrue(
+            $repeater->isLive(),
+            'Adding or removing a send time must re-render the schedule preview.',
+        );
+
+        $timePicker = collect($repeater->getChildComponents())
+            ->first(fn (mixed $component): bool => $component instanceof TimePicker);
+
+        assert($timePicker instanceof TimePicker);
+
+        $this->assertTrue(
+            $timePicker->isLive(),
+            'Editing a send time must re-render the schedule preview.',
         );
     }
 

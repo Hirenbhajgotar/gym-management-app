@@ -788,50 +788,55 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->visible(fn (callable $get): bool => $get('schedule_type') === 'later')
                                         ->live(),
 
-                                    Select::make('recurring_cadence')
-                                        ->label('Cadence')
-                                        ->options(BroadcastSeries::cadenceOptions())
-                                        ->default(BroadcastSeriesCadenceEnum::DAILY->value)
-                                        ->native(false)
-                                        ->live()
+                                    Grid::make(['default' => 1, 'sm' => 2])
                                         ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+                                        ->schema([
+                                            Select::make('recurring_cadence')
+                                                ->label('Cadence')
+                                                ->options(BroadcastSeries::cadenceOptions())
+                                                ->default(BroadcastSeriesCadenceEnum::DAILY->value)
+                                                ->native(false)
+                                                ->live()
+                                                ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
 
-                                    Select::make('recurring_weekday')
-                                        ->label('Weekday')
-                                        ->options(BroadcastSeries::weekdayOptions())
-                                        ->default(1)
-                                        ->native(false)
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY])),
+                                            Select::make('recurring_weekday')
+                                                ->label('Weekday')
+                                                ->options(BroadcastSeries::weekdayOptions())
+                                                ->default(1)
+                                                ->native(false)
+                                                ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY]))
+                                                ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::WEEKLY])),
 
-                                    Select::make('recurring_month')
-                                        ->label('Month')
-                                        ->options($this->monthOptions())
-                                        ->default(1)
-                                        ->native(false)
-                                        ->live()
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY])),
+                                            Select::make('recurring_month')
+                                                ->label('Month')
+                                                ->options($this->monthOptions())
+                                                ->default(1)
+                                                ->native(false)
+                                                ->live()
+                                                ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY]))
+                                                ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::YEARLY])),
 
-                                    Select::make('recurring_day')
-                                        ->label('Day of month')
-                                        ->options(fn (callable $get): array => $this->dayOfMonthOptions(
-                                            (int) ($get('recurring_month') ?? 1),
-                                        ))
-                                        ->default(1)
-                                        ->native(false)
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY]))
-                                        ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY])),
+                                            Select::make('recurring_day')
+                                                ->label('Day of month')
+                                                ->options(fn (callable $get): array => $this->dayOfMonthOptions(
+                                                    (int) ($get('recurring_month') ?? 1),
+                                                ))
+                                                ->default(1)
+                                                ->native(false)
+                                                ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY]))
+                                                ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get, [BroadcastSeriesCadenceEnum::MONTHLY, BroadcastSeriesCadenceEnum::YEARLY])),
+                                        ]),
 
                                     Repeater::make('recurring_clock_times')
                                         ->label('Send times')
+                                        ->live()
                                         ->schema([
                                             TimePicker::make('time')
                                                 ->label('Time')
                                                 ->seconds(false)
                                                 ->default('09:00')
-                                                ->required(),
+                                                ->required()
+                                                ->live(),
                                         ])
                                         ->minItems(1)
                                         ->defaultItems(1)
@@ -842,20 +847,33 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                                         ->required(fn (callable $get): bool => $this->recurringFieldsVisible($get))
                                         ->columnSpanFull(),
 
-                                    DatePicker::make('recurring_end_date')
-                                        ->label('End date')
-                                        ->native(false)
-                                        ->minDate(today())
-                                        ->helperText('Optional. The series completes after the last run on this date.')
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+                                    Placeholder::make('recurring_schedule_summary')
+                                        ->hiddenLabel()
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->content(fn (): HtmlString => new HtmlString(
+                                            view('filament.tenant.pages.broadcast-series-schedule', [
+                                                'summary' => $this->getRecurringScheduleSummary(),
+                                            ])->render(),
+                                        )),
 
-                                    TextInput::make('recurring_max_runs')
-                                        ->label('Maximum runs')
-                                        ->numeric()
-                                        ->integer()
-                                        ->minValue(1)
-                                        ->helperText('Optional. Leave both bounds empty to keep running until the 500-run safety cap.')
-                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+                                    Grid::make(['default' => 1, 'sm' => 2])
+                                        ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get))
+                                        ->schema([
+                                            DatePicker::make('recurring_end_date')
+                                                ->label('End date')
+                                                ->native(false)
+                                                ->minDate(today())
+                                                ->helperText('Optional. The series completes after the last run on this date.')
+                                                ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+
+                                            TextInput::make('recurring_max_runs')
+                                                ->label('Maximum runs')
+                                                ->numeric()
+                                                ->integer()
+                                                ->minValue(1)
+                                                ->helperText('Optional. Leave both bounds empty to keep running until the 500-run safety cap.')
+                                                ->visible(fn (callable $get): bool => $this->recurringFieldsVisible($get)),
+                                        ]),
 
                                     DateTimePicker::make('scheduled_at')
                                         ->label('Schedule Date & Time')
