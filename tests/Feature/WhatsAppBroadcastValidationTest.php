@@ -20,6 +20,7 @@ use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppMessageCredit;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -177,6 +178,11 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
     #[Test]
     public function it_sends_broadcast_successfully_with_valid_data(): void
     {
+        // A page-level send assertion must not execute the outbound pipeline:
+        // the chunk jobs use Redis rate limiting, which is unavailable in the
+        // test environment, and a failed job would replace the success notice.
+        Queue::fake();
+
         $member = GymMember::factory()->create([
             'gym_id' => $this->gym->id,
             'membership_start' => now(),
@@ -342,16 +348,21 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             'billing_mode' => WhatsAppBillingModeEnum::PAY_VIA_APP,
         ]);
 
-        $this->createTestPage()
-            ->fillForm([
-                'template_id' => $this->template->id,
-                'schedule_type' => 'later',
-                'scheduled_at' => null,
-            ])
-            ->set('targetCount', 1)
-            ->set('selectedMemberIds', [1])
-            ->mountAction('sendBroadcastAction')
-            ->assertSeeText('Schedule: Not scheduled yet')
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'scheduled_at' => null,
+        ]);
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+
+        // A one-time later schedule without a date is blocked, so the
+        // confirmation modal never mounts. Assert the label on its data source
+        // and the guidance shown on the page instead.
+        $this->assertSame('Not scheduled yet', $page->instance()->getBroadcastConfirmationData()['schedule']);
+        $page->assertActionDisabled('sendBroadcastAction')
+            ->assertSeeText('Choose a schedule date and time to enable scheduling.')
             ->assertDontSee('Scheduled for not set');
     }
 
