@@ -11,9 +11,17 @@
     </div>
 </div>
 
+<div class="mt-1 flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
+    <span>Cooldown: {{ $cooldownMinutes }} minute(s) between broadcasts</span>
+</div>
+
 @if ($minutesLeft !== null)
     <div class="mt-1 flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
         <x-filament::icon icon="heroicon-o-clock" class="h-3.5 w-3.5 shrink-0" />
         <span>Next broadcast available in {{ $minutesLeft }} minute(s)</span>
     </div>
 @endif
+
+<div class="mt-1 flex items-center gap-1 text-xs">
+    <a href="{{ $manageLimitsUrl }}" class="text-primary-600 dark:text-primary-400 hover:underline">Adjust broadcast limits</a>
+</div>

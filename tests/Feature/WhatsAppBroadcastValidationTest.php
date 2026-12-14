@@ -8,6 +8,7 @@ use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\Broadcast;
 use App\Models\Gym;
@@ -112,6 +113,51 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('selectedMemberIds', [1])
             ->call('sendBroadcast')
             ->assertHasFormErrors(['scheduled_at']);
+    }
+
+    #[Test]
+    public function it_keeps_send_disabled_for_a_one_time_later_schedule_without_a_date_and_time(): void
+    {
+        $page = $this->createTestPage();
+
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'scheduled_at' => null,
+        ]);
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+
+        $page->assertActionDisabled('sendBroadcastAction');
+        $this->assertSame(
+            'Choose a schedule date and time to enable scheduling.',
+            $page->instance()->getSendBlockedGuidance(),
+        );
+
+        $page->set('data.scheduled_at', now()->addDay()->format('Y-m-d H:i:s'));
+        $page->assertActionEnabled('sendBroadcastAction');
+
+        $page->set('data.scheduled_at', null);
+        $page->assertActionDisabled('sendBroadcastAction');
+    }
+
+    #[Test]
+    public function it_keeps_send_enabled_for_a_recurring_series_with_clock_times_and_no_scheduled_at(): void
+    {
+        $page = $this->createTestPage();
+
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => 'daily',
+            'recurring_clock_times' => [['time' => '09:00']],
+            'scheduled_at' => null,
+        ]);
+        $page->set('targetCount', 1);
+        $page->set('selectedMemberIds', [1]);
+
+        $page->assertActionEnabled('sendBroadcastAction');
     }
 
     #[Test]
@@ -347,7 +393,8 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'created_at' => now()->subMinutes(10),
         ]);
 
         $this->createTestPage()
@@ -392,12 +439,81 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_shows_the_tenant_allowance_and_cooldown(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 7,
+            'broadcast_cooldown_minutes' => 42,
+        ]);
+
+        $this->createTestPage()
+            ->assertSee('7/7 remaining', escape: false)
+            ->assertSeeText('Cooldown: 42 minute(s) between broadcasts');
+    }
+
+    #[Test]
+    public function it_names_the_exhausted_tenant_allowance_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 1,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Daily broadcast limit reached (1 of 1 used)');
+    }
+
+    #[Test]
+    public function it_names_the_tenant_cooldown_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 30,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 1)
+            ->set('selectedMemberIds', [1])
+            ->assertSeeText('Please wait')
+            ->assertSeeText('minimum 30 minutes between sends');
+    }
+
+    #[Test]
+    public function it_links_the_quota_to_the_broadcast_limits_settings_tab(): void
+    {
+        $this->createTestPage()
+            ->assertSeeText('Adjust broadcast limits')
+            ->assertSee('tab=broadcast_limits', escape: false);
+    }
+
+    #[Test]
     public function it_blocks_send_during_the_hourly_cooldown(): void
     {
         WhatsAppBroadcast::factory()->create([
             'gym_id' => $this->gym->id,
             'whatsapp_template_id' => $this->template->id,
-            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
             'created_at' => now()->subMinutes(10),
         ]);
 
@@ -406,5 +522,24 @@ final class WhatsAppBroadcastValidationTest extends WhatsAppSetupTestCase
             ->set('targetCount', 1)
             ->set('selectedMemberIds', [1])
             ->assertSeeText('Please wait');
+    }
+
+    #[Test]
+    public function it_names_the_meta_recipient_budget_as_the_blocking_condition(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA->value,
+            'broadcast_daily_limit' => 2,
+            'broadcast_cooldown_minutes' => 0,
+            'broadcast_limit_source' => 'meta',
+        ]);
+
+        $this->createTestPage()
+            ->fillForm(['template_id' => $this->template->id])
+            ->set('targetCount', 3)
+            ->set('selectedMemberIds', [1, 2, 3])
+            ->assertSeeText("Meta's 24-hour recipient budget has 2 recipient(s) left; this send needs 3.")
+            ->assertSeeText('Adjust the audience or wait for the window to reset.');
     }
 }

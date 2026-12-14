@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Admin\Clusters\Reports\Pages\MemberReports;
+use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
 use App\Filament\Admin\Resources\GymMemberResource\Pages\EditGymMember;
 use App\Models\Blog;
+use App\Models\BroadcastSeries;
 use App\Models\CmsPage;
 use App\Models\Gym;
 use App\Models\GymMember;
@@ -308,6 +310,7 @@ class PageScanSmokeTest extends TestCase
         $blog = Blog::factory()->create();
         $cmsPage = CmsPage::factory()->create(['is_published' => true]);
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
+        $series = BroadcastSeries::factory()->create(['gym_id' => $this->gym->id]);
         $link = ShareableReportLink::query()->create([
             'gym_id' => $this->gym->id,
             'user_id' => $this->ownerUser->id,
@@ -349,6 +352,13 @@ class PageScanSmokeTest extends TestCase
             'payments.failure' => $web(route('payments.failure', ['tenant' => $this->gym->id])),
             EditGymMember::class => [
                 'url' => EditGymMember::getUrl([$member], true, 'admin', $this->gym),
+                'panel' => 'admin',
+                'tenant' => $this->gym,
+                'userId' => $this->ownerUser->id,
+                'kind' => 'filament',
+            ],
+            ViewBroadcastSeries::class => [
+                'url' => ViewBroadcastSeries::getUrl([$series], true, 'admin', $this->gym),
                 'panel' => 'admin',
                 'tenant' => $this->gym,
                 'userId' => $this->ownerUser->id,

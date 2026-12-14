@@ -7,8 +7,10 @@ namespace Tests\Feature;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Jobs\SendBroadcastJob;
+use App\Models\BroadcastSeries;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\Role;
@@ -22,6 +24,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -427,6 +430,144 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
         $this->assertSame(2, $creditRecord->refresh()->remaining_credits);
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function scheduleTypes(): array
+    {
+        return [
+            'now' => ['now'],
+            'later' => ['later'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function sendData(array $overrides = []): array
+    {
+        return array_merge([
+            'template_id' => $this->template->id,
+            'variables' => [],
+            'schedule_type' => 'now',
+            'scheduled_at' => null,
+            'filters' => [],
+        ], $overrides);
+    }
+
+    #[Test]
+    #[DataProvider('scheduleTypes')]
+    public function it_gates_both_send_modes_with_the_tenant_allowance(string $scheduleType): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 1,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::SCHEDULED,
+        ]);
+
+        $data = $this->sendData([
+            'schedule_type' => $scheduleType,
+            'scheduled_at' => $scheduleType === 'later' ? now()->addDay()->toDateTimeString() : null,
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($data, $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the tenant allowance.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('Daily broadcast limit reached', $exception->getMessage());
+            $this->assertStringContainsString('maximum of 1 broadcasts per day', $exception->getMessage());
+        }
+
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
+    public function it_blocks_a_meta_send_whose_audience_exceeds_the_remaining_recipient_budget(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA->value,
+            'broadcast_daily_limit' => 2,
+            'broadcast_cooldown_minutes' => 0,
+            'broadcast_limit_source' => 'meta',
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the recipient budget.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('24-hour recipient budget', $exception->getMessage());
+            $this->assertStringContainsString('2 more recipient(s)', $exception->getMessage());
+            $this->assertStringContainsString('needs 5', $exception->getMessage());
+        }
+
+        $this->assertSame(0, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
+    #[DataProvider('scheduleTypes')]
+    public function it_gates_both_send_modes_with_the_tenant_cooldown(string $scheduleType): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 30,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $data = $this->sendData([
+            'schedule_type' => $scheduleType,
+            'scheduled_at' => $scheduleType === 'later' ? now()->addDay()->toDateTimeString() : null,
+        ]);
+
+        try {
+            $this->orchestrator->createAndDispatch($data, $this->gym->id, []);
+            $this->fail('Expected the send to be blocked by the tenant cooldown.');
+        } catch (Exception $exception) {
+            $this->assertStringContainsString('Please wait', $exception->getMessage());
+            $this->assertStringContainsString('Minimum gap is 30 minutes', $exception->getMessage());
+        }
+
+        $this->assertSame(1, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
+    #[Test]
+    public function it_allows_a_send_once_the_tenant_cooldown_has_elapsed(): void
+    {
+        Queue::fake();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_cooldown_minutes' => 5,
+        ]);
+
+        WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'created_at' => now()->subMinutes(10),
+        ]);
+
+        $broadcast = $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+
+        $this->assertInstanceOf(WhatsAppBroadcast::class, $broadcast);
+        $this->assertSame(2, WhatsAppBroadcast::query()->where('gym_id', $this->gym->id)->count());
+    }
+
     #[Test]
     public function it_dispatches_job_without_skip_credit_deduction_flag_for_self_managed_account(): void
     {
@@ -450,5 +591,39 @@ final class WhatsAppBroadcastOrchestratorTest extends TestCase
         Queue::assertPushed(function (SendBroadcastJob $job): bool {
             return $job->skipCreditDeduction === false;
         });
+    }
+
+    #[Test]
+    public function it_links_a_series_context_run_without_changing_the_direct_send(): void
+    {
+        Queue::fake();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO->value,
+            'broadcast_daily_limit' => 100,
+            'broadcast_cooldown_minutes' => 0,
+        ]);
+
+        $series = BroadcastSeries::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $this->template->id,
+        ]);
+
+        $broadcast = $this->orchestrator->createAndDispatch(
+            $this->sendData(),
+            $this->gym->id,
+            [],
+            ['broadcast_series_id' => $series->id],
+        );
+
+        $this->assertSame($series->id, $broadcast->broadcast_series_id);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SENDING, $broadcast->status);
+        Queue::assertPushed(SendBroadcastJob::class);
+
+        $direct = $this->orchestrator->createAndDispatch($this->sendData(), $this->gym->id, []);
+
+        $this->assertNull($direct->broadcast_series_id);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SENDING, $direct->status);
     }
 }

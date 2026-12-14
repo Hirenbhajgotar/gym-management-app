@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Jobs\SendBroadcastJob;
 use Illuminate\Bus\Batch;
@@ -22,11 +23,13 @@ use Illuminate\Support\Facades\Bus;
  * @property int $id
  * @property int $gym_id
  * @property int $whatsapp_template_id
+ * @property int|null $broadcast_series_id
  * @property string $title
  * @property string|null $description
  * @property array<array-key, mixed>|null $target_filters
  * @property int $target_count
  * @property WhatsAppBroadcastStatusEnum|null $status
+ * @property string|null $skip_reason
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $started_at
  * @property Carbon|null $completed_at
@@ -37,6 +40,7 @@ use Illuminate\Support\Facades\Bus;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Gym $gym
+ * @property-read BroadcastSeries|null $series
  * @property-read Collection<int, WhatsAppBroadcastRecipient> $recipients
  * @property-read int|null $recipients_count
  * @property-read WhatsAppTemplate $template
@@ -74,11 +78,13 @@ class WhatsAppBroadcast extends Model
     protected $fillable = [
         'gym_id',
         'whatsapp_template_id',
+        'broadcast_series_id',
         'title',
         'description',
         'target_filters',
         'target_count',
         'status',
+        'skip_reason',
         'batch_id',
         'scheduled_at',
         'started_at',
@@ -128,6 +134,14 @@ class WhatsAppBroadcast extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(WhatsAppTemplate::class, 'whatsapp_template_id');
+    }
+
+    /**
+     * @return BelongsTo<BroadcastSeries, $this>
+     */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(BroadcastSeries::class, 'broadcast_series_id');
     }
 
     /**
@@ -210,6 +224,19 @@ class WhatsAppBroadcast extends Model
         $this->update([
             'status' => WhatsAppBroadcastStatusEnum::FAILED,
             'completed_at' => null,
+        ]);
+    }
+
+    /**
+     * Record a run that never sent because a gate blocked it. Skipped runs are
+     * non-counting, so no credits are reserved and no refund is required.
+     */
+    public function markAsSkipped(BroadcastRunSkipReasonEnum $reason): void
+    {
+        $this->update([
+            'status' => WhatsAppBroadcastStatusEnum::SKIPPED,
+            'skip_reason' => $reason->value,
+            'completed_at' => now(),
         ]);
     }
 

@@ -106,6 +106,15 @@ class WhatsAppFailureClassifier
     }
 
     /**
+     * Determine if an error is a provider messaging-limit rejection, which is
+     * distinct from short-term throttling and must surface on the run.
+     */
+    public static function isMessagingLimitMessage(string $message): bool
+    {
+        return (bool) preg_match('/\b(?:messaging|message|daily|recipient)\s*(?:limit|allowance|cap)|limit\s*(?:reached|exceeded)|number\s*of\s*messages\b/i', $message);
+    }
+
+    /**
      * Determine if a message/error string indicates a rate limit issue.
      */
     public static function isRateLimitMessage(string $message): bool
