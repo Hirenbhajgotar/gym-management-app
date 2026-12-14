@@ -23,6 +23,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -252,68 +253,70 @@ class BroadcastSeriesResource extends BaseResource
                     ->options(BroadcastSeries::cadenceOptions()),
             ])
             ->actions([
-                ViewAction::make(),
+                ActionGroup::make([
+                    ViewAction::make(),
 
-                Action::make('pause')
-                    ->label('Pause')
-                    ->icon('heroicon-o-pause')
-                    ->color('warning')
-                    ->requiresConfirmation()
-                    ->modalHeading('Pause this series?')
-                    ->modalDescription('Already-created future runs will be cancelled and their credits refunded. The series will not generate new runs until resumed.')
-                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
-                        && $record->isActive())
-                    ->action(function (BroadcastSeries $record): void {
-                        resolve(BroadcastSeriesService::class)->pause($record);
-                        Notification::make()->title('Series paused')->success()->send();
-                    }),
+                    Action::make('pause')
+                        ->label('Pause')
+                        ->icon('heroicon-o-pause')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Pause this series?')
+                        ->modalDescription('Already-created future runs will be cancelled and their credits refunded. The series will not generate new runs until resumed.')
+                        ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                            && $record->isActive())
+                        ->action(function (BroadcastSeries $record): void {
+                            resolve(BroadcastSeriesService::class)->pause($record);
+                            Notification::make()->title('Series paused')->success()->send();
+                        }),
 
-                Action::make('resume')
-                    ->label('Resume')
-                    ->icon('heroicon-o-play')
-                    ->color('success')
-                    ->requiresConfirmation()
-                    ->modalHeading('Resume this series?')
-                    ->modalDescription('Future runs are rebuilt from the current date with the existing audience and template.')
-                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
-                        && $record->status === BroadcastSeriesStatusEnum::PAUSED)
-                    ->action(function (BroadcastSeries $record): void {
-                        $resumed = resolve(BroadcastSeriesService::class)->resume($record);
-                        self::notifyResumeOutcome($resumed);
-                    }),
+                    Action::make('resume')
+                        ->label('Resume')
+                        ->icon('heroicon-o-play')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Resume this series?')
+                        ->modalDescription('Future runs are rebuilt from the current date with the existing audience and template.')
+                        ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                            && $record->status === BroadcastSeriesStatusEnum::PAUSED)
+                        ->action(function (BroadcastSeries $record): void {
+                            $resumed = resolve(BroadcastSeriesService::class)->resume($record);
+                            self::notifyResumeOutcome($resumed);
+                        }),
 
-                Action::make('editTiming')
-                    ->label('Edit timing')
-                    ->icon('heroicon-o-clock')
-                    ->color('primary')
-                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
-                        && in_array($record->status, [
-                            BroadcastSeriesStatusEnum::ACTIVE,
-                            BroadcastSeriesStatusEnum::PAUSED,
-                        ], true))
-                    ->fillForm(fn (BroadcastSeries $record): array => self::timingValues($record))
-                    ->form(self::timingSchema())
-                    ->action(function (BroadcastSeries $record, array $data): void {
-                        resolve(BroadcastSeriesService::class)->editTiming($record, $data);
-                        Notification::make()->title('Series timing updated')->success()->send();
-                    }),
+                    Action::make('editTiming')
+                        ->label('Edit timing')
+                        ->icon('heroicon-o-clock')
+                        ->color('primary')
+                        ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                            && in_array($record->status, [
+                                BroadcastSeriesStatusEnum::ACTIVE,
+                                BroadcastSeriesStatusEnum::PAUSED,
+                            ], true))
+                        ->fillForm(fn (BroadcastSeries $record): array => self::timingValues($record))
+                        ->form(self::timingSchema())
+                        ->action(function (BroadcastSeries $record, array $data): void {
+                            resolve(BroadcastSeriesService::class)->editTiming($record, $data);
+                            Notification::make()->title('Series timing updated')->success()->send();
+                        }),
 
-                Action::make('cancel')
-                    ->label('Cancel series')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading('Cancel this series?')
-                    ->modalDescription('The series is stopped permanently and any scheduled runs are cancelled. This cannot be undone.')
-                    ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
-                        && in_array($record->status, [
-                            BroadcastSeriesStatusEnum::ACTIVE,
-                            BroadcastSeriesStatusEnum::PAUSED,
-                        ], true))
-                    ->action(function (BroadcastSeries $record): void {
-                        resolve(BroadcastSeriesService::class)->cancel($record);
-                        Notification::make()->title('Series cancelled')->success()->send();
-                    }),
+                    Action::make('cancel')
+                        ->label('Cancel series')
+                        ->icon('heroicon-o-x-circle')
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading('Cancel this series?')
+                        ->modalDescription('The series is stopped permanently and any scheduled runs are cancelled. This cannot be undone.')
+                        ->visible(fn (BroadcastSeries $record): bool => self::canManageSeries()
+                            && in_array($record->status, [
+                                BroadcastSeriesStatusEnum::ACTIVE,
+                                BroadcastSeriesStatusEnum::PAUSED,
+                            ], true))
+                        ->action(function (BroadcastSeries $record): void {
+                            resolve(BroadcastSeriesService::class)->cancel($record);
+                            Notification::make()->title('Series cancelled')->success()->send();
+                        }),
+                ]),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No broadcast series yet')
@@ -442,7 +445,11 @@ class BroadcastSeriesResource extends BaseResource
         return array_combine(range(1, $days), range(1, $days));
     }
 
-    private static function formatClockTimes(mixed $state): string
+    /**
+     * Shared formatter for the stored clock-time array, used by both the table
+     * and the detail infolist so absent or malformed values read the same way.
+     */
+    public static function formatClockTimes(mixed $state): string
     {
         if (! is_array($state)) {
             return '—';
