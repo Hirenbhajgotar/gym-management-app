@@ -64,6 +64,14 @@ _Avoid_: target member, selected member, filtered member
 The choice between an audience filter and a hand picked set of members for a broadcast. Switching modes clears the other mode's recipients, filters and exclusions.
 _Avoid_: recipient mode, target mode, selection type
 
+**Broadcast series**:
+A standing instruction to repeat a WhatsApp broadcast on a defined cadence — a frequency, its clock times and an optional end — until it is paused, cancelled or completed. Each occurrence produces a broadcast of its own.
+_Avoid_: recurring schedule, broadcast template, cron job
+
+**Broadcast run**:
+A single actual send of a broadcast, started on its own or produced by a broadcast series. Each run has its own recipients and outcome.
+_Avoid_: occurrence, iteration, send batch
+
 **Delivery status**:
 The provider-reported state of an accepted WhatsApp message: sent, delivered, read, failed or undelivered. It moves forward only, a read receipt implies delivery, and failure ends the sequence.
 _Avoid_: message state, callback status, receipt

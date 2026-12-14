@@ -60,6 +60,8 @@ final class WhatsAppBroadcastStatusEnumTest extends LightweightTestCase
         $this->assertTrue(WhatsAppBroadcastStatusEnum::FAILED->isFinished());
         $this->assertTrue(WhatsAppBroadcastStatusEnum::CANCELLED->isFinished());
 
+        $this->assertTrue(WhatsAppBroadcastStatusEnum::SKIPPED->isFinished());
+
         $this->assertFalse(WhatsAppBroadcastStatusEnum::DRAFT->isFinished());
         $this->assertFalse(WhatsAppBroadcastStatusEnum::SENDING->isFinished());
     }
@@ -70,11 +72,12 @@ final class WhatsAppBroadcastStatusEnumTest extends LightweightTestCase
         $this->assertTrue(WhatsAppBroadcastStatusEnum::DRAFT->isNonCounting());
         $this->assertTrue(WhatsAppBroadcastStatusEnum::CANCELLED->isNonCounting());
         $this->assertTrue(WhatsAppBroadcastStatusEnum::FAILED->isNonCounting());
+        $this->assertTrue(WhatsAppBroadcastStatusEnum::SKIPPED->isNonCounting());
 
         $this->assertFalse(WhatsAppBroadcastStatusEnum::SENDING->isNonCounting());
         $this->assertFalse(WhatsAppBroadcastStatusEnum::COMPLETED->isNonCounting());
         $this->assertFalse(WhatsAppBroadcastStatusEnum::COMPLETED_WITH_ERRORS->isNonCounting());
 
-        $this->assertEquals(['draft', 'cancelled', 'failed'], WhatsAppBroadcastStatusEnum::nonCountingValues());
+        $this->assertEquals(['draft', 'cancelled', 'failed', 'skipped'], WhatsAppBroadcastStatusEnum::nonCountingValues());
     }
 }

@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
+    <div class="space-y-6" data-active-settings-tab="{{ $this->activeSettingsTab }}">
 
         {{-- Main Form --}}
         <form wire:submit="save">

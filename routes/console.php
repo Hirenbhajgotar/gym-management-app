@@ -46,6 +46,13 @@ Schedule::command('whatsapp:process-scheduled')
     ->everyTwoMinutes()
     ->withoutOverlapping();
 
+// Generate scheduled runs for due broadcast series every five minutes. The
+// durable next-run timestamp is the only recurrence state; no delayed jobs.
+Schedule::command('whatsapp:generate-series-runs')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Check for gyms with low WhatsApp credits daily at 8 AM
 Schedule::command('whatsapp:check-low-credits')->dailyAt('08:00');
 
@@ -112,6 +119,14 @@ Schedule::call(function () {
 
 // Sync WABA status twice daily at 3am and 3pm
 Schedule::command('whatsapp:sync-waba-status')->twiceDailyAt(3, 15);
+
+// Sync each Meta WABA tenant's messaging-limit tier into its broadcast
+// allowance. Twilio tenants are never written, and a provider failure keeps
+// the last good allowance.
+Schedule::command('whatsapp:sync-broadcast-limits')
+    ->daily()
+    ->withoutOverlapping()
+    ->onOneServer();
 
 // Import templates for gyms daily at 11:22pm
 Schedule::command('whatsapp:import-templates')

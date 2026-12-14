@@ -17,9 +17,9 @@ declare(strict_types=1);
  * suffix safe.
  *
  * By default the script creates and migrates `gym_app_test_<suffix>` through
- * `app:test-db-fresh` on every run. Pass `--no-reset` (or set
- * `TEST_DB_NO_RESET=1`) to reuse an existing database and skip the reset, which
- * is what a rerun wants: the schema is already there.
+ * `app:test-db-fresh` when the schema is missing, and reuses an already
+ * migrated schema on reruns. Pass `--no-reset` (or set `TEST_DB_NO_RESET=1`)
+ * to skip detection and force reuse.
  *
  * `tests/TestCase.php` then honours `DB_TEST_DATABASE` for the run.
  */
@@ -47,16 +47,46 @@ $args = array_values(array_filter(
     static fn (string $arg): bool => $arg !== '--',
 ));
 
-$noReset = getenv('TEST_DB_NO_RESET') === '1' || in_array('--no-reset', $args, true);
+$forcedReuse = getenv('TEST_DB_NO_RESET') === '1' || in_array('--no-reset', $args, true);
+$reuseSchema = $forcedReuse;
 $args = array_values(array_filter(
     $args,
     static fn (string $arg): bool => $arg !== '--no-reset',
 ));
 
+if (! $reuseSchema) {
+    $host = (string) (getenv('DB_HOST') ?: 'db');
+    $port = (string) (getenv('DB_PORT') ?: '3306');
+    $username = (string) (getenv('DB_USERNAME') ?: 'root');
+    $password = (string) (getenv('DB_PASSWORD') ?: '');
+
+    try {
+        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
+        $connection = new PDO($dsn, $username, $password, [
+            PDO::ATTR_TIMEOUT => 2,
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+        $table = $connection->query("SHOW TABLES LIKE 'migrations'");
+        $migrationFiles = glob($root . DIRECTORY_SEPARATOR . 'database' . DIRECTORY_SEPARATOR . 'migrations' . DIRECTORY_SEPARATOR . '*.php');
+
+        if ($table !== false && $table->fetchColumn() !== false && is_array($migrationFiles)) {
+            $applied = (int) $connection->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
+
+            if ($applied >= count($migrationFiles)) {
+                $reuseSchema = true;
+            }
+        }
+    } catch (Throwable) {
+        // No reachable, fully migrated schema: fall through to app:test-db-fresh.
+    }
+}
+
 echo "Isolated test database: {$database}\n";
 
-if ($noReset) {
-    echo "Reusing the existing schema (--no-reset).\n";
+if ($reuseSchema) {
+    $reason = $forcedReuse ? 'explicit --no-reset' : 'an existing migrated schema';
+
+    echo "Reusing the existing schema ({$reason}).\n";
 } else {
     $resetCommand = sprintf(
         '%s %s app:test-db-fresh --env=testing --test-database=%s --no-interaction',

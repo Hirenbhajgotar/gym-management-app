@@ -147,13 +147,17 @@
         "guardrails:source-inspection": [
             "php scripts/check-source-inspection-tests.php"
         ],
+        "guardrails:inline-comments": [
+            "php scripts/check-inline-comments.php"
+        ],
         "check": [
             "@lint",
             "@phpstan:dtos",
             "@phpstan:attendance",
             "@phpstan:imports",
             "@guardrails",
-            "@guardrails:source-inspection"
+            "@guardrails:source-inspection",
+            "@guardrails:inline-comments"
         ],
         "hooks:install": [
             "php scripts/install-hooks.php"

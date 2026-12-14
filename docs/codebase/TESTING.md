@@ -10,7 +10,6 @@
 
 ```bash
 # Run all tests (uses test database gym_app_test via phpunit.xml)
-composer run test
 docker-compose exec app composer test
 
 # Run a specific biometric test file or filter by suite
@@ -24,15 +23,20 @@ docker-compose exec app composer test:fresh
 docker-compose exec app composer test:db:reset
 
 # Focused suite with compact output
-composer test:focus -- tests/Feature/WhatsAppBroadcastChunkJobTest.php
+docker-compose exec -T app composer test:focus -- tests/Feature/WhatsAppBroadcastChunkJobTest.php
 
-# Isolated per-worktree database: first run resets and migrates, rerun reuses it
+# Isolated per-worktree database: first run resets and migrates, reruns reuse a fully migrated schema.
+# Worktree runs execute on the Windows host from the worktree; see docs/agents/worktrees.md.
 composer test:isolated -- tests/Feature/Path/ToTest.php
-TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php
+TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php # force reuse, skip detection
 
 # Local quality gate: Pint, PHPStan configs and guardrail scripts
 composer check
 ```
+
+On the primary checkout, run PHPUnit through `docker-compose exec -T app …`. The host PHP loads `.env`'s `DB_HOST=db`, which resolves only inside the Docker network, so a host `composer test*` fails with `getaddrinfo for db failed`. Worktrees are the exception and run `composer test:isolated` on the host (see `docs/agents/worktrees.md`).
+
+**Browser tests (Playwright):** `npx playwright test` runs `playwright-tests/*.spec.ts`. The specs skip unless `PW_BASE_URL`, `PW_ADMIN_EMAIL`, `PW_ADMIN_PASSWORD` and `PW_TENANT_SLUG` are set; CI supplies them from secrets (`.github/workflows/playwright.yml`). For a local run, export those four values against a running app with a seeded tenant. Without credentials, verify scoped styling by rendering the partial in a standalone HTML preview.
 
 ### Database safety
 
