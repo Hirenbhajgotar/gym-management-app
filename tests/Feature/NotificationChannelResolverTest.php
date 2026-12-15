@@ -8,10 +8,13 @@ use App\Enums\NotificationType;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\Gym;
 use App\Models\GymSetting;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppPhoneNumber;
+use App\Models\WhatsAppTemplate;
 use App\Notifications\WhatsAppChannel;
 use App\Services\NotificationChannelResolver;
 use Illuminate\Database\LazyLoadingViolationException;
@@ -33,6 +36,7 @@ class NotificationChannelResolverTest extends TestCase
     {
         $account = WhatsAppAccount::query()->create([
             'gym_id' => $gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
             'twilio_account_sid' => 'ACtest123',
             'twilio_auth_token' => 'test_token',
             'status' => WhatsAppAccountStatusEnum::ACTIVE,
@@ -274,7 +278,30 @@ class NotificationChannelResolverTest extends TestCase
 
         $this->createConfiguredWhatsAppAccount($gym);
 
+        foreach (NotificationChannelResolver::perTypeNotificationSettingKeys() as $key) {
+            if (($settings[$key] ?? false) === true) {
+                $this->createMatchingTemplate($gym, $key);
+            }
+        }
+
         return $gym;
+    }
+
+    private function createMatchingTemplate(Gym $gym, string $name): WhatsAppTemplate
+    {
+        $template = WhatsAppTemplate::query()->create([
+            'gym_id' => $gym->id,
+            'name' => $name,
+            'display_name' => $name,
+            'body' => 'Template body',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        $template->meta_template_id = 'meta_' . fake()->unique()->numerify('##########');
+        $template->save();
+
+        return $template->refresh();
     }
 
     private function saveChannelSetting(Gym $gym, string $key, bool $value): void

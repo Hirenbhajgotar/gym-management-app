@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\DefaultRole;
+use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Pages\GymSettings;
 use App\Models\Gym;
 use App\Models\GymSetting;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
@@ -57,9 +59,28 @@ class GymSettingsTest extends TestCase
                 ['gym_id' => $gym->id, 'key' => $key],
                 ['value' => $value, 'type' => 'boolean'],
             );
+
+            $this->createMatchingTemplate($gym, $key);
         }
 
         return $gym;
+    }
+
+    private function createMatchingTemplate(Gym $gym, string $name): WhatsAppTemplate
+    {
+        $template = WhatsAppTemplate::query()->create([
+            'gym_id' => $gym->id,
+            'name' => $name,
+            'display_name' => $name,
+            'body' => 'Template body',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        $template->meta_template_id = 'meta_' . fake()->unique()->numerify('##########');
+        $template->save();
+
+        return $template->refresh();
     }
 
     /**
@@ -253,6 +274,10 @@ class GymSettingsTest extends TestCase
     public function saving_new_notification_toggles_persists_them(): void
     {
         $gym = $this->gymWithPerTypeSettings();
+
+        foreach (['class_reminders', 'welcome_notifications', 'promotional_notifications'] as $key) {
+            $this->createMatchingTemplate($gym, $key);
+        }
 
         Livewire::test(GymSettings::class)
             ->fillForm([

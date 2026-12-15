@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\NotificationType;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\Gym;
 use App\Models\GymMember;
 use App\Models\GymSetting;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppPhoneNumber;
+use App\Models\WhatsAppTemplate;
 use App\Notifications\BirthdayNotification;
 use App\Notifications\WhatsAppChannel;
 use App\Services\GymContextResolver;
@@ -28,6 +32,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
     {
         $account = WhatsAppAccount::query()->create([
             'gym_id' => $gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
             'twilio_account_sid' => 'ACtest123',
             'twilio_auth_token' => 'test_token',
             'status' => WhatsAppAccountStatusEnum::ACTIVE,
@@ -53,6 +58,23 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
             ['gym_id' => $gym->id, 'key' => $key],
             ['value' => $value, 'type' => 'boolean'],
         );
+    }
+
+    private function createApprovedTemplate(Gym $gym, NotificationType $type): WhatsAppTemplate
+    {
+        $template = WhatsAppTemplate::query()->create([
+            'gym_id' => $gym->id,
+            'name' => $type->value,
+            'display_name' => $type->getLabel(),
+            'body' => 'Template body',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+        ]);
+
+        $template->meta_template_id = 'meta_' . fake()->unique()->numerify('##########');
+        $template->save();
+
+        return $template->refresh();
     }
 
     public function test_can_receive_whatsapp_notifications_returns_true_only_for_active_and_allowed_member(): void
@@ -122,6 +144,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
         $this->saveBooleanSetting($gym, 'birthday_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
+        $this->createApprovedTemplate($gym, NotificationType::BIRTHDAY);
 
         $archivedMember = GymMember::factory()->create([
             'gym_id' => $gym->id,
@@ -187,6 +210,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
         $this->saveBooleanSetting($gym, 'birthday_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
+        $this->createApprovedTemplate($gym, NotificationType::BIRTHDAY);
 
         $archivedMember = GymMember::factory()->create([
             'gym_id' => $gym->id,
@@ -210,6 +234,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         $this->saveBooleanSetting($gym, 'email_notifications', false);
         $this->saveBooleanSetting($gym, 'birthday_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
+        $this->createApprovedTemplate($gym, NotificationType::BIRTHDAY);
 
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
