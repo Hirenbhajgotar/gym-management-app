@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Meta;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
 use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
@@ -14,6 +15,7 @@ use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Helpers\WhatsAppFailureClassifier;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\WhatsAppTemplate;
+use App\Services\Support\WhatsAppTemplateStatusMapper;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsAppTemplateService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -225,10 +227,22 @@ class MetaTemplateService implements TemplateManagementInterface
             $response = $this->api->get("/{$template->meta_template_id}");
 
             if (! $response['success']) {
+                if (in_array($response['status'] ?? null, [404, 410], true)) {
+                    resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+                }
+
                 return;
             }
 
-            $rawStatus = $response['data']['status'] ?? 'unknown';
+            $rawStatus = is_string($response['data']['status'] ?? null)
+                ? $response['data']['status']
+                : 'unknown';
+
+            if (WhatsAppTemplateStatusMapper::isDeletionStatus($rawStatus)) {
+                resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                return;
+            }
 
             $newStatus = $this->mapStatus($rawStatus);
 

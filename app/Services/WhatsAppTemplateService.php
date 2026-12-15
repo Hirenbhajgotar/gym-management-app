@@ -15,12 +15,14 @@ use App\Services\Meta\MetaTemplateService;
 use App\Services\Support\TemplateVariableHelper;
 use App\Services\Twilio\TwilioTemplateService;
 use App\Services\WhatsApp\TemplateFieldMapper;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Twilio\Exceptions\RestException;
 use Twilio\Rest\Client;
 
@@ -60,6 +62,14 @@ class WhatsAppTemplateService
 
     public function createTemplate(int $gymId, CreateTemplateData $data): WhatsAppTemplate
     {
+        $availableAfter = TemplateNameCooldown::availableAfter($gymId, $data->name);
+
+        if ($availableAfter !== null) {
+            throw ValidationException::withMessages([
+                'name' => TemplateNameCooldown::message($data->name, $availableAfter),
+            ]);
+        }
+
         $variables = TemplateVariableHelper::extractVariables($data->body);
 
         $template = WhatsAppTemplate::query()->create([

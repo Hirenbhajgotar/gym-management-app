@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
@@ -91,6 +92,18 @@ class ProcessMetaTemplateWebhook implements ShouldBeUnique, ShouldQueue
             Log::warning('ProcessMetaTemplateWebhook: template not found', [
                 'meta_template_id' => $this->metaTemplateId,
                 'gym_id' => $account->gym_id,
+            ]);
+
+            return;
+        }
+
+        if (WhatsAppTemplateStatusMapper::isDeletionStatus($this->event)) {
+            resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+            Log::info('ProcessMetaTemplateWebhook: provider deletion reconciled', [
+                'template_id' => $template->id,
+                'meta_template_id' => $this->metaTemplateId,
+                'event' => $this->event,
             ]);
 
             return;
