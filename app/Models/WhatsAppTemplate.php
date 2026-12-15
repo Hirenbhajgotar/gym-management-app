@@ -323,6 +323,7 @@ class WhatsAppTemplate extends Model
             ->whereNull('deleted_at')
             ->whereNull('gym_id')
             ->isDefault()
+            ->isActive()
             ->get();
     }
 

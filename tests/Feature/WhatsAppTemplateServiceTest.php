@@ -45,11 +45,67 @@ class WhatsAppTemplateServiceTest extends TestCase
 
         $this->assertCount(10, $templates);
 
-        // All should be default and active
         $templates->each(function ($template) {
-            $this->assertTrue($template->is_default);
+            $this->assertSame(WhatsAppTemplateStatusEnum::DRAFT, $template->status);
+            $this->assertSame($this->gym->id, $template->gym_id);
+            $this->assertFalse($template->is_default);
             $this->assertTrue($template->is_active);
         });
+    }
+
+    #[Test]
+    public function default_copy_service_skips_existing_and_soft_deleted_gym_template_names(): void
+    {
+        $existing = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::WELCOME->value,
+            'display_name' => 'Custom Welcome',
+            'body' => 'Custom body',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::BIRTHDAY->value,
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+            'is_default' => false,
+        ]);
+        $deleted->delete();
+
+        $this->templateService->createDefaultTemplates($this->gym->id);
+
+        $existing->refresh();
+        $this->assertSame('Custom Welcome', $existing->display_name);
+        $this->assertSame('Custom body', $existing->body);
+        $this->assertSame(WhatsAppTemplateStatusEnum::APPROVED, $existing->status);
+
+        $this->assertSame(9, WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->count());
+        $this->assertSame(10, WhatsAppTemplate::withTrashed()->where('gym_id', $this->gym->id)->count());
+        $this->assertTrue(WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->exists());
+        $this->assertDatabaseMissing('whatsapp_templates', [
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::BIRTHDAY->value,
+            'deleted_at' => null,
+        ]);
+    }
+
+    #[Test]
+    public function default_copy_service_copies_only_active_default_templates(): void
+    {
+        WhatsAppTemplate::query()
+            ->withoutGlobalScopes()
+            ->whereNull('gym_id')
+            ->where('name', NotificationType::WELCOME->value)
+            ->update(['is_active' => false]);
+
+        $this->templateService->createDefaultTemplates($this->gym->id);
+
+        $this->assertSame(9, WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->count());
+        $this->assertDatabaseMissing('whatsapp_templates', [
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::WELCOME->value,
+        ]);
     }
 
     #[Test]
