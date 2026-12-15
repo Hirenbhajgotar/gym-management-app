@@ -29,7 +29,7 @@ class MetaApiClient
      * @param  string  $method  HTTP method (GET, POST, etc.)
      * @param  string  $endpoint  API endpoint (e.g., '/messages')
      * @param  array  $data  Request payload
-     * @return array{success: bool, data?: array, error?: string}
+     * @return array{success: bool, data?: array, error?: string, status?: int, error_code?: int|null}
      */
     public function makeRequest(string $method, string $endpoint, array $data = [], ?string $token = null): array
     {
@@ -44,6 +44,7 @@ class MetaApiClient
         }
 
         try {
+            /** @var \Illuminate\Http\Client\Response $response */
             $response = Http::withToken($token)
                 ->$method("{$baseUrl}{$endpoint}", $data);
 
@@ -52,7 +53,7 @@ class MetaApiClient
                 $errorBody = (array) ($response->json('error') ?? []);
                 $message = $errorBody['message'] ?? null;
                 $fallbackBody = $response->body();
-                $error = is_string($message) ? $message : (is_string($fallbackBody) ? $fallbackBody : '');
+                $error = is_string($message) ? $message : $fallbackBody;
 
                 $code = $errorBody['code'] ?? null;
                 if (is_int($code)) {
@@ -96,12 +97,16 @@ class MetaApiClient
                 return [
                     'success' => false,
                     'error' => $sanitizedError,
+                    'status' => $response->status(),
+                    'error_code' => is_int($code) ? $code : null,
                 ];
             }
 
+            $data = $response->json();
+
             return [
                 'success' => true,
-                'data' => $response->json(),
+                'data' => is_array($data) ? $data : [],
             ];
         } catch (Throwable $e) {
             $sanitizedMessage = WhatsAppSanitizer::sanitizeError($e->getMessage());
@@ -131,7 +136,7 @@ class MetaApiClient
      *
      * @param  string  $endpoint  API endpoint (e.g., '/phone_number_id')
      * @param  array<string, mixed>  $data  Query parameters
-     * @return array{success: bool, data?: array, error?: string}
+     * @return array{success: bool, data?: array, error?: string, status?: int, error_code?: int|null}
      */
     public function get(string $endpoint, array $data = [], ?string $token = null): array
     {
@@ -143,7 +148,7 @@ class MetaApiClient
      *
      * @param  string  $endpoint  API endpoint (e.g., '/messages')
      * @param  array<string, mixed>  $data  Request payload
-     * @return array{success: bool, data?: array, error?: string}
+     * @return array{success: bool, data?: array, error?: string, status?: int, error_code?: int|null}
      */
     public function post(string $endpoint, array $data = [], ?string $token = null): array
     {

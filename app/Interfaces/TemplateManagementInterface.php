@@ -6,6 +6,7 @@ namespace App\Interfaces;
 
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
+use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Models\WhatsAppTemplate;
 
@@ -45,4 +46,13 @@ interface TemplateManagementInterface
      * @param  int  $gymId  The gym ID
      */
     public function getTemplates(int $gymId): TemplateCollectionResult;
+
+    /**
+     * Permanently delete the provider-side copy of a Gym template.
+     *
+     * Default blueprints and templates without a provider identifier succeed
+     * without contacting the provider. Failures are classified as transient
+     * (retryable) or permanent (stop retrying and notify an administrator).
+     */
+    public function deleteTemplate(WhatsAppTemplate $template): TemplateDeletionResult;
 }

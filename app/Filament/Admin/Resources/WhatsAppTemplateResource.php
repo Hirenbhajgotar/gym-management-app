@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
@@ -48,7 +49,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -71,6 +72,10 @@ class WhatsAppTemplateResource extends BaseResource
     protected static ?string $modelLabel = 'Template';
 
     public const IMMUTABLE_NAME_MESSAGE = 'The internal name cannot be changed once a template is created.';
+
+    public const DELETE_WARNING = 'This permanently deletes the provider template from Meta/Twilio and its name is locked for 30 days. The local template record is soft-deleted immediately and retained for 30 days.';
+
+    public const BULK_DELETE_WARNING = 'This permanently deletes the selected provider templates from Meta/Twilio and their names are locked for 30 days. The local template records are soft-deleted immediately and retained for 30 days.';
 
     /** @var array<int, WhatsAppTemplateStatusEnum> */
     public const EDITABLE_CONTENT_STATUSES = [
@@ -846,6 +851,10 @@ class WhatsAppTemplateResource extends BaseResource
                         ->visible(fn (WhatsAppTemplate $record) => ! $record->is_default && $record->gym_id === static::getTenantKey()),
 
                     DeleteAction::make()
+                        ->modalDescription(self::DELETE_WARNING)
+                        ->using(function (WhatsAppTemplate $record): bool {
+                            return resolve(DeleteTemplateAction::class)($record);
+                        })
                         ->visible(fn (WhatsAppTemplate $record) => ! $record->is_default && $record->gym_id === static::getTenantKey()),
 
                     RestoreAction::make()
@@ -862,7 +871,7 @@ class WhatsAppTemplateResource extends BaseResource
                         ->modalHeading('Submit Drafts for Meta Approval')
                         ->modalDescription('Selected draft templates will be submitted to Meta for review. Only approved templates can be used in broadcasts and automated notifications.')
                         ->modalSubmitActionLabel('Submit Drafts')
-                        ->action(function (EloquentCollection $records): void {
+                        ->action(function (Collection $records): void {
                             $tenantId = static::getTenantKey();
 
                             if ($tenantId === null) {
@@ -871,7 +880,17 @@ class WhatsAppTemplateResource extends BaseResource
 
                             resolve(SubmitDraftTemplatesAction::class)->submitSelection($records, $tenantId);
                         }),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->modalDescription(self::BULK_DELETE_WARNING)
+                        ->using(function (Collection $records): bool {
+                            foreach ($records as $record) {
+                                if ($record instanceof WhatsAppTemplate) {
+                                    resolve(DeleteTemplateAction::class)($record);
+                                }
+                            }
+
+                            return true;
+                        }),
                     RestoreBulkAction::make(),
                 ]),
             ])

@@ -24,7 +24,24 @@ class GymSettingService
         }
 
         foreach ($settings as $key => $value) {
-            GymSetting::query()->updateOrCreate(['gym_id' => $gym->id, 'key' => $key], ['value' => $value, 'type' => gettype($value)]);
+            $this->setSetting($gym->id, $key, $value);
         }
+    }
+
+    public function setSetting(int $gymId, string $key, mixed $value): void
+    {
+        $type = match (true) {
+            is_bool($value) => 'boolean',
+            is_int($value) => 'integer',
+            is_float($value) => 'float',
+            default => gettype($value),
+        };
+
+        $storedValue = is_scalar($value) && ! is_bool($value) ? (string) $value : $value;
+
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gymId, 'key' => $key],
+            ['value' => $storedValue, 'type' => $type],
+        );
     }
 }
