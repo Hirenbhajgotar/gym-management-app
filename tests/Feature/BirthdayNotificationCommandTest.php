@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\GymSetting;
 use App\Notifications\BirthdayNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -40,7 +41,7 @@ class BirthdayNotificationCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
         $member = $this->createMemberWithTodayBirthday($gym);
 
         $this->artisanCommand('notification:send-birthday-notifications')
@@ -53,7 +54,7 @@ class BirthdayNotificationCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
         $member = $this->createMemberWithTodayBirthday($gym);
 
         // Pre-set cache to simulate already sent
@@ -71,7 +72,7 @@ class BirthdayNotificationCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
         $member = $this->createMemberWithTodayBirthday($gym);
 
         $cacheKey = BirthdayNotification::birthdayCacheKey($member->id);
@@ -88,7 +89,7 @@ class BirthdayNotificationCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
         $member1 = $this->createMemberWithTodayBirthday($gym, ['name' => 'Alice']);
         $member2 = $this->createMemberWithTodayBirthday($gym, ['name' => 'Bob']);
 
@@ -103,7 +104,7 @@ class BirthdayNotificationCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
 
         // Member with birthday today
         $this->createMemberWithTodayBirthday($gym);
@@ -123,7 +124,7 @@ class BirthdayNotificationCommandTest extends TestCase
 
     public function test_command_handles_errors_gracefully(): void
     {
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithBirthdayNotifications();
         $this->createMemberWithTodayBirthday($gym);
 
         // Run command - should not throw even if notification fails
@@ -141,5 +142,17 @@ class BirthdayNotificationCommandTest extends TestCase
         assert($result instanceof PendingCommand);
 
         return $result;
+    }
+
+    private function createGymWithBirthdayNotifications(): Gym
+    {
+        $gym = Gym::factory()->create();
+
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => 'birthday_notifications'],
+            ['value' => true, 'type' => 'boolean'],
+        );
+
+        return $gym;
     }
 }

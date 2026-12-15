@@ -182,4 +182,103 @@ class GymSettingsTest extends TestCase
         $this->assertNotNull($stored);
         $this->assertTrue($stored->value);
     }
+
+    #[Test]
+    public function class_welcome_and_promotional_notification_toggles_are_present_in_settings(): void
+    {
+        $this->gymWithPerTypeSettings();
+
+        Livewire::test(GymSettings::class)
+            ->assertFormFieldExists('class_reminders')
+            ->assertFormFieldExists('welcome_notifications')
+            ->assertFormFieldExists('promotional_notifications')
+            ->assertSeeText('Class Reminders')
+            ->assertSeeText('Welcome Notifications')
+            ->assertSeeText('Promotional Notifications');
+    }
+
+    #[Test]
+    public function new_gym_notification_defaults_are_shown_in_settings_form(): void
+    {
+        $this->gymWithPerTypeSettings();
+
+        Livewire::test(GymSettings::class)
+            ->assertFormSet([
+                'class_reminders' => false,
+                'welcome_notifications' => false,
+                'promotional_notifications' => false,
+                'template_status_notifications' => true,
+            ]);
+    }
+
+    #[Test]
+    public function template_status_notification_toggle_is_present_in_settings(): void
+    {
+        $this->gymWithPerTypeSettings();
+
+        Livewire::test(GymSettings::class)
+            ->assertFormFieldExists('template_status_notifications')
+            ->assertSeeText('Template Status Notifications');
+    }
+
+    #[Test]
+    public function template_status_notification_toggle_defaults_to_on_when_no_row_is_stored(): void
+    {
+        $gym = $this->gymWithPerTypeSettings();
+
+        GymSetting::query()
+            ->where('gym_id', $gym->id)
+            ->where('key', 'template_status_notifications')
+            ->delete();
+
+        Livewire::test(GymSettings::class)
+            ->assertFormSet(['template_status_notifications' => true]);
+    }
+
+    #[Test]
+    public function template_status_notification_toggle_reflects_the_stored_value(): void
+    {
+        $gym = $this->gymWithPerTypeSettings();
+
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => 'template_status_notifications'],
+            ['value' => false, 'type' => 'boolean'],
+        );
+
+        Livewire::test(GymSettings::class)
+            ->assertFormSet(['template_status_notifications' => false]);
+    }
+
+    #[Test]
+    public function saving_new_notification_toggles_persists_them(): void
+    {
+        $gym = $this->gymWithPerTypeSettings();
+
+        Livewire::test(GymSettings::class)
+            ->fillForm([
+                'class_reminders' => true,
+                'welcome_notifications' => true,
+                'promotional_notifications' => true,
+                'template_status_notifications' => false,
+            ])
+            ->call('save')
+            ->assertFormSet([
+                'class_reminders' => true,
+                'welcome_notifications' => true,
+                'promotional_notifications' => true,
+                'template_status_notifications' => false,
+            ]);
+
+        foreach ([
+            'class_reminders' => true,
+            'welcome_notifications' => true,
+            'promotional_notifications' => true,
+            'template_status_notifications' => false,
+        ] as $key => $expected) {
+            $stored = GymSetting::query()->where('gym_id', $gym->id)->where('key', $key)->first();
+
+            $this->assertNotNull($stored, "Expected {$key} to be saved.");
+            $this->assertSame($expected, $stored->value, "Expected {$key} to persist as the saved value.");
+        }
+    }
 }

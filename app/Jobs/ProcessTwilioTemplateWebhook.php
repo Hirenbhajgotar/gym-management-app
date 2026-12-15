@@ -9,6 +9,7 @@ use App\Models\WhatsAppTemplate;
 use App\Notifications\WhatsAppTemplateApprovedNotification;
 use App\Notifications\WhatsAppTemplateRejectedNotification;
 use App\Notifications\WhatsAppTemplateStatusChangedNotification;
+use App\Services\NotificationChannelResolver;
 use App\Services\Support\WhatsAppTemplateStatusMapper;
 use Exception;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -153,11 +154,25 @@ class ProcessTwilioTemplateWebhook implements ShouldBeUnique, ShouldQueue
         }
 
         $template->loadMissing('gym');
+        $gym = $template->gym;
 
-        $owner = $template->gym?->owner();
+        if (! $gym) {
+            return;
+        }
+
+        $owner = $gym->owner();
 
         if (! $owner) {
             Log::warning('ProcessTwilioTemplateWebhook: gym owner not found for notification', [
+                'template_id' => $template->id,
+                'gym_id' => $template->gym_id,
+            ]);
+
+            return;
+        }
+
+        if (! NotificationChannelResolver::isTemplateStatusNotificationEnabled($gym)) {
+            Log::info('ProcessTwilioTemplateWebhook: template status notification disabled', [
                 'template_id' => $template->id,
                 'gym_id' => $template->gym_id,
             ]);
