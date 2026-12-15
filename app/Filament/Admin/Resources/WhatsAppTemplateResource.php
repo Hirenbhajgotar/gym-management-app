@@ -51,6 +51,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -65,6 +66,24 @@ class WhatsAppTemplateResource extends BaseResource
     protected static ?string $navigationLabel = 'Templates';
 
     protected static ?string $modelLabel = 'Template';
+
+    public const IMMUTABLE_NAME_MESSAGE = 'The internal name cannot be changed once a template is created.';
+
+    /** @var array<int, WhatsAppTemplateStatusEnum> */
+    public const EDITABLE_CONTENT_STATUSES = [
+        WhatsAppTemplateStatusEnum::DRAFT,
+        WhatsAppTemplateStatusEnum::REJECTED,
+    ];
+
+    /** @var array<int, string> */
+    private const LOCKED_CONTENT_FIELDS = [
+        'body',
+        'display_name',
+        'category',
+        'variable_placeholder',
+        'variables',
+        'variable_count',
+    ];
 
     public function defaultRolePermissions(): array
     {
@@ -222,6 +241,7 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->default(TemplateCategoryEnum::UTILITY)
                             ->live()
+                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->afterStateUpdated(fn (Set $set) => $set('_category_warning_shown', true))
                             ->helperText('Utility templates are for transactional messages (reminders, updates, confirmations). Marketing templates are for promotions and offers.'),
 
@@ -293,20 +313,37 @@ class WhatsAppTemplateResource extends BaseResource
                 // ──────────────────────────────────────────
                 Section::make('Template Details')
                     ->schema([
+                        Placeholder::make('content_read_only_hint')
+                            ->label('')
+                            ->content(function (?WhatsAppTemplate $record): HtmlString {
+                                $hint = static::readOnlyHint($record) ?? '';
+
+                                return new HtmlString(
+                                    '<div id="template-content-read-only-hint" class="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 p-3 text-sm text-amber-700 dark:text-amber-300">'
+                                    . e($hint)
+                                    . '</div>'
+                                );
+                            })
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record) !== null),
+
                         TextInput::make('name')
                             ->required()
                             ->maxLength(255)
                             ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('gym_id', static::getTenantKey()))
                             ->regex('/^[a-z][a-z0-9_]*$/')
                             ->placeholder('e.g., payment_reminder')
-                            ->disabled(fn (Get $get) => filled($get('_default_template')))
+                            ->disabled(fn (Get $get, ?WhatsAppTemplate $record): bool => filled($get('_default_template')) || static::isGymOwned($record))
                             ->dehydrated()
-                            ->helperText('Lowercase, underscores only. e.g., "payment_reminder", "welcome_message". This is the internal name used by WhatsApp API.'),
+                            ->rules([fn (?WhatsAppTemplate $record): Closure => static::immutableNameValidationRule($record)])
+                            ->helperText(fn (?WhatsAppTemplate $record): string => static::isGymOwned($record)
+                                ? 'This internal name is fixed for life because WhatsApp identifies the template by it.'
+                                : 'Lowercase, underscores only. e.g., "payment_reminder", "welcome_message". This is the internal name used by WhatsApp API.'),
 
                         TextInput::make('display_name')
                             ->required()
                             ->maxLength(255)
                             ->placeholder('e.g., Payment Reminder')
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->helperText('A friendly name for easy identification. This is what you\'ll see in the template picker.'),
                     ])
                     ->columns(2),
@@ -322,6 +359,7 @@ class WhatsAppTemplateResource extends BaseResource
                             ->rows(6)
                             ->maxLength(1024)
                             ->live(debounce: 500)
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->rules([
                                 fn (): Closure => function (string $attribute, $value, Closure $fail) {
                                     $valStr = is_scalar($value) ? (string) $value : '';
@@ -373,8 +411,9 @@ class WhatsAppTemplateResource extends BaseResource
                                         </div>
                                     ')),
                             ])
-                            ->schema(function (Get $get) {
+                            ->schema(function (Get $get, ?WhatsAppTemplate $record) {
                                 $body = is_string($get('body')) ? $get('body') : '';
+                                $variablesLocked = static::isContentLocked($record);
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
 
@@ -407,6 +446,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                 ->options(WhatsAppVariableResolver::getGroupedSelectOptions())
                                                 ->default($defaults['source'])
                                                 ->searchable()
+                                                ->disabled($variablesLocked)
                                                 ->live()
                                                 ->afterStateUpdated(function ($state, Set $set) use ($num) {
                                                     if (! $state) {
@@ -424,12 +464,14 @@ class WhatsAppTemplateResource extends BaseResource
                                             TextInput::make('variable_placeholder.' . $num . '.placeholder')
                                                 ->label('Label')
                                                 ->placeholder($defaults['placeholder'])
+                                                ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->helperText('Display name')
                                                 ->columnSpan(1),
                                             TextInput::make('variable_placeholder.' . $num . '.example')
                                                 ->label('Example')
                                                 ->placeholder($defaults['example'])
+                                                ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->helperText('Sample value')
                                                 ->columnSpan(1),
@@ -442,6 +484,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                     'currency' => 'Currency',
                                                 ])
                                                 ->default($defaults['type'])
+                                                ->disabled($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(1),
                                         ]);
@@ -857,6 +900,79 @@ class WhatsAppTemplateResource extends BaseResource
         throw_unless($gymId > 0, RuntimeException::class, 'No tenant context available for provider resolution');
 
         return WhatsAppProviderFactory::create($gymId);
+    }
+
+    public static function isGymOwned(?WhatsAppTemplate $record): bool
+    {
+        return $record !== null && filled($record->gym_id);
+    }
+
+    public static function isContentLocked(?WhatsAppTemplate $record): bool
+    {
+        return static::isGymOwned($record) && ! static::canEditContent($record);
+    }
+
+    public static function canEditContent(?WhatsAppTemplate $record): bool
+    {
+        if ($record === null || ! static::isGymOwned($record)) {
+            return true;
+        }
+
+        return in_array($record->status, static::EDITABLE_CONTENT_STATUSES, true);
+    }
+
+    public static function immutableNameValidationRule(?WhatsAppTemplate $record): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            if ($record === null || ! static::isGymOwned($record) || blank($value)) {
+                return;
+            }
+
+            if (! is_string($value) || $value !== $record->name) {
+                $fail(static::IMMUTABLE_NAME_MESSAGE);
+            }
+        };
+    }
+
+    /**
+     * Enforce the edit contract on the server so a tampered form state cannot
+     * rename a Gym template or change content while Meta owns a copy of it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data): array
+    {
+        if ($record === null || ! static::isGymOwned($record)) {
+            return $data;
+        }
+
+        if (array_key_exists('name', $data) && $data['name'] !== $record->name) {
+            throw ValidationException::withMessages([
+                'name' => static::IMMUTABLE_NAME_MESSAGE,
+            ]);
+        }
+
+        if (! static::canEditContent($record)) {
+            foreach (self::LOCKED_CONTENT_FIELDS as $field) {
+                $data[$field] = $record->getAttribute($field);
+            }
+        }
+
+        return $data;
+    }
+
+    public static function readOnlyHint(?WhatsAppTemplate $record): ?string
+    {
+        if ($record === null || ! static::isContentLocked($record)) {
+            return null;
+        }
+
+        $statusLabel = $record->status?->getLabel() ?? 'this status';
+
+        return 'This template is ' . $statusLabel . '. Template content is read-only while it is '
+            . $statusLabel . ' so your local copy cannot drift from what Meta approved. '
+            . 'Only Draft and Rejected templates can be edited.';
     }
 
     /**
