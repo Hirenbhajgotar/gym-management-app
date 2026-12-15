@@ -13,16 +13,15 @@ class GymSettingService
     public function createDefaultSettings(Gym $gym): void
     {
         $settings = [
-            'email_notifications' => true,
-            'whatsapp_notifications' => true,
-            'birthday_notifications' => true,
-            'payment_reminders' => true,
-            'membership_expiry_notifications' => true,
-            'followup_reminders' => true,
-            'lead_reminders_notifications' => true,
+            NotificationChannelResolver::EMAIL_NOTIFICATIONS_KEY => true,
+            NotificationChannelResolver::WHATSAPP_NOTIFICATIONS_KEY => true,
+            NotificationChannelResolver::TEMPLATE_STATUS_NOTIFICATIONS_KEY => true,
             'enable_low_balance_alerts' => true,
-            NotificationType::BIOMETRIC_CONSENT->value => true,
         ];
+
+        foreach (NotificationType::cases() as $type) {
+            $settings[$type->value] = false;
+        }
 
         foreach ($settings as $key => $value) {
             GymSetting::query()->updateOrCreate(['gym_id' => $gym->id, 'key' => $key], ['value' => $value, 'type' => gettype($value)]);

@@ -7,6 +7,7 @@ namespace Tests\Feature\Console\Commands;
 use App\Console\Commands\SendMembershipExpiryAlerts;
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\GymSetting;
 use App\Notifications\MembershipExpiryNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -43,7 +44,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(7),
@@ -63,7 +64,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today(),
@@ -83,7 +84,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->subDays(3),
@@ -103,7 +104,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(5),
@@ -121,7 +122,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(7),
@@ -147,7 +148,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(7),
@@ -173,7 +174,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     {
         Notification::fake();
 
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
 
         GymMember::factory()->create([
             'gym_id' => $gym->id,
@@ -200,10 +201,22 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
         return $result;
     }
 
+    private function createGymWithExpiryNotifications(): Gym
+    {
+        $gym = Gym::factory()->create();
+
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => 'membership_expiry_notifications'],
+            ['value' => true, 'type' => 'boolean'],
+        );
+
+        return $gym;
+    }
+
     #[Test]
     public function it_returns_failure_when_exception_occurs(): void
     {
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(7),
@@ -224,7 +237,7 @@ final class SendMembershipExpiryAlertsCommandTest extends TestCase
     public function it_notifies_members_with_expired_freeze(): void
     {
         Notification::fake();
-        $gym = Gym::factory()->create();
+        $gym = $this->createGymWithExpiryNotifications();
         $member = GymMember::factory()->create([
             'gym_id' => $gym->id,
             'membership_end' => today()->addDays(7),

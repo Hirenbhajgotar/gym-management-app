@@ -12,6 +12,7 @@ use App\Models\GymSetting;
 use App\Models\Payment;
 use App\Models\WhatsAppAccount;
 use App\Services\InvoiceService;
+use App\Services\NotificationChannelResolver;
 use App\Services\ReportCacheService;
 use App\Services\StaffAttendanceService;
 use App\Services\WhatsApp\BroadcastLimitResolver;
@@ -96,8 +97,13 @@ class GymSettings extends BasePage implements HasActions, HasForms
             ])
             ->all();
 
-        $settings['email_notifications'] = $this->toFormBoolean(
-            $settings['email_notifications'] ?? null,
+        $settings[NotificationChannelResolver::EMAIL_NOTIFICATIONS_KEY] = $this->toFormBoolean(
+            $settings[NotificationChannelResolver::EMAIL_NOTIFICATIONS_KEY] ?? null,
+            default: true,
+        );
+
+        $settings[NotificationChannelResolver::TEMPLATE_STATUS_NOTIFICATIONS_KEY] = $this->toFormBoolean(
+            $settings[NotificationChannelResolver::TEMPLATE_STATUS_NOTIFICATIONS_KEY] ?? null,
             default: true,
         );
 
@@ -288,6 +294,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
                                 'Send reminders for regular attendance',
                             ),
 
+                        Toggle::make(NotificationType::CLASS_REMINDER->value)
+                            ->label(NotificationType::CLASS_REMINDER->getLabel())
+                            ->helperText(NotificationType::CLASS_REMINDER->getDescription()),
+
                         Toggle::make('payment_reminders')
                             ->label('Payment Reminders')
                             ->helperText(
@@ -306,6 +316,14 @@ class GymSettings extends BasePage implements HasActions, HasForms
                                 'Send reminders for pending leads that need attention',
                             ),
 
+                        Toggle::make(NotificationType::WELCOME->value)
+                            ->label(NotificationType::WELCOME->getLabel())
+                            ->helperText(NotificationType::WELCOME->getDescription()),
+
+                        Toggle::make(NotificationType::PROMOTIONAL->value)
+                            ->label(NotificationType::PROMOTIONAL->getLabel())
+                            ->helperText(NotificationType::PROMOTIONAL->getDescription()),
+
                         Toggle::make(NotificationType::BIOMETRIC_CONSENT->value)
                             ->label(NotificationType::BIOMETRIC_CONSENT->getLabel())
                             ->helperText(NotificationType::BIOMETRIC_CONSENT->getDescription()),
@@ -316,6 +334,16 @@ class GymSettings extends BasePage implements HasActions, HasForms
                                 'Require OTP verification for QR code attendance check-in',
                             )
                             ->live(),
+                    ])
+                    ->columns(2),
+
+                Section::make('Template Status Notifications')
+                    ->description('Template approval, rejection and status-change alerts are delivered by email and in-app notification only.')
+                    ->schema([
+                        Toggle::make(NotificationChannelResolver::TEMPLATE_STATUS_NOTIFICATIONS_KEY)
+                            ->label('Template Status Notifications')
+                            ->default(true)
+                            ->helperText('Notify the gym owner when a WhatsApp template is approved, rejected or changes status.'),
                     ])
                     ->columns(2),
             ]);

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
+use App\Services\NotificationChannelResolver;
 use Filament\Notifications\Actions\Action;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Bus\Queueable;
@@ -22,7 +24,14 @@ class WhatsAppTemplateRejectedNotification extends Notification implements Shoul
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        $this->template->loadMissing('gym');
+        $gym = $this->template->gym;
+
+        if (! $gym instanceof Gym) {
+            return ['database'];
+        }
+
+        return NotificationChannelResolver::getTemplateStatusNotificationChannels($gym);
     }
 
     public function toMail(object $notifiable): MailMessage

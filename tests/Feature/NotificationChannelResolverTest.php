@@ -212,6 +212,55 @@ class NotificationChannelResolverTest extends TestCase
         $this->assertContains('mail', $channels);
     }
 
+    public function test_new_gym_has_class_welcome_and_promotional_notifications_disabled(): void
+    {
+        $gym = Gym::factory()->create();
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        foreach ([
+            NotificationType::CLASS_REMINDER,
+            NotificationType::WELCOME,
+            NotificationType::PROMOTIONAL,
+        ] as $type) {
+            $this->assertFalse(
+                NotificationChannelResolver::isNotificationEnabled($gym, $type),
+                "Expected {$type->value} to be disabled for a new gym.",
+            );
+            $this->assertSame([], NotificationChannelResolver::getChannelsForGym($gym, $type));
+        }
+    }
+
+    /**
+     * @return array<string, array{0: NotificationType}>
+     */
+    public static function newPerTypeProvider(): array
+    {
+        return [
+            'class reminders' => [NotificationType::CLASS_REMINDER],
+            'welcome notifications' => [NotificationType::WELCOME],
+            'promotional notifications' => [NotificationType::PROMOTIONAL],
+        ];
+    }
+
+    #[DataProvider('newPerTypeProvider')]
+    public function test_class_welcome_and_promotional_notifications_follow_their_per_type_setting(NotificationType $type): void
+    {
+        $gym = $this->gymWithChannelSettings([
+            'whatsapp_notifications' => true,
+            'email_notifications' => true,
+            $type->value => true,
+        ]);
+
+        $this->assertSame(
+            [WhatsAppChannel::class, 'mail'],
+            NotificationChannelResolver::getChannelsForGym($gym, $type),
+        );
+
+        $this->saveChannelSetting($gym, $type->value, false);
+
+        $this->assertSame([], NotificationChannelResolver::getChannelsForGym($gym, $type));
+    }
+
     /**
      * @param  array<string, bool>  $settings
      */
