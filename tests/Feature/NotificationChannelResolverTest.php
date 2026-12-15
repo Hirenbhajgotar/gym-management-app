@@ -265,6 +265,40 @@ class NotificationChannelResolverTest extends TestCase
         $this->assertSame([], NotificationChannelResolver::getChannelsForGym($gym, $type));
     }
 
+    public function test_per_type_notification_setting_keys_exclude_qr_checkin_otp(): void
+    {
+        $keys = NotificationChannelResolver::perTypeNotificationSettingKeys();
+
+        $this->assertSame(
+            array_map(static fn (NotificationType $type): string => $type->value, NotificationType::cases()),
+            $keys,
+        );
+        $this->assertNotContains('qr_checkin_otp_enabled', $keys);
+    }
+
+    public function test_low_balance_alerts_are_enabled_by_default_when_setting_is_missing(): void
+    {
+        $gym = Gym::factory()->create();
+
+        GymSetting::query()
+            ->where('gym_id', $gym->id)
+            ->where('key', 'enable_low_balance_alerts')
+            ->delete();
+
+        $this->assertTrue(NotificationChannelResolver::areLowBalanceAlertsEnabled($gym));
+    }
+
+    public function test_low_balance_alerts_follow_the_low_balance_setting(): void
+    {
+        $gym = Gym::factory()->create();
+
+        $this->saveChannelSetting($gym, 'enable_low_balance_alerts', false);
+        $this->assertFalse(NotificationChannelResolver::areLowBalanceAlertsEnabled($gym));
+
+        $this->saveChannelSetting($gym, 'enable_low_balance_alerts', true);
+        $this->assertTrue(NotificationChannelResolver::areLowBalanceAlertsEnabled($gym));
+    }
+
     /**
      * @param  array<string, bool>  $settings
      */

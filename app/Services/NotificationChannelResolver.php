@@ -24,6 +24,8 @@ class NotificationChannelResolver
 
     public const TEMPLATE_STATUS_NOTIFICATIONS_KEY = 'template_status_notifications';
 
+    public const LOW_BALANCE_ALERTS_KEY = 'enable_low_balance_alerts';
+
     /**
      * Determine which notification channels to use for a gym.
      *
@@ -168,6 +170,17 @@ class NotificationChannelResolver
         $channels[] = 'database';
 
         return $channels;
+    }
+
+    /**
+     * Owner-facing low-balance email alerts default on and follow their own
+     * setting rather than the per-type notification toggles.
+     */
+    public static function areLowBalanceAlertsEnabled(Gym $gym): bool
+    {
+        $settings = self::getSetting($gym->id);
+
+        return self::settingBool($settings, self::LOW_BALANCE_ALERTS_KEY, true);
     }
 
     /**

@@ -109,6 +109,11 @@ class GymSettings extends BasePage implements HasActions, HasForms
             default: true,
         );
 
+        $settings[NotificationChannelResolver::LOW_BALANCE_ALERTS_KEY] = $this->toFormBoolean(
+            $settings[NotificationChannelResolver::LOW_BALANCE_ALERTS_KEY] ?? null,
+            default: true,
+        );
+
         $account = $gym->whatsAppAccount;
 
         if ($account?->broadcast_daily_limit !== null) {
@@ -297,13 +302,16 @@ class GymSettings extends BasePage implements HasActions, HasForms
                         $this->notificationTypeToggle(NotificationType::PROMOTIONAL, $gym),
 
                         $this->notificationTypeToggle(NotificationType::BIOMETRIC_CONSENT, $gym),
+                    ])
+                    ->columns(2),
 
-                        Toggle::make('qr_checkin_otp_enabled')
-                            ->label('CheckIn/CheckOut OTP')
-                            ->helperText(
-                                'Require OTP verification for QR code attendance check-in',
-                            )
-                            ->live(),
+                Section::make('Low Balance Alerts')
+                    ->description('Owner-facing email alerts when WhatsApp message credits run low.')
+                    ->schema([
+                        Toggle::make(NotificationChannelResolver::LOW_BALANCE_ALERTS_KEY)
+                            ->label('Low Balance Alerts')
+                            ->default(true)
+                            ->helperText('Email the gym owner when WhatsApp message credits fall below the low-balance threshold.'),
                     ])
                     ->columns(2),
 
@@ -472,6 +480,11 @@ class GymSettings extends BasePage implements HasActions, HasForms
                                 'rfid' => 'RFID Card',
                             ])
                             ->default('qr'),
+
+                        Toggle::make('qr_checkin_otp_enabled')
+                            ->label('CheckIn/CheckOut OTP')
+                            ->helperText('Require OTP verification for QR code attendance check-in')
+                            ->live(),
 
                         TextInput::make('max_daily_visits')
                             ->label('Maximum Daily Visits')

@@ -16,7 +16,7 @@ class GymSettingService
             NotificationChannelResolver::EMAIL_NOTIFICATIONS_KEY => true,
             NotificationChannelResolver::WHATSAPP_NOTIFICATIONS_KEY => true,
             NotificationChannelResolver::TEMPLATE_STATUS_NOTIFICATIONS_KEY => true,
-            'enable_low_balance_alerts' => true,
+            NotificationChannelResolver::LOW_BALANCE_ALERTS_KEY => true,
         ];
 
         foreach (NotificationType::cases() as $type) {
