@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
+use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Interfaces\CreditManagementInterface;
 use App\Interfaces\EmbeddedSignupInterface;
@@ -155,6 +156,11 @@ class MetaWhatsAppProvider implements CreditManagementInterface, EmbeddedSignupI
     public function getTemplates(int $gymId): TemplateCollectionResult
     {
         return $this->templates()->getTemplates($gymId);
+    }
+
+    public function deleteTemplate(WhatsAppTemplate $template): TemplateDeletionResult
+    {
+        return $this->templates()->deleteTemplate($template);
     }
 
     // =========================

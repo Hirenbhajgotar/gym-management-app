@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
@@ -111,7 +112,11 @@ class EditWhatsAppTemplate extends EditRecord
                 }),
 
             DeleteAction::make()
-                ->visible(fn () => ! $this->record->is_default && ! $this->record->isApproved()),
+                ->modalDescription(WhatsAppTemplateResource::DELETE_WARNING)
+                ->using(function (WhatsAppTemplate $record): bool {
+                    return resolve(DeleteTemplateAction::class)($record);
+                })
+                ->visible(fn () => ! $this->record->is_default),
         ];
     }
 
