@@ -16,6 +16,14 @@ use Illuminate\Notifications\Notification;
 
 class NotificationChannelResolver
 {
+    public const EMAIL_NOTIFICATIONS_KEY = 'email_notifications';
+
+    public const WHATSAPP_NOTIFICATIONS_KEY = 'whatsapp_notifications';
+
+    public const SMS_NOTIFICATIONS_KEY = 'sms_notifications';
+
+    public const TEMPLATE_STATUS_NOTIFICATIONS_KEY = 'template_status_notifications';
+
     /**
      * Determine which notification channels to use for a gym.
      *
@@ -32,11 +40,11 @@ class NotificationChannelResolver
             ? $notificationType->value
             : $notificationType;
 
-        $emailEnabled = self::settingBool($settings, 'email_notifications', true);
+        $emailEnabled = self::settingBool($settings, self::EMAIL_NOTIFICATIONS_KEY, true);
 
-        $whatsappEnabled = self::settingBool($settings, 'whatsapp_notifications');
+        $whatsappEnabled = self::settingBool($settings, self::WHATSAPP_NOTIFICATIONS_KEY);
 
-        $smsEnabled = self::settingBool($settings, 'sms_notifications');
+        $smsEnabled = self::settingBool($settings, self::SMS_NOTIFICATIONS_KEY);
 
         $notificationTypeEnabled = self::settingBool($settings, $notificationTypeString);
 
@@ -114,6 +122,52 @@ class NotificationChannelResolver
     }
 
     /**
+     * @return list<string>
+     */
+    public static function perTypeNotificationSettingKeys(): array
+    {
+        return array_map(
+            static fn (NotificationType $type): string => $type->value,
+            NotificationType::cases(),
+        );
+    }
+
+    /**
+     * Owner-facing template status notices default on and do not depend on a
+     * WhatsApp template.
+     */
+    public static function isTemplateStatusNotificationEnabled(Gym $gym): bool
+    {
+        $settings = self::getSetting($gym->id);
+
+        return self::settingBool($settings, self::TEMPLATE_STATUS_NOTIFICATIONS_KEY, true);
+    }
+
+    /**
+     * Template status notices are delivered by mail and database only.
+     *
+     * @return list<string>
+     */
+    public static function getTemplateStatusNotificationChannels(Gym $gym): array
+    {
+        $settings = self::getSetting($gym->id);
+
+        if (! self::settingBool($settings, self::TEMPLATE_STATUS_NOTIFICATIONS_KEY, true)) {
+            return [];
+        }
+
+        $channels = [];
+
+        if (self::settingBool($settings, self::EMAIL_NOTIFICATIONS_KEY, true)) {
+            $channels[] = 'mail';
+        }
+
+        $channels[] = 'database';
+
+        return $channels;
+    }
+
+    /**
      * Dual-gate check to determine if biometric consent requests can be sent via WhatsApp for a gym:
      * 1. WhatsApp notifications enabled in tenant settings AND WhatsApp account is active with an active phone number.
      * 2. Biometric consent notifications are not individually switched off.
@@ -143,7 +197,7 @@ class NotificationChannelResolver
      */
     public static function biometricConsentWhatsAppGateFailure(Gym $gym): ?string
     {
-        if (! self::getSettingFlag($gym->id, 'whatsapp_notifications')) {
+        if (! self::getSettingFlag($gym->id, self::WHATSAPP_NOTIFICATIONS_KEY)) {
             return 'WhatsApp notifications are switched off for this gym.';
         }
 

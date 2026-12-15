@@ -120,6 +120,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
     {
         $gym = Gym::factory()->create();
         $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
+        $this->saveBooleanSetting($gym, 'birthday_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
 
         $archivedMember = GymMember::factory()->create([
@@ -184,6 +185,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         $gym = Gym::factory()->create();
         $this->saveBooleanSetting($gym, 'email_notifications', true);
         $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
+        $this->saveBooleanSetting($gym, 'birthday_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
 
         $archivedMember = GymMember::factory()->create([
