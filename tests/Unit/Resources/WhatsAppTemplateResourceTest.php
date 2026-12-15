@@ -181,6 +181,61 @@ class WhatsAppTemplateResourceTest extends TestCase
     }
 
     #[Test]
+    public function approval_submission_eligibility_requires_a_non_deleted_gym_owned_draft(): void
+    {
+        $draft = new WhatsAppTemplate([
+            'gym_id' => 1,
+            'name' => 'draft_template',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+
+        $this->assertTrue($draft->isEligibleForApprovalSubmission());
+
+        foreach ([
+            WhatsAppTemplateStatusEnum::PENDING,
+            WhatsAppTemplateStatusEnum::APPROVED,
+            WhatsAppTemplateStatusEnum::REJECTED,
+            WhatsAppTemplateStatusEnum::DISABLED,
+            WhatsAppTemplateStatusEnum::IN_REVIEW,
+            WhatsAppTemplateStatusEnum::UNSUBMITTED,
+        ] as $status) {
+            $template = new WhatsAppTemplate([
+                'gym_id' => 1,
+                'name' => 'status_template',
+                'status' => $status,
+            ]);
+
+            $this->assertFalse($template->isEligibleForApprovalSubmission());
+        }
+
+        $blueprint = new WhatsAppTemplate([
+            'gym_id' => null,
+            'name' => 'blueprint_template',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+
+        $this->assertFalse($blueprint->isEligibleForApprovalSubmission());
+
+        $gymOwnedDefault = new WhatsAppTemplate([
+            'gym_id' => 1,
+            'name' => 'default_marked_draft',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+        $gymOwnedDefault->is_default = true;
+
+        $this->assertFalse($gymOwnedDefault->isEligibleForApprovalSubmission());
+
+        $deletedDraft = new WhatsAppTemplate([
+            'gym_id' => 1,
+            'name' => 'deleted_draft',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+        $deletedDraft->deleted_at = now();
+
+        $this->assertFalse($deletedDraft->isEligibleForApprovalSubmission());
+    }
+
+    #[Test]
     public function copied_default_templates_are_gym_owned_and_keep_their_name_immutable(): void
     {
         $copy = new WhatsAppTemplate([
