@@ -30,8 +30,13 @@ use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
 use Filament\Tables\Actions\EditAction;
+use Filament\Tables\Actions\ForceDeleteAction;
+use Filament\Tables\Actions\ForceDeleteBulkAction;
+use Filament\Tables\Actions\RestoreAction;
+use Filament\Tables\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -321,6 +326,7 @@ class WhatsAppTemplateResource extends BaseResource
                     ->options(WhatsAppTemplateStatusEnum::class),
                 SelectFilter::make('category')
                     ->options(TemplateCategoryEnum::class),
+                TrashedFilter::make(),
             ])
             ->actions([
                 ActionGroup::make([
@@ -348,6 +354,10 @@ class WhatsAppTemplateResource extends BaseResource
                     EditAction::make(),
 
                     DeleteAction::make(),
+
+                    RestoreAction::make(),
+
+                    ForceDeleteAction::make(),
                 ]),
             ])
             ->bulkActions([
@@ -375,6 +385,8 @@ class WhatsAppTemplateResource extends BaseResource
                                 ->send();
                         }),
                     DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
                 ]),
             ])
             ->defaultSort('created_at', 'desc')

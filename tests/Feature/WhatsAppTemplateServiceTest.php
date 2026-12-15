@@ -43,7 +43,7 @@ class WhatsAppTemplateServiceTest extends TestCase
 
         $templates = WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->get();
 
-        $this->assertCount(9, $templates);
+        $this->assertCount(10, $templates);
 
         // All should be default and active
         $templates->each(function ($template) {
@@ -62,7 +62,7 @@ class WhatsAppTemplateServiceTest extends TestCase
         $this->templateService->createDefaultTemplates($this->gym->id);
         $secondCount = WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->count();
 
-        $this->assertEquals(9, $firstCount);
+        $this->assertEquals(10, $firstCount);
         $this->assertEquals($firstCount, $secondCount);
     }
 
@@ -112,6 +112,35 @@ class WhatsAppTemplateServiceTest extends TestCase
             $this->assertNotNull($template->body);
             $this->assertGreaterThanOrEqual(0, $template->variable_count);
         });
+    }
+
+    #[Test]
+    public function shared_default_query_excludes_soft_deleted_blueprints(): void
+    {
+        $live = $this->createBlueprint('live_blueprint');
+        $deleted = $this->createBlueprint('deleted_blueprint');
+        $deleted->delete();
+
+        $defaults = WhatsAppTemplate::getDefaults();
+
+        $this->assertTrue($defaults->contains('id', $live->id));
+        $this->assertFalse($defaults->contains('id', $deleted->id));
+        $this->assertTrue(WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->exists());
+    }
+
+    #[Test]
+    public function default_copy_service_skips_soft_deleted_blueprints(): void
+    {
+        $deleted = $this->createBlueprint('deleted_blueprint');
+        $deleted->delete();
+
+        $this->templateService->createDefaultTemplates($this->gym->id);
+
+        $this->assertDatabaseMissing('whatsapp_templates', [
+            'gym_id' => $this->gym->id,
+            'name' => 'deleted_blueprint',
+        ]);
+        $this->assertSame(10, WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->count());
     }
 
     // ========== TEMPLATE RETRIEVAL ==========
@@ -247,5 +276,28 @@ class WhatsAppTemplateServiceTest extends TestCase
         $this->templateService->softDeleteTemplate($template);
 
         $this->assertSoftDeleted('whatsapp_templates', ['id' => $template->id]);
+    }
+
+    private function createBlueprint(string $name): WhatsAppTemplate
+    {
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => null,
+            'name' => $name,
+            'display_name' => ucwords(str_replace('_', ' ', $name)),
+            'body' => 'Body for ' . $name,
+            'category' => 'utility',
+            'language' => 'en_US',
+            'variables' => [],
+            'variable_count' => 0,
+            'variable_placeholder' => [],
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $template->is_default = true;
+        $template->save();
+
+        return $template;
     }
 }
