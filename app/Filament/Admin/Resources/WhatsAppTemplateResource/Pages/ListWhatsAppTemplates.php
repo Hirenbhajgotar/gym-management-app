@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Cache;
 class ListWhatsAppTemplates extends ListRecords
 {
     protected static string $resource = WhatsAppTemplateResource::class;
+
+    protected static string $view = 'filament.admin.resources.whatsapp-template-resource.list-whatsapp-templates';
 
     protected function getHeaderActions(): array
     {
@@ -44,10 +47,49 @@ class ListWhatsAppTemplates extends ListRecords
                 ])
                 ->action(fn (array $data) => $this->importDefaultTemplatesAction($data)),
 
+            Action::make('submitAllDrafts')
+                ->label('Submit All Drafts')
+                ->icon('heroicon-o-paper-airplane')
+                ->color('primary')
+                ->visible(fn (): bool => $this->getDraftTemplateCount() > 0)
+                ->requiresConfirmation()
+                ->modalHeading('Submit All Drafts for Meta Approval')
+                ->modalDescription(fn (): string => sprintf(
+                    'This will submit %d draft template(s) to Meta for review. Only approved templates can be used in broadcasts and automated notifications.',
+                    $this->getDraftTemplateCount()
+                ))
+                ->modalSubmitActionLabel('Submit All Drafts')
+                ->action(function (): void {
+                    $tenantId = WhatsAppTemplateResource::getTenantKey();
+
+                    if ($tenantId === null) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Error')
+                            ->body('No gym selected.')
+                            ->send();
+
+                        return;
+                    }
+
+                    resolve(SubmitDraftTemplatesAction::class)->submitAllForGym($tenantId);
+                }),
+
             CreateAction::make()
                 ->label('New Template')
                 ->icon('heroicon-o-plus'),
         ];
+    }
+
+    public function getDraftTemplateCount(): int
+    {
+        $tenantId = WhatsAppTemplateResource::getTenantKey();
+
+        if ($tenantId === null) {
+            return 0;
+        }
+
+        return WhatsAppTemplate::eligibleDraftsForGym($tenantId)->count();
     }
 
     private function importDefaultTemplatesAction(array $data): void
