@@ -76,9 +76,9 @@ class ListWhatsAppTemplates extends ListRecords
 
         $globalDefaults = WhatsAppTemplate::getDefaults();
 
-        $existingNames = WhatsAppTemplate::query()->where('gym_id', $tenant->id)
+        $existingNames = WhatsAppTemplate::withTrashed()->where('gym_id', $tenant->id)
             ->pluck('name')
-            ->toArray();
+            ->all();
 
         $templatesToImport = $globalDefaults->filter(
             fn ($template) => in_array($template->name, $selectedNames)
