@@ -11,7 +11,9 @@ use App\Filament\Admin\WhatsAppSetup\Steps\TwilioAccountStep;
 use App\Filament\Admin\WhatsAppSetup\Steps\TwilioPhoneNumberStep;
 use App\Filament\Admin\WhatsAppSetup\Steps\WabaAccountStep;
 use App\Filament\Admin\WhatsAppSetup\Steps\WelcomeCreditsStep;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Wizard\Step;
+use Illuminate\Contracts\Support\Htmlable;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\WhatsAppSetupPageStub;
 use Tests\WhatsAppSetupTestCase;
@@ -49,6 +51,26 @@ class StepsTest extends WhatsAppSetupTestCase
         foreach ($steps as $step) {
             $this->assertInstanceOf(Step::class, $step);
         }
+    }
+
+    #[Test]
+    public function templates_step_explains_that_imported_templates_need_meta_approval(): void
+    {
+        $page = $this->pageStub(WhatsAppProviderTypeEnum::WABA->value);
+        $step = TemplatesStep::make($page);
+
+        $html = '';
+        foreach ($step->getChildComponents() as $component) {
+            if (! $component instanceof Placeholder) {
+                continue;
+            }
+
+            $content = $component->getContent();
+            $html .= $content instanceof Htmlable ? $content->toHtml() : (string) $content;
+        }
+
+        $this->assertStringContainsString('Imported templates must be submitted to Meta for approval', $html);
+        $this->assertStringContainsString('only approved templates can be used in broadcasts and automated notifications', $html);
     }
 
     #[Test]

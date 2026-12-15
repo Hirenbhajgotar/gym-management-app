@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Resources;
 
 use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
+use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
@@ -34,6 +35,7 @@ use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ActionGroup;
+use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
@@ -629,7 +631,10 @@ class WhatsAppTemplateResource extends BaseResource
 
                 TextColumn::make('status')
                     ->badge()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(fn (WhatsAppTemplate $record): ?string => $record->isEligibleForApprovalSubmission()
+                        ? 'Needs Meta approval — only approved templates can be used in broadcasts and automated notifications.'
+                        : null),
 
                 TextColumn::make('rejection_reason')
                     ->label('Rejection Reason')
@@ -858,6 +863,23 @@ class WhatsAppTemplateResource extends BaseResource
             ])
             ->bulkActions([
                 BulkActionGroup::make([
+                    BulkAction::make('submitDrafts')
+                        ->label('Submit Drafts for Approval')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->color('primary')
+                        ->requiresConfirmation()
+                        ->modalHeading('Submit Drafts for Meta Approval')
+                        ->modalDescription('Selected draft templates will be submitted to Meta for review. Only approved templates can be used in broadcasts and automated notifications.')
+                        ->modalSubmitActionLabel('Submit Drafts')
+                        ->action(function (Collection $records): void {
+                            $tenantId = static::getTenantKey();
+
+                            if ($tenantId === null) {
+                                return;
+                            }
+
+                            resolve(SubmitDraftTemplatesAction::class)->submitSelection($records, $tenantId);
+                        }),
                     DeleteBulkAction::make()
                         ->modalDescription(self::BULK_DELETE_WARNING)
                         ->using(function (Collection $records): bool {

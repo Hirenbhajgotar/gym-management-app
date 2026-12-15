@@ -237,6 +237,14 @@ class WhatsAppTemplate extends Model
         return $this->isApproved() && (bool) $this->is_active;
     }
 
+    public function isEligibleForApprovalSubmission(): bool
+    {
+        return filled($this->gym_id)
+            && ! $this->is_default
+            && ! $this->trashed()
+            && $this->status === WhatsAppTemplateStatusEnum::DRAFT;
+    }
+
     public function markAsApproved(string $twilioSid, string $metaId): void
     {
         $this->status = WhatsAppTemplateStatusEnum::APPROVED;
@@ -325,6 +333,24 @@ class WhatsAppTemplate extends Model
             ->isDefault()
             ->isActive()
             ->get();
+    }
+
+    /**
+     * Non-deleted, gym-owned DRAFT templates that still need Meta approval.
+     *
+     * @return Builder<static>
+     */
+    public static function eligibleDraftsForGym(int $gymId): Builder
+    {
+        return self::query()
+            ->whereNull('deleted_at')
+            ->where('gym_id', $gymId)
+            ->where(function (Builder $query): void {
+                $query->where('is_default', false)
+                    ->orWhereNull('is_default');
+            })
+            ->where('status', WhatsAppTemplateStatusEnum::DRAFT)
+            ->orderBy('id');
     }
 
     public static function isExistsForGym(int $gymId): bool
