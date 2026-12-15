@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\SuperAdmin\Resources;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
@@ -39,6 +40,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 
@@ -353,7 +355,10 @@ class WhatsAppTemplateResource extends BaseResource
 
                     EditAction::make(),
 
-                    DeleteAction::make(),
+                    DeleteAction::make()
+                        ->using(function (WhatsAppTemplate $record): bool {
+                            return resolve(DeleteTemplateAction::class)($record);
+                        }),
 
                     RestoreAction::make(),
 
@@ -384,7 +389,16 @@ class WhatsAppTemplateResource extends BaseResource
                                 ->body("{$totalJobs} template-gym jobs have been dispatched to the queue.")
                                 ->send();
                         }),
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->using(function (Collection $records): bool {
+                            foreach ($records as $record) {
+                                if ($record instanceof WhatsAppTemplate) {
+                                    resolve(DeleteTemplateAction::class)($record);
+                                }
+                            }
+
+                            return true;
+                        }),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                 ]),

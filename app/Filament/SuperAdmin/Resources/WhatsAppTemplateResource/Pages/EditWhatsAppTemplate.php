@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource;
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
+use App\Models\WhatsAppTemplate;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -40,7 +42,10 @@ class EditWhatsAppTemplate extends EditRecord
                         ->body("Template is being pushed to {$gymCount} active gyms in the background.")
                         ->send();
                 }),
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->using(function (WhatsAppTemplate $record): bool {
+                    return resolve(DeleteTemplateAction::class)($record);
+                }),
         ];
     }
 }
