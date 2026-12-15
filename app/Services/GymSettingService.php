@@ -13,6 +13,7 @@ class GymSettingService
     public function createDefaultSettings(Gym $gym): void
     {
         $settings = [
+            'email_notifications' => true,
             'whatsapp_notifications' => true,
             'birthday_notifications' => true,
             'payment_reminders' => true,

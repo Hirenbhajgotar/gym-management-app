@@ -47,6 +47,14 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         return $account;
     }
 
+    private function saveBooleanSetting(Gym $gym, string $key, bool $value): void
+    {
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => $key],
+            ['value' => $value, 'type' => 'boolean'],
+        );
+    }
+
     public function test_can_receive_whatsapp_notifications_returns_true_only_for_active_and_allowed_member(): void
     {
         $activeAllowedMember = GymMember::factory()->make([
@@ -78,12 +86,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
     public function test_notification_channel_resolver_excludes_whatsapp_when_member_is_archived_or_disallowed(): void
     {
         $gym = Gym::factory()->create();
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
+        $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
 
         $activeAllowedMember = GymMember::factory()->create([
@@ -116,12 +119,7 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
     public function test_base_tenant_notification_via_excludes_whatsapp_channel_for_archived_or_disallowed_member(): void
     {
         $gym = Gym::factory()->create();
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
+        $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
 
         $archivedMember = GymMember::factory()->create([
@@ -184,18 +182,8 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
     public function test_email_channel_remains_active_when_whatsapp_is_filtered_for_archived_or_disallowed_member(): void
     {
         $gym = Gym::factory()->create();
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'email_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
+        $this->saveBooleanSetting($gym, 'email_notifications', true);
+        $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
         $this->createConfiguredWhatsAppAccount($gym);
 
         $archivedMember = GymMember::factory()->create([
@@ -207,13 +195,48 @@ class MemberWhatsAppNotificationFilterTest extends TestCase
         $notification = new BirthdayNotification($archivedMember);
         $channels = $notification->via($archivedMember);
 
-        // Mail channel MUST still be present
         $this->assertContains('mail', $channels);
-        // WhatsApp channel MUST NOT be present
         $this->assertNotContains(WhatsAppChannel::class, $channels);
 
-        // Mail representation should still work normally
         $mail = $notification->toMail($archivedMember);
         $this->assertStringContainsString('Happy Birthday', $mail->subject);
+    }
+
+    public function test_email_master_off_suppresses_mail_but_keeps_whatsapp_for_a_member_notification(): void
+    {
+        $gym = Gym::factory()->create();
+        $this->saveBooleanSetting($gym, 'email_notifications', false);
+        $this->saveBooleanSetting($gym, 'birthday_notifications', true);
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        $member = GymMember::factory()->create([
+            'gym_id' => $gym->id,
+            'is_archived' => false,
+            'allow_whatsapp_marketing' => true,
+        ]);
+
+        $notification = new BirthdayNotification($member);
+        $channels = $notification->via($member);
+
+        $this->assertNotContains('mail', $channels);
+        $this->assertContains(WhatsAppChannel::class, $channels);
+    }
+
+    public function test_per_type_off_suppresses_mail_and_whatsapp_for_a_member_notification(): void
+    {
+        $gym = Gym::factory()->create();
+        $this->saveBooleanSetting($gym, 'whatsapp_notifications', true);
+        $this->saveBooleanSetting($gym, 'birthday_notifications', false);
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        $member = GymMember::factory()->create([
+            'gym_id' => $gym->id,
+            'is_archived' => false,
+            'allow_whatsapp_marketing' => true,
+        ]);
+
+        $notification = new BirthdayNotification($member);
+
+        $this->assertSame([], $notification->via($member));
     }
 }
