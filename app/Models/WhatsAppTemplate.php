@@ -307,13 +307,23 @@ class WhatsAppTemplate extends Model
     }
 
     /**
+     * The global Default template blueprints gyms may pick from.
+     *
+     * Tenant global scopes are dropped because Default templates have no gym_id.
+     * Soft-deleted rows are excluded explicitly because dropping global scopes
+     * also drops SoftDeletes.
+     *
      * @return Collection<int, static>
      */
     public static function getDefaults(): Collection
     {
-        // Added withoutGlobalScopes() to get templates where tenant id is null.
         /** @var Collection<int, static> */
-        return self::query()->withoutGlobalScopes()->whereNull('gym_id')->isDefault()->get();
+        return self::query()
+            ->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->whereNull('gym_id')
+            ->isDefault()
+            ->get();
     }
 
     public static function isExistsForGym(int $gymId): bool
