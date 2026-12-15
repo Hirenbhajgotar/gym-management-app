@@ -13,6 +13,7 @@ use App\Models\WhatsAppTemplate;
 use App\Services\Meta\MetaTemplateService;
 use App\Services\WhatsAppTemplateService;
 use Database\Seeders\WhatsAppDefaultTemplatesSeeder;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -260,6 +261,93 @@ class WhatsAppTemplateServiceTest extends TestCase
         $this->assertEquals($this->gym->id, $template->gym_id);
         $this->assertEquals(3, $template->variable_count);
         $this->assertSame(WhatsAppTemplateStatusEnum::DRAFT, $template->status);
+    }
+
+    #[Test]
+    public function create_template_rejects_a_name_deleted_within_the_last_30_days_with_the_available_after_date(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $deletedAt = now()->subDays(5);
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'recently_deleted_name',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $deleted->delete();
+        WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->update(['deleted_at' => $deletedAt]);
+
+        $availableAfter = $deletedAt->copy()->addDays(30)->toDateString();
+
+        try {
+            $this->templateService->createTemplate($this->gym->id, CreateTemplateData::fromArray([
+                'name' => 'recently_deleted_name',
+                'display_name' => 'Reused Name',
+                'body' => 'Hello',
+                'category' => 'utility',
+            ]));
+            $this->fail('A name deleted within the last 30 days must not be reusable yet.');
+        } catch (ValidationException $exception) {
+            $message = implode(' ', $exception->errors()['name'] ?? []);
+            $this->assertStringContainsString($availableAfter, $message);
+        }
+
+        $this->assertSame(0, WhatsAppTemplate::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'recently_deleted_name')
+            ->count());
+    }
+
+    #[Test]
+    public function create_template_reuses_a_name_deleted_more_than_30_days_ago_even_before_cleanup_runs(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+        $deletedAt = now()->subDays(31);
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'expired_cooldown_name',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $deleted->delete();
+        WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->update(['deleted_at' => $deletedAt]);
+
+        $template = $this->templateService->createTemplate($this->gym->id, CreateTemplateData::fromArray([
+            'name' => 'expired_cooldown_name',
+            'display_name' => 'Reused Name',
+            'body' => 'Hello',
+            'category' => 'utility',
+        ]));
+
+        $this->assertSame('expired_cooldown_name', $template->name);
+        $this->assertFalse($template->trashed());
+        $this->assertTrue(WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->exists());
+        $this->assertSame(2, WhatsAppTemplate::withTrashed()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'expired_cooldown_name')
+            ->count());
+    }
+
+    #[Test]
+    public function default_copy_service_still_skips_names_deleted_more_than_30_days_ago(): void
+    {
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::WELCOME->value,
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+            'is_default' => false,
+        ]);
+        $deleted->delete();
+        WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->update(['deleted_at' => now()->subDays(45)]);
+
+        $this->templateService->createDefaultTemplates($this->gym->id);
+
+        $this->assertDatabaseMissing('whatsapp_templates', [
+            'gym_id' => $this->gym->id,
+            'name' => NotificationType::WELCOME->value,
+            'deleted_at' => null,
+        ]);
+        $this->assertSame(9, WhatsAppTemplate::query()->where('gym_id', $this->gym->id)->count());
     }
 
     // ========== TEMPLATE DELETION ==========

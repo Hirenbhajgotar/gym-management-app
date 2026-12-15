@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Twilio;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
 use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
@@ -158,6 +159,12 @@ class TwilioTemplateService implements TemplateManagementInterface
                 ->get("{$this->context->getApiBaseUrlv1()}/Content/{$template->twilio_template_sid}/ApprovalRequests");
 
             if ($response->failed()) {
+                if (in_array($response->status(), [404, 410], true)) {
+                    resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                    return;
+                }
+
                 Log::error('Failed to fetch template approval status', [
                     'template_id' => $template->id,
                     'error' => $response->json('message') ?? $response->body(),
@@ -168,7 +175,14 @@ class TwilioTemplateService implements TemplateManagementInterface
 
             $whatsapp = $response->json('whatsapp', []);
             $rawStatus = $whatsapp['status'] ?? '';
-            $newStatus = WhatsAppTemplateStatusMapper::mapStatus($rawStatus);
+
+            if (is_string($rawStatus) && WhatsAppTemplateStatusMapper::isDeletionStatus($rawStatus)) {
+                resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                return;
+            }
+
+            $newStatus = WhatsAppTemplateStatusMapper::mapStatus((string) $rawStatus);
 
             if (! $newStatus) {
                 return;

@@ -38,7 +38,7 @@ Schedule::command('leads:send-pending-reminders')
     ->withoutOverlapping(1440)
     ->onOneServer();
 
-// Cleanup soft-deleted templates older than 15 days
+// Cleanup soft-deleted templates older than 30 days
 Schedule::command('app:cleanup-whatsapp-templates')->dailyAt('04:00');
 
 // Process scheduled WhatsApp broadcasts every minute

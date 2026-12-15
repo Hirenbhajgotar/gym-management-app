@@ -19,6 +19,7 @@ use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Support\TemplateVariableHelper;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
 use Closure;
 use Filament\Facades\Filament;
@@ -54,7 +55,6 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
@@ -337,12 +337,14 @@ class WhatsAppTemplateResource extends BaseResource
                         TextInput::make('name')
                             ->required()
                             ->maxLength(255)
-                            ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('gym_id', static::getTenantKey()))
                             ->regex('/^[a-z][a-z0-9_]*$/')
                             ->placeholder('e.g., payment_reminder')
                             ->disabled(fn (Get $get, ?WhatsAppTemplate $record): bool => filled($get('_default_template')) || static::isGymOwned($record))
                             ->dehydrated()
-                            ->rules([fn (?WhatsAppTemplate $record): Closure => static::immutableNameValidationRule($record)])
+                            ->rules([
+                                fn (?WhatsAppTemplate $record): Closure => static::nameAvailabilityValidationRule(static::getTenantKey(), $record),
+                                fn (?WhatsAppTemplate $record): Closure => static::immutableNameValidationRule($record),
+                            ])
                             ->helperText(fn (?WhatsAppTemplate $record): string => static::isGymOwned($record)
                                 ? 'This internal name is fixed for life because WhatsApp identifies the template by it.'
                                 : 'Lowercase, underscores only. e.g., "payment_reminder", "welcome_message". This is the internal name used by WhatsApp API.'),
@@ -972,6 +974,33 @@ class WhatsAppTemplateResource extends BaseResource
 
             if (! is_string($value) || $value !== $record->name) {
                 $fail(static::IMMUTABLE_NAME_MESSAGE);
+            }
+        };
+    }
+
+    public static function nameAvailabilityValidationRule(?int $gymId, ?WhatsAppTemplate $record = null): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($gymId, $record): void {
+            if ($gymId === null || ! is_string($value) || blank($value)) {
+                return;
+            }
+
+            $duplicateExists = WhatsAppTemplate::query()
+                ->where('gym_id', $gymId)
+                ->where('name', $value)
+                ->when($record?->exists, fn (Builder $query) => $query->where('id', '!=', $record->getKey()))
+                ->exists();
+
+            if ($duplicateExists) {
+                $fail('The name has already been taken.');
+
+                return;
+            }
+
+            $availableAfter = TemplateNameCooldown::availableAfter($gymId, $value);
+
+            if ($availableAfter !== null) {
+                $fail(TemplateNameCooldown::message($value, $availableAfter));
             }
         };
     }

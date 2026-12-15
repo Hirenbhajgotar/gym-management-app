@@ -232,6 +232,36 @@ class WhatsAppTemplateWebhookTest extends TestCase
     }
 
     #[Test]
+    public function test_webhook_dispatches_provider_deletion_event_job(): void
+    {
+        Queue::fake();
+
+        $response = $this->postSignedPayload([
+            'entry' => [
+                [
+                    'id' => 'test_waba_123',
+                    'changes' => [
+                        [
+                            'field' => 'message_template_status_update',
+                            'value' => [
+                                'event' => 'DELETED',
+                                'message_template_id' => 'test_template_deleted',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $response->assertOk();
+
+        Queue::assertPushed(ProcessMetaTemplateWebhook::class, function (ProcessMetaTemplateWebhook $job): bool {
+            return $job->metaTemplateId === 'test_template_deleted'
+                && $job->event === 'DELETED';
+        });
+    }
+
+    #[Test]
     public function test_webhook_ignores_non_template_status_changes(): void
     {
         Queue::fake();
