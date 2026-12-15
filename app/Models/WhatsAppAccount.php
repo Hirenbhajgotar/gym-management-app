@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Crypt;
  * @property WhatsAppAccountStatusEnum|null $status
  * @property WhatsAppAccountVerificationStatusEnum|null $verification_status
  * @property Carbon|null $waba_status_synced_at
+ * @property Carbon|null $default_templates_imported_at
  * @property string|null $business_name
  * @property string|null $business_email
  * @property string|null $business_description
@@ -116,6 +117,7 @@ class WhatsAppAccount extends Model
         'status',
         'verification_status',
         'waba_status_synced_at',
+        'default_templates_imported_at',
         'business_name',
         'business_email',
         'business_description',
@@ -144,6 +146,7 @@ class WhatsAppAccount extends Model
             'broadcast_daily_limit' => 'integer',
             'broadcast_cooldown_minutes' => 'integer',
             'waba_status_synced_at' => 'datetime',
+            'default_templates_imported_at' => 'datetime',
         ];
     }
 
@@ -228,6 +231,18 @@ class WhatsAppAccount extends Model
     public function isVerified(): bool
     {
         return $this->verification_status === WhatsAppAccountVerificationStatusEnum::VERIFIED;
+    }
+
+    public function hasImportedDefaultTemplates(): bool
+    {
+        return $this->default_templates_imported_at !== null;
+    }
+
+    public function isEligibleForDefaultTemplateImport(): bool
+    {
+        return $this->isActive()
+            && $this->isVerified()
+            && ! $this->hasImportedDefaultTemplates();
     }
 
     public function isNotVerified(): bool

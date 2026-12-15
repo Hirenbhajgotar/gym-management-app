@@ -28,25 +28,33 @@ class WhatsAppTemplateService
 {
     public function createDefaultTemplates(int $gymId): void
     {
-        $existingNames = WhatsAppTemplate::query()
+        $defaults = WhatsAppTemplate::getDefaults();
+        $existingNames = WhatsAppTemplate::withTrashed()
             ->where('gym_id', $gymId)
             ->pluck('name')
-            ->toArray();
+            ->all();
 
-        $templates = WhatsAppTemplate::getDefaults()->reject(
-            function ($template) use ($existingNames): bool {
-                /** @var WhatsAppTemplate $template */
+        $templates = $defaults->reject(
+            function (WhatsAppTemplate $template) use ($existingNames): bool {
                 return in_array($template->name, $existingNames, true);
             }
         );
 
         foreach ($templates as $template) {
-            $this->createTemplate($gymId, CreateTemplateData::fromArray($template->toArray()));
+            $this->createTemplate($gymId, new CreateTemplateData(
+                name: $template->name,
+                display_name: $template->display_name,
+                body: $template->body ?? '',
+                category: $template->category?->value ?? TemplateCategoryEnum::UTILITY->value,
+                language: $template->language,
+                variable_placeholder: $template->variable_placeholder,
+                is_default: false,
+            ));
         }
 
         Log::info("Default WhatsApp templates created for gym: {$gymId}", [
             'created_count' => $templates->count(),
-            'skipped_count' => WhatsAppTemplate::getDefaults()->count() - $templates->count(),
+            'skipped_count' => $defaults->count() - $templates->count(),
         ]);
     }
 
