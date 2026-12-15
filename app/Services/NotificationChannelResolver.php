@@ -32,24 +32,20 @@ class NotificationChannelResolver
             ? $notificationType->value
             : $notificationType;
 
-        $emailEnabled = self::toBool($settings->get('email_notifications')?->value, true);
+        $emailEnabled = self::settingBool($settings, 'email_notifications', true);
 
-        // Check if WhatsApp notifications are globally enabled for the gym
-        $whatsappEnabled = self::toBool($settings->get('whatsapp_notifications')?->value);
+        $whatsappEnabled = self::settingBool($settings, 'whatsapp_notifications');
 
-        $smsEnabled = self::toBool($settings->get('sms_notifications')?->value);
+        $smsEnabled = self::settingBool($settings, 'sms_notifications');
 
-        // Check if specific notification type is enabled
-        $notificationTypeEnabled = self::toBool($settings->get($notificationTypeString)?->value);
+        $notificationTypeEnabled = self::settingBool($settings, $notificationTypeString);
 
-        // If the specific notification type is disabled, return empty array for notifications completely
         if (! $notificationTypeEnabled && $notificationTypeString !== 'general') {
             return [];
         }
 
         $channels = [];
 
-        // Add channels based on settings
         if ($whatsappEnabled && self::isWhatsAppConfigured($gym)) {
             $canReceive = true;
             if ($notifiable instanceof GymMember) {
@@ -65,7 +61,6 @@ class NotificationChannelResolver
             $channels[] = 'sms';
         }
 
-        // Always include email as primary channel
         if ($emailEnabled) {
             $channels[] = 'mail';
         }
@@ -161,14 +156,41 @@ class NotificationChannelResolver
         }
 
         if (! BiometricConsentTemplateResolver::exists($gym->id)) {
-            // unavailableReason() is total over the predicate exists() just read,
-            // so there is no null arm to cover here: every branch that can be
-            // reached here returns a string. A second fallback message here was
-            // byte-identical to the resolver's own first one and unreachable.
+            /**
+             * unavailableReason() is total over the predicate exists() just read,
+             * so there is no null arm to cover here: every branch that can be
+             * reached here returns a string. A second fallback message here was
+             * byte-identical to the resolver's own first one and unreachable.
+             */
             return (string) BiometricConsentTemplateResolver::unavailableReason($gym->id);
         }
 
         return null;
+    }
+
+    /**
+     * Read one boolean setting from the loaded collection, treating a missing or
+     * blank row as the supplied default.
+     *
+     * The raw stored value is checked before the model accessor because a boolean
+     * row holding SQL NULL reads back through the accessor as false, which would
+     * make an absent/blank email master row indistinguishable from an explicit off.
+     *
+     * @param  Collection<string, GymSetting>  $settings
+     */
+    private static function settingBool(Collection $settings, string $key, bool $default = false): bool
+    {
+        $setting = $settings->get($key);
+
+        if ($setting === null) {
+            return $default;
+        }
+
+        if (blank($setting->getRawOriginal('value'))) {
+            return $default;
+        }
+
+        return self::toBool($setting->value, $default);
     }
 
     /**

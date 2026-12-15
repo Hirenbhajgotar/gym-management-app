@@ -62,17 +62,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
     public const BROADCAST_LIMITS_TAB_ID = 'broadcast_limits';
 
-    private const NOTIFICATION_KEYS = [
-        'membership_expiry_notifications',
-        'birthday_notifications',
-        'attendance_reminders',
-        'payment_reminders',
-        'followup_reminders',
-        'lead_reminders_notifications',
-        'qr_checkin_otp_enabled',
-        NotificationType::BIOMETRIC_CONSENT->value,
-    ];
-
     public function defaultRolePermissions(): array
     {
         return [];
@@ -101,8 +90,16 @@ class GymSettings extends BasePage implements HasActions, HasForms
         }
 
         $settings = GymSetting::query()->where('gym_id', $gym->id)
-            ->pluck('value', 'key')
+            ->get()
+            ->mapWithKeys(fn (GymSetting $setting): array => [
+                (string) $setting->key => $setting->getRawOriginal('value'),
+            ])
             ->all();
+
+        $settings['email_notifications'] = $this->toFormBoolean(
+            $settings['email_notifications'] ?? null,
+            default: true,
+        );
 
         $account = $gym->whatsAppAccount;
 
@@ -114,8 +111,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
             $settings['broadcast_cooldown_minutes'] = $account->broadcast_cooldown_minutes;
         }
 
-        // `fill()` replaces the whole state, so a field default alone does not
-        // survive when the gym has no row for the key yet.
+        /**
+         * `fill()` replaces the whole state, so a field default alone does not
+         * survive when the gym has no row for the key yet.
+         */
         $settings[StaffAttendanceService::PRESENT_DAY_MIN_HOURS_KEY] ??= StaffAttendanceService::DEFAULT_PRESENT_DAY_MIN_HOURS;
 
         $this->form->fill(
@@ -133,6 +132,15 @@ class GymSettings extends BasePage implements HasActions, HasForms
                 })
                 ->all(),
         );
+    }
+
+    private function toFormBoolean(mixed $value, bool $default = false): bool
+    {
+        if (blank($value)) {
+            return $default;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     public function form(Form $form): Form
@@ -239,51 +247,28 @@ class GymSettings extends BasePage implements HasActions, HasForms
                     ])
                     ->columns(1),
 
-                Section::make('Notification Master Switch')
-                    ->description('Enable or disable all WhatsApp notifications at once.')
+                Section::make('Notification Master Switches')
+                    ->description('Channel-level switches. Turning one off stops only that channel; per-type switches below still control each notification type across every channel.')
                     ->schema([
+                        Toggle::make('email_notifications')
+                            ->label('Email Notifications')
+                            ->default(true)
+                            ->helperText('Enable/disable email notifications for all notification types'),
+
                         Toggle::make('whatsapp_notifications')
                             ->label('WhatsApp Notifications')
                             ->default(true)
-                            ->live()
                             ->disabled(! $whatsappConfigured)
-                            ->afterStateUpdated(function (
-                                callable $set,
-                                $state,
-                            ) use ($gym) {
-                                $settings = [];
-                                if ($state && $gym !== null) {
-                                    $settings = GymSetting::query()->where('gym_id', $gym->id)
-                                        ->whereIn('key', self::NOTIFICATION_KEYS)
-                                        ->pluck('value', 'key')
-                                        ->all();
-                                }
-
-                                foreach (self::NOTIFICATION_KEYS as $key) {
-                                    // An absent row means the per-type switch was never
-                                    // configured, so it follows the master switch. Treating
-                                    // it as off force-wrote false for every gym created
-                                    // before the key was seeded, which left the master
-                                    // switch arithmetically unable to enable them.
-                                    // blank() rather than === null because a row holding
-                                    // SQL NULL reads back through the accessor's (string)
-                                    // cast as '', which a strict null check misses and
-                                    // would force-write false over the master switch.
-                                    $stored = $settings[$key] ?? null;
-
-                                    $set($key, $state && (blank($stored) || filter_var($stored, FILTER_VALIDATE_BOOLEAN)));
-                                }
-                            })
                             ->helperText(
                                 $whatsappConfigured
                                 ? 'Enable/disable WhatsApp notifications for all notification types'
-                                : 'Configure your WhatsApp account first to enable notifications',
+                                : 'Configure your WhatsApp account first to enable WhatsApp notifications',
                             ),
                     ])
-                    ->columns(1),
+                    ->columns(2),
 
                 Section::make('Specific Notification Types')
-                    ->description('Enable/disable specific notification types.')
+                    ->description('Each switch controls its notification type across every channel. Turning a type off stops both email and WhatsApp for it.')
                     ->schema([
                         Toggle::make(
                             'membership_expiry_notifications',
@@ -330,7 +315,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
                             ->helperText(
                                 'Require OTP verification for QR code attendance check-in',
                             )
-                            // ->disabled(! $whatsappConfigured)
                             ->live(),
                     ])
                     ->columns(2),
@@ -498,8 +482,10 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
         $this->saveBroadcastLimits($gym, $data);
 
-        // Present-day figures are cached; a changed policy must not leave the
-        // staff overview (or the page built from it) showing the old threshold.
+        /**
+         * Present-day figures are cached; a changed policy must not leave the
+         * staff overview (or the page built from it) showing the old threshold.
+         */
         resolve(ReportCacheService::class)->invalidateStaffAttendanceOverview($gym->id);
 
         Notification::make()

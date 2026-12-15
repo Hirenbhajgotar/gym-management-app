@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\NotificationType;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
@@ -14,6 +15,7 @@ use App\Models\WhatsAppPhoneNumber;
 use App\Notifications\WhatsAppChannel;
 use App\Services\NotificationChannelResolver;
 use Illuminate\Database\LazyLoadingViolationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
 
@@ -54,16 +56,11 @@ class NotificationChannelResolverTest extends TestCase
     {
         $gym = Gym::factory()->create();
 
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
+        $this->saveChannelSetting($gym, 'whatsapp_notifications', true);
 
         $this->createConfiguredWhatsAppAccount($gym);
 
-        // Deliberately not eager-loaded, mirroring the production bug.
+        /** Deliberately not eager-loaded, mirroring the production bug. */
         $channels = NotificationChannelResolver::getChannelsForGym($gym, 'general');
 
         $this->assertContains(WhatsAppChannel::class, $channels);
@@ -74,12 +71,7 @@ class NotificationChannelResolverTest extends TestCase
     {
         $gym = Gym::factory()->create();
 
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => true,
-            'type' => 'boolean',
-        ]);
+        $this->saveChannelSetting($gym, 'whatsapp_notifications', true);
 
         $this->assertFalse(
             NotificationChannelResolver::isWhatsAppConfigured($gym),
@@ -90,12 +82,7 @@ class NotificationChannelResolverTest extends TestCase
     {
         $gym = Gym::factory()->create();
 
-        GymSetting::query()->create([
-            'gym_id' => $gym->id,
-            'key' => 'whatsapp_notifications',
-            'value' => false,
-            'type' => 'boolean',
-        ]);
+        $this->saveChannelSetting($gym, 'whatsapp_notifications', false);
 
         $this->createConfiguredWhatsAppAccount($gym);
 
@@ -111,11 +98,141 @@ class NotificationChannelResolverTest extends TestCase
 
         $this->expectNotToPerformAssertions();
 
-        // Without loadMissing this would throw LazyLoadingViolationException.
+        /** Without loadMissing this would throw LazyLoadingViolationException. */
         try {
             NotificationChannelResolver::isWhatsAppConfigured($gym);
         } catch (LazyLoadingViolationException $e) {
             $this->fail('Lazy loading violation was raised: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * The per-type setting is the whole-type gate: off means no channel at all,
+     * including mail. The masters only decide which of the surviving channels
+     * are available.
+     */
+    public function test_per_type_off_suppresses_every_channel_even_with_both_masters_on(): void
+    {
+        $gym = $this->gymWithChannelSettings([
+            'whatsapp_notifications' => true,
+            'email_notifications' => true,
+            NotificationType::BIRTHDAY->value => false,
+        ]);
+
+        $this->assertSame(
+            [],
+            NotificationChannelResolver::getChannelsForGym($gym, NotificationType::BIRTHDAY),
+        );
+    }
+
+    /**
+     * @param  array<string, bool>  $settings
+     * @param  array<int, string>  $expected
+     */
+    #[DataProvider('channelCombinationProvider')]
+    public function test_channel_combinations(array $settings, array $expected): void
+    {
+        $gym = $this->gymWithChannelSettings($settings);
+
+        $this->assertSame(
+            $expected,
+            NotificationChannelResolver::getChannelsForGym($gym, NotificationType::BIRTHDAY),
+        );
+    }
+
+    /**
+     * @return array<string, array{0: array<string, bool>, 1: array<int, string>}>
+     */
+    public static function channelCombinationProvider(): array
+    {
+        $type = NotificationType::BIRTHDAY->value;
+
+        return [
+            'both masters on' => [
+                ['whatsapp_notifications' => true, 'email_notifications' => true, $type => true],
+                [WhatsAppChannel::class, 'mail'],
+            ],
+            'whatsapp master off keeps mail' => [
+                ['whatsapp_notifications' => false, 'email_notifications' => true, $type => true],
+                ['mail'],
+            ],
+            'email master off keeps whatsapp' => [
+                ['whatsapp_notifications' => true, 'email_notifications' => false, $type => true],
+                [WhatsAppChannel::class],
+            ],
+            'both masters off' => [
+                ['whatsapp_notifications' => false, 'email_notifications' => false, $type => true],
+                [],
+            ],
+            'per type off with both masters on' => [
+                ['whatsapp_notifications' => true, 'email_notifications' => true, $type => false],
+                [],
+            ],
+            'per type off with whatsapp master off' => [
+                ['whatsapp_notifications' => false, 'email_notifications' => true, $type => false],
+                [],
+            ],
+            'per type off with email master off' => [
+                ['whatsapp_notifications' => true, 'email_notifications' => false, $type => false],
+                [],
+            ],
+            'per type off with both masters off' => [
+                ['whatsapp_notifications' => false, 'email_notifications' => false, $type => false],
+                [],
+            ],
+        ];
+    }
+
+    public function test_email_channel_is_available_when_no_email_master_row_is_stored(): void
+    {
+        $gym = Gym::factory()->create();
+
+        GymSetting::query()->where('gym_id', $gym->id)->where('key', 'email_notifications')->delete();
+
+        $this->saveChannelSetting($gym, NotificationType::BIRTHDAY->value, true);
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        $channels = NotificationChannelResolver::getChannelsForGym($gym, NotificationType::BIRTHDAY);
+
+        $this->assertContains('mail', $channels);
+    }
+
+    public function test_email_channel_is_available_when_email_master_value_is_blank(): void
+    {
+        $gym = Gym::factory()->create();
+
+        GymSetting::query()->where('gym_id', $gym->id)->where('key', 'email_notifications')
+            ->update(['value' => null]);
+
+        $this->saveChannelSetting($gym, NotificationType::BIRTHDAY->value, true);
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        $channels = NotificationChannelResolver::getChannelsForGym($gym, NotificationType::BIRTHDAY);
+
+        $this->assertContains('mail', $channels);
+    }
+
+    /**
+     * @param  array<string, bool>  $settings
+     */
+    private function gymWithChannelSettings(array $settings): Gym
+    {
+        $gym = Gym::factory()->create();
+
+        foreach ($settings as $key => $value) {
+            $this->saveChannelSetting($gym, $key, $value);
+        }
+
+        $this->createConfiguredWhatsAppAccount($gym);
+
+        return $gym;
+    }
+
+    private function saveChannelSetting(Gym $gym, string $key, bool $value): void
+    {
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => $key],
+            ['value' => $value, 'type' => 'boolean'],
+        );
     }
 }
