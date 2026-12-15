@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Pages;
 
 use App\Enums\DefaultRole;
 use App\Enums\NotificationType;
+use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Filament\BasePages\BasePage;
 use App\Models\Gym;
 use App\Models\GymSetting;
@@ -31,6 +32,7 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
+use Illuminate\Support\HtmlString;
 
 /**
  * @property Form $form
@@ -276,57 +278,25 @@ class GymSettings extends BasePage implements HasActions, HasForms
                 Section::make('Specific Notification Types')
                     ->description('Each switch controls its notification type across every channel. Turning a type off stops both email and WhatsApp for it.')
                     ->schema([
-                        Toggle::make(
-                            'membership_expiry_notifications',
-                        )
-                            ->label('Membership Expiry Notifications')
-                            ->helperText(
-                                'Send notifications before and after membership expiry',
-                            ),
+                        $this->notificationTypeToggle(NotificationType::MEMBERSHIP_EXPIRY, $gym),
 
-                        Toggle::make('birthday_notifications')
-                            ->label('Birthday Notifications')
-                            ->helperText('Send birthday wishes to members'),
+                        $this->notificationTypeToggle(NotificationType::BIRTHDAY, $gym),
 
-                        Toggle::make('attendance_reminders')
-                            ->label('Attendance Reminders')
-                            ->helperText(
-                                'Send reminders for regular attendance',
-                            ),
+                        $this->notificationTypeToggle(NotificationType::ATTENDANCE_REMINDER, $gym),
 
-                        Toggle::make(NotificationType::CLASS_REMINDER->value)
-                            ->label(NotificationType::CLASS_REMINDER->getLabel())
-                            ->helperText(NotificationType::CLASS_REMINDER->getDescription()),
+                        $this->notificationTypeToggle(NotificationType::CLASS_REMINDER, $gym),
 
-                        Toggle::make('payment_reminders')
-                            ->label('Payment Reminders')
-                            ->helperText(
-                                'Send payment reminders for pending dues',
-                            ),
+                        $this->notificationTypeToggle(NotificationType::PAYMENT_REMINDER, $gym),
 
-                        Toggle::make('followup_reminders')
-                            ->label('Follow-up Reminders')
-                            ->helperText(
-                                'Send follow-up reminders for new leads',
-                            ),
+                        $this->notificationTypeToggle(NotificationType::FOLLOWUP_REMINDER, $gym),
 
-                        Toggle::make('lead_reminders_notifications')
-                            ->label('Lead Reminders')
-                            ->helperText(
-                                'Send reminders for pending leads that need attention',
-                            ),
+                        $this->notificationTypeToggle(NotificationType::LEAD_REMINDER, $gym),
 
-                        Toggle::make(NotificationType::WELCOME->value)
-                            ->label(NotificationType::WELCOME->getLabel())
-                            ->helperText(NotificationType::WELCOME->getDescription()),
+                        $this->notificationTypeToggle(NotificationType::WELCOME, $gym),
 
-                        Toggle::make(NotificationType::PROMOTIONAL->value)
-                            ->label(NotificationType::PROMOTIONAL->getLabel())
-                            ->helperText(NotificationType::PROMOTIONAL->getDescription()),
+                        $this->notificationTypeToggle(NotificationType::PROMOTIONAL, $gym),
 
-                        Toggle::make(NotificationType::BIOMETRIC_CONSENT->value)
-                            ->label(NotificationType::BIOMETRIC_CONSENT->getLabel())
-                            ->helperText(NotificationType::BIOMETRIC_CONSENT->getDescription()),
+                        $this->notificationTypeToggle(NotificationType::BIOMETRIC_CONSENT, $gym),
 
                         Toggle::make('qr_checkin_otp_enabled')
                             ->label('CheckIn/CheckOut OTP')
@@ -347,6 +317,41 @@ class GymSettings extends BasePage implements HasActions, HasForms
                     ])
                     ->columns(2),
             ]);
+    }
+
+    private function notificationTypeToggle(NotificationType $type, ?Gym $gym): Toggle
+    {
+        $toggle = Toggle::make($type->value)
+            ->label($type->getLabel());
+
+        if ($gym === null) {
+            return $toggle->helperText($type->getDescription());
+        }
+
+        $availabilityFailure = NotificationChannelResolver::notificationTemplateAvailabilityFailure($gym, $type);
+
+        if ($availabilityFailure !== null) {
+            return $toggle
+                ->disabled()
+                ->helperText($this->templateAvailabilityHint($availabilityFailure, $gym));
+        }
+
+        $deliveryFailure = NotificationChannelResolver::notificationTemplateDeliveryFailure($gym, $type);
+
+        return $toggle->helperText(
+            $deliveryFailure !== null
+                ? $type->getDescription() . ' ' . $deliveryFailure
+                : $type->getDescription()
+        );
+    }
+
+    private function templateAvailabilityHint(string $reason, Gym $gym): HtmlString
+    {
+        $templatesUrl = e(WhatsAppTemplateResource::getUrl('index', [], false, 'admin', $gym));
+
+        return new HtmlString(
+            e($reason) . ' <a href="' . $templatesUrl . '" class="font-medium underline">Open Templates</a>'
+        );
     }
 
     private function getMembershipTab(): Tab

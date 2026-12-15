@@ -60,7 +60,10 @@ class NotificationChannelResolver
                 $canReceive = $notifiable->canReceiveWhatsappNotifications();
             }
 
-            if ($canReceive) {
+            $templateAvailable = $notificationTypeString === 'general'
+                || NotificationTemplateAvailability::canDeliverViaWhatsApp($gym->id, $notificationTypeString);
+
+            if ($canReceive && $templateAvailable) {
                 $channels[] = WhatsAppChannel::class;
             }
         }
@@ -165,6 +168,61 @@ class NotificationChannelResolver
         $channels[] = 'database';
 
         return $channels;
+    }
+
+    /**
+     * Why the matching Gym template is unavailable for a notification setting,
+     * or null when a non-deleted gym-owned template with the matching name
+     * exists. Drives both the Settings page disabled hint and the send-time
+     * gate through the same predicate.
+     */
+    public static function notificationTemplateAvailabilityFailure(Gym $gym, NotificationType|string $type): ?string
+    {
+        return NotificationTemplateAvailability::unavailableReason($gym->id, $type);
+    }
+
+    /**
+     * Why WhatsApp delivery cannot use the matching Gym template, or null when
+     * it is approved, active and carries the configured provider identifier.
+     */
+    public static function notificationTemplateDeliveryFailure(Gym $gym, NotificationType|string $type): ?string
+    {
+        return NotificationTemplateAvailability::whatsAppUnavailableReason($gym->id, $type);
+    }
+
+    /**
+     * Dual-gate check for sending a per-type notification via WhatsApp:
+     * WhatsApp master, active WhatsApp account, per-type setting, and an
+     * approved, active Gym template carrying the configured provider identifier.
+     *
+     * @see self::notificationWhatsAppGateFailure() for the per-condition reason
+     */
+    public static function canSendNotificationViaWhatsApp(Gym $gym, NotificationType|string $type): bool
+    {
+        return self::notificationWhatsAppGateFailure($gym, $type) === null;
+    }
+
+    /**
+     * The single condition currently holding the WhatsApp channel closed for a
+     * notification type, or null when the channel is available.
+     */
+    public static function notificationWhatsAppGateFailure(Gym $gym, NotificationType|string $type): ?string
+    {
+        $typeValue = $type instanceof NotificationType ? $type->value : $type;
+
+        if (! self::getSettingFlag($gym->id, self::WHATSAPP_NOTIFICATIONS_KEY)) {
+            return 'WhatsApp notifications are switched off for this gym.';
+        }
+
+        if (! self::isWhatsAppConfigured($gym)) {
+            return 'No active WhatsApp account with an active phone number is connected to this gym.';
+        }
+
+        if (! self::getSettingFlag($gym->id, $typeValue)) {
+            return 'This notification type is switched off under Settings > Notifications > WhatsApp Settings > Specific Notification Types.';
+        }
+
+        return self::notificationTemplateDeliveryFailure($gym, $type);
     }
 
     /**
