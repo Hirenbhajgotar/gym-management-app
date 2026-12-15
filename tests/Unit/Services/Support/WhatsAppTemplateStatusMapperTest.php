@@ -100,4 +100,13 @@ class WhatsAppTemplateStatusMapperTest extends TestCase
         $this->assertNull(WhatsAppTemplateStatusMapper::mapStatus(''));
         $this->assertNull(WhatsAppTemplateStatusMapper::mapStatus('random_text'));
     }
+
+    public function test_identifies_deletion_events_for_both_providers(): void
+    {
+        $this->assertTrue(WhatsAppTemplateStatusMapper::isDeletionStatus('DELETED'));
+        $this->assertTrue(WhatsAppTemplateStatusMapper::isDeletionStatus('deleted'));
+        $this->assertTrue(WhatsAppTemplateStatusMapper::isDeletionStatus('PENDING_DELETION'));
+        $this->assertFalse(WhatsAppTemplateStatusMapper::isDeletionStatus('APPROVED'));
+        $this->assertFalse(WhatsAppTemplateStatusMapper::isDeletionStatus('DISABLED'));
+    }
 }

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Jobs;
 
 use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Jobs\DeleteProviderTemplateJob;
 use App\Jobs\ProcessTwilioTemplateWebhook;
 use App\Models\Gym;
+use App\Models\GymSetting;
 use App\Models\WhatsAppTemplate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
@@ -225,5 +228,78 @@ class ProcessTwilioTemplateWebhookTest extends TestCase
         $this->assertEquals(3, $job->tries);
         $this->assertEquals(30, $job->backoff);
         $this->assertEquals(120, $job->timeout);
+    }
+
+    #[Test]
+    public function test_provider_deleted_status_reconciles_soft_delete_and_switches_off_the_matching_setting(): void
+    {
+        Queue::fake();
+
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'payment_reminders',
+            'twilio_template_sid' => 'HXdeleted_444',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $this->setSetting('payment_reminders', true);
+        $this->setSetting('birthday_notifications', true);
+
+        (new ProcessTwilioTemplateWebhook('HXdeleted_444', 'deleted'))->handle();
+
+        $this->assertSoftDeleted('whatsapp_templates', ['id' => $template->id]);
+        $this->assertFalse($this->settingValue('payment_reminders'));
+        $this->assertTrue($this->settingValue('birthday_notifications'));
+        Queue::assertNotPushed(DeleteProviderTemplateJob::class);
+    }
+
+    #[Test]
+    public function test_non_deletion_status_events_keep_their_mapping_and_do_not_switch_off_settings(): void
+    {
+        $approved = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'payment_reminders',
+            'twilio_template_sid' => 'HXstatus_only_approved',
+            'status' => WhatsAppTemplateStatusEnum::PENDING,
+            'is_default' => false,
+        ]);
+        $disabled = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'birthday_notifications',
+            'twilio_template_sid' => 'HXstatus_only_disabled',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $this->setSetting('payment_reminders', true);
+        $this->setSetting('birthday_notifications', true);
+
+        (new ProcessTwilioTemplateWebhook('HXstatus_only_approved', 'approved'))->handle();
+        (new ProcessTwilioTemplateWebhook('HXstatus_only_disabled', 'disabled'))->handle();
+
+        $approved->refresh();
+        $disabled->refresh();
+        $this->assertSame(WhatsAppTemplateStatusEnum::APPROVED, $approved->status);
+        $this->assertSame(WhatsAppTemplateStatusEnum::DISABLED, $disabled->status);
+        $this->assertNotSoftDeleted('whatsapp_templates', ['id' => $approved->id]);
+        $this->assertNotSoftDeleted('whatsapp_templates', ['id' => $disabled->id]);
+        $this->assertTrue($this->settingValue('payment_reminders'));
+        $this->assertTrue($this->settingValue('birthday_notifications'));
+    }
+
+    private function setSetting(string $key, bool $value): void
+    {
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $this->gym->id, 'key' => $key],
+            ['value' => $value, 'type' => 'boolean'],
+        );
+    }
+
+    private function settingValue(string $key): bool
+    {
+        return (bool) GymSetting::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('key', $key)
+            ->firstOrFail()
+            ->value;
     }
 }

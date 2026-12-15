@@ -7,6 +7,7 @@ namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
@@ -74,19 +75,42 @@ class ListWhatsAppTemplates extends ListRecords
             return;
         }
 
-        $globalDefaults = WhatsAppTemplate::getDefaults();
-
-        $existingNames = WhatsAppTemplate::withTrashed()->where('gym_id', $tenant->id)
+        $globalDefaults = WhatsAppTemplate::getDefaults()->keyBy('name');
+        $existingNames = WhatsAppTemplate::query()
+            ->where('gym_id', $tenant->id)
             ->pluck('name')
             ->all();
 
-        $templatesToImport = $globalDefaults->filter(
-            fn ($template) => in_array($template->name, $selectedNames)
-                && ! in_array($template->name, $existingNames)
-        );
+        $templatesToImport = collect();
+        $cooldownBlocked = [];
+        $skippedCount = 0;
+
+        foreach ($selectedNames as $selectedName) {
+            if (! is_string($selectedName) || ! $globalDefaults->has($selectedName)) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            if (in_array($selectedName, $existingNames, true)) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $availableAfter = TemplateNameCooldown::availableAfter((int) $tenant->id, $selectedName);
+
+            if ($availableAfter !== null) {
+                $cooldownBlocked[$selectedName] = $availableAfter->toDateString();
+                $skippedCount++;
+
+                continue;
+            }
+
+            $templatesToImport->push($globalDefaults->get($selectedName));
+        }
 
         $importedCount = $templatesToImport->count();
-        $skippedCount = count($selectedNames) - $importedCount;
 
         if ($templatesToImport->isNotEmpty()) {
             $importData = $templatesToImport->map(fn ($template) => [
@@ -110,13 +134,27 @@ class ListWhatsAppTemplates extends ListRecords
             Cache::forget(WhatsAppTemplate::NAVIGATION_BADGE_CACHE_KEY . $tenant->id);
         }
 
+        if ($cooldownBlocked !== []) {
+            $blockedDescriptions = [];
+
+            foreach ($cooldownBlocked as $name => $availableAfter) {
+                $blockedDescriptions[] = "{$name} (available after {$availableAfter})";
+            }
+
+            Notification::make()
+                ->warning()
+                ->title('Template Name Unavailable')
+                ->body('The following template names are locked for 30 days after deletion: ' . implode(', ', $blockedDescriptions) . '.')
+                ->send();
+        }
+
         if ($importedCount > 0) {
             Notification::make()
                 ->success()
                 ->title('Templates Imported!')
                 ->body("Imported {$importedCount} template(s). Skipped {$skippedCount} existing template(s).")
                 ->send();
-        } else {
+        } elseif ($cooldownBlocked === []) {
             Notification::make()
                 ->info()
                 ->title('No New Templates')

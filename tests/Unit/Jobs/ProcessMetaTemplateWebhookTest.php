@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Jobs;
 
 use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Jobs\DeleteProviderTemplateJob;
 use App\Jobs\ProcessMetaTemplateWebhook;
 use App\Models\Gym;
+use App\Models\GymSetting;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
@@ -112,16 +115,6 @@ class ProcessMetaTemplateWebhookTest extends TestCase
         $template2->refresh();
         $this->assertEquals(WhatsAppTemplateStatusEnum::REJECTED, $template2->status);
 
-        // Test PENDING_DELETION -> PENDING
-        $template3 = WhatsAppTemplate::factory()->create([
-            'gym_id' => $this->gym->id,
-            'meta_template_id' => 'test_pending_deletion',
-            'status' => WhatsAppTemplateStatusEnum::APPROVED,
-        ]);
-        (new ProcessMetaTemplateWebhook('test_waba_123', 'test_pending_deletion', 'PENDING_DELETION', null, 'APPROVED'))->handle();
-        $template3->refresh();
-        $this->assertEquals(WhatsAppTemplateStatusEnum::PENDING, $template3->status);
-
         // Test FLAGGED -> REJECTED
         $template4 = WhatsAppTemplate::factory()->create([
             'gym_id' => $this->gym->id,
@@ -195,5 +188,99 @@ class ProcessMetaTemplateWebhookTest extends TestCase
 
         // Status should remain PENDING
         $this->assertEquals(WhatsAppTemplateStatusEnum::PENDING, $template->status);
+    }
+
+    #[Test]
+    public function test_provider_deletion_event_reconciles_soft_delete_and_switches_off_the_matching_setting(): void
+    {
+        Queue::fake();
+
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'payment_reminders',
+            'meta_template_id' => 'test_deleted_event',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $this->setSetting('payment_reminders', true);
+        $this->setSetting('birthday_notifications', true);
+
+        (new ProcessMetaTemplateWebhook('test_waba_123', 'test_deleted_event', 'DELETED', null, 'APPROVED'))->handle();
+
+        $this->assertSoftDeleted('whatsapp_templates', ['id' => $template->id]);
+        $this->assertFalse($this->settingValue('payment_reminders'));
+        $this->assertTrue($this->settingValue('birthday_notifications'));
+        Queue::assertNotPushed(DeleteProviderTemplateJob::class);
+    }
+
+    #[Test]
+    public function test_pending_deletion_event_also_reconciles_local_deletion(): void
+    {
+        Queue::fake();
+
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'payment_reminders',
+            'meta_template_id' => 'test_pending_deletion_event',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+        ]);
+        $this->setSetting('payment_reminders', true);
+
+        (new ProcessMetaTemplateWebhook('test_waba_123', 'test_pending_deletion_event', 'PENDING_DELETION', null, 'APPROVED'))->handle();
+
+        $this->assertSoftDeleted('whatsapp_templates', ['id' => $template->id]);
+        $this->assertFalse($this->settingValue('payment_reminders'));
+        Queue::assertNotPushed(DeleteProviderTemplateJob::class);
+    }
+
+    #[Test]
+    public function test_non_deletion_status_events_keep_their_mapping_and_do_not_switch_off_settings(): void
+    {
+        $approved = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'payment_reminders',
+            'meta_template_id' => 'test_status_only_approved',
+            'status' => WhatsAppTemplateStatusEnum::PENDING,
+            'is_default' => false,
+        ]);
+        $rejected = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'birthday_notifications',
+            'meta_template_id' => 'test_status_only_rejected',
+            'status' => WhatsAppTemplateStatusEnum::PENDING,
+            'is_default' => false,
+        ]);
+        $this->setSetting('payment_reminders', true);
+        $this->setSetting('birthday_notifications', true);
+
+        (new ProcessMetaTemplateWebhook('test_waba_123', 'test_status_only_approved', 'APPROVED', null, 'PENDING'))->handle();
+        (new ProcessMetaTemplateWebhook('test_waba_123', 'test_status_only_rejected', 'REJECTED', 'Policy violation', 'PENDING'))->handle();
+
+        $approved->refresh();
+        $rejected->refresh();
+        $this->assertSame(WhatsAppTemplateStatusEnum::APPROVED, $approved->status);
+        $this->assertSame(WhatsAppTemplateStatusEnum::REJECTED, $rejected->status);
+        $this->assertNotSoftDeleted('whatsapp_templates', ['id' => $approved->id]);
+        $this->assertNotSoftDeleted('whatsapp_templates', ['id' => $rejected->id]);
+        $this->assertTrue($this->settingValue('payment_reminders'));
+        $this->assertTrue($this->settingValue('birthday_notifications'));
+    }
+
+    private function setSetting(string $key, bool $value): void
+    {
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $this->gym->id, 'key' => $key],
+            ['value' => $value, 'type' => 'boolean'],
+        );
+    }
+
+    private function settingValue(string $key): bool
+    {
+        return (bool) GymSetting::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('key', $key)
+            ->firstOrFail()
+            ->value;
     }
 }

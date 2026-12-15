@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\WhatsAppTemplate;
 use App\Notifications\WhatsAppTemplateApprovedNotification;
@@ -83,6 +84,18 @@ class ProcessTwilioTemplateWebhook implements ShouldBeUnique, ShouldQueue
 
             // Don't retry if template doesn't exist
             $this->delete();
+
+            return;
+        }
+
+        if (WhatsAppTemplateStatusMapper::isDeletionStatus($this->status)) {
+            resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+            Log::info('ProcessTwilioTemplateWebhook: provider deletion reconciled', [
+                'template_id' => $template->id,
+                'content_sid' => $this->contentSid,
+                'status' => $this->status,
+            ]);
 
             return;
         }
