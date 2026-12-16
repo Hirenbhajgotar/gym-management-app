@@ -25,6 +25,12 @@ docker-compose exec app composer test:db:reset
 # Focused suite with compact output
 docker-compose exec -T app composer test:focus -- tests/Feature/WhatsAppBroadcastChunkJobTest.php
 
+# Focused page-scan subset inside the app container (the full scan is the final gate)
+docker-compose exec -T -e PAGE_SCAN_FILTER=QRCodeManager app php artisan test --compact tests/Feature/PageScanSmokeTest.php
+
+# Page scan requires imagick, which the app container has and the host lacks
+docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php
+
 # Isolated per-worktree database: first run resets and migrates, reruns reuse a fully migrated schema.
 # Worktree runs execute on the Windows host from the worktree; see docs/agents/worktrees.md.
 composer test:isolated -- tests/Feature/Path/ToTest.php
@@ -35,6 +41,10 @@ composer check
 ```
 
 On the primary checkout, run PHPUnit through `docker-compose exec -T app …`. The host PHP loads `.env`'s `DB_HOST=db`, which resolves only inside the Docker network, so a host `composer test*` fails with `getaddrinfo for db failed`. Worktrees are the exception and run `composer test:isolated` on the host (see `docs/agents/worktrees.md`).
+
+`tests/Feature/PageScanSmokeTest.php` renders QR pages through `lara-zeus/qr`, which needs `imagick`. The app container installs it and the Windows host does not, so the scan must run in the app container; it fails fast with that instruction on the host. Use `PAGE_SCAN_FILTER` with a label, URL or panel substring (comma-separated for several) for a focused subset; the unfiltered full scan remains the final gate.
+
+After PHP or Blade edits in the dev environment, run `bash scripts/opcache-reset.sh` to clear compiled views, rebuild Filament's cache, reset OPcache (`opcache.validate_timestamps=0` in `docker/php/opcache.ini`) and wait for the app to become ready.
 
 **Browser tests (Playwright):** `npx playwright test` runs `playwright-tests/*.spec.ts`. The specs skip unless `PW_BASE_URL`, `PW_ADMIN_EMAIL`, `PW_ADMIN_PASSWORD` and `PW_TENANT_SLUG` are set; CI supplies them from secrets (`.github/workflows/playwright.yml`). For a local run, export those four values against a running app with a seeded tenant. Without credentials, verify scoped styling by rendering the partial in a standalone HTML preview.
 

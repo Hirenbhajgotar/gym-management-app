@@ -132,7 +132,7 @@ class TemplateLookupTest extends TestCase
         $this->assertSame(
             [],
             TemplateLookup::applyScope(WhatsAppTemplate::query(), $gym->id)->get()->all(),
-            'Global scopes are dropped by this scope, so the soft-delete filter has to be explicit.'
+            'Tenant scopes may be dropped by this scope, but SoftDeletingScope must stay active.'
         );
     }
 

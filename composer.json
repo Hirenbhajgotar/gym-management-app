@@ -53,7 +53,7 @@
         "driftingly/rector-laravel": "^2.5",
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.0",
-        "laravel/boost": "^2.0",
+        "laravel/boost": "^2.1",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.27",
         "laravel/sail": "^1.41",
@@ -150,6 +150,9 @@
         "guardrails:inline-comments": [
             "php scripts/check-inline-comments.php"
         ],
+        "guardrails:soft-delete-scope": [
+            "php scripts/check-soft-delete-scope.php app"
+        ],
         "check": [
             "@lint",
             "@phpstan:dtos",
@@ -157,7 +160,8 @@
             "@phpstan:imports",
             "@guardrails",
             "@guardrails:source-inspection",
-            "@guardrails:inline-comments"
+            "@guardrails:inline-comments",
+            "@guardrails:soft-delete-scope"
         ],
         "hooks:install": [
             "php scripts/install-hooks.php"

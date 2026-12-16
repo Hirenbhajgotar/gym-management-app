@@ -9,17 +9,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Active gyms now import Default WhatsApp templates once, with a backfill command for existing accounts.**
+  - When a WhatsApp account is active and verified, active Default blueprints are copied into the gym as `DRAFT` Gym templates, and a one-time `default_templates_imported_at` marker is set only after a successful import. Re-runs skip any existing name, including a soft-deleted row.
+  - `php artisan whatsapp:backfill-default-templates` reports eligible gyms without changing data; `--execute` imports for existing active and verified accounts using the same marker and skip rules.
+  - Template import jobs now run on the configurable `whatsapp-templates` queue (`TEMPLATES_QUEUE`), and `php artisan app:work-queues` consumes that template queue alongside the default, notifications and broadcast queues.
+  - See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
+- **WhatsApp template list shows drafts awaiting Meta approval and can submit them in bulk.**
+  - The template list displays a banner with the number of draft templates that still need Meta approval, and a `Submit All Drafts` header action with a confirmation dialog stating how many drafts will be submitted.
+  - A `Submit Drafts for Approval` table bulk action submits only the selected eligible drafts. A provider failure is reported per template by display and internal name while the remaining drafts still submit; when nothing is eligible, a warning asks for at least one draft template.
+  - Read-only hints on the edit form explain that content can be edited only while a template is `DRAFT` or `REJECTED`. See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
 - **Broadcast composer now offers two audience modes and a recipient review modal.**
   - `Audience filter` narrows recipients by membership plan, trainer, membership validity and payment status. `Selected members` accepts multiple named members. Switching modes clears the other mode's recipients, filters and exclusions.
   - `View recipients` opens a paginated table with search and per row Remove. A removed member stays excluded until restored or the audience is reset, and the modal shows an empty state when no audience is selected.
   - Sending asks for confirmation with recipients, exclusions, template, schedule and billing, then shows a sent summary with sent, failed and credit counts plus a `Send another` action. See [ADR-0023](docs/adr/adr-0023-broadcast-composer-and-send-flow.md).
 
 ### Changed
+- **Notification settings now gate channels consistently and reflect template availability.**
+  - Each per-type switch controls that notification type across every channel, so turning a type off stops both email and WhatsApp. `WhatsApp Notifications` now gates only the WhatsApp channel, and `Email Notifications` is an explicit master switch that defaults on.
+  - Missing toggles are added for `Class Reminders`, `Welcome Notifications` and `Promotional Notifications`, plus dedicated switches for `Low Balance Alerts` and `Template Status Notifications`. The low-balance alert switch now actually gates low-credit owner notifications, and `CheckIn/CheckOut OTP` moves to Attendance Settings so QR check-in OTP no longer depends on the WhatsApp master.
+  - Template approval, rejection and status-change alerts have their own `Template Status Notifications` toggle, default on, and are delivered by email and in-app notification only.
+  - A per-type setting is available only when the gym has a non-deleted, gym-owned, non-Default template whose name matches the setting key; otherwise the toggle is disabled with the reason and an `Open Templates` link. WhatsApp delivery additionally requires an `APPROVED` template, an active flag (`NULL` counts as active) and a non-empty provider identifier. A data migration switches off stored per-type settings whose template no longer exists; this migration is intentionally irreversible.
+  - See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
+- **Gym template names are now immutable and content edits are limited to `DRAFT` and `REJECTED` templates.**
+  - After creation, `name` cannot be changed in the admin edit form or through `WhatsAppTemplateService::updateTemplate()`; both surfaces enforce the same edit contract because the provider identifies the template by name.
+  - Body, display name and category stay read-only for other statuses, with a hint explaining that the local copy must not drift from what Meta approved. Default blueprints remain SuperAdmin-only to edit.
+  - See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
+- **Deleted Default templates are hidden from gym pickers and can be restored from SuperAdmin.**
+  - Gym-facing import and creation pickers read only non-deleted Default blueprints, so a soft-deleted default no longer appears as importable.
+  - The SuperAdmin template resource now has a `Trashed` filter with single and bulk `Restore`, `Delete` and `Force Delete` actions for blueprints; the admin resource limits restore and delete to gym-owned templates.
+  - See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
+- **Deleting a Gym template now deletes the provider template with queued retries and a 30-day name cooldown.**
+  - Deleting or bulk-deleting a Gym template switches off its matching notification setting, soft-deletes the local row immediately and queues provider deletion with 3 tries and a 60-second backoff. Delete dialogs now warn that provider deletion is permanent and the name is locked for 30 days.
+  - Transient failures retry. Permanent failures such as a disabled Meta template record `provider_deletion_permanent_failure_at` and a reason, stop further retries and notify administrators only once.
+  - `php artisan app:cleanup-whatsapp-templates` now handles templates soft-deleted for 30 days (previously 15), routes deletion by the template's stored provider identifier, sends Meta `DELETE` requests with `name` and `hsm_id` query parameters, treats unresolved other-provider identifiers as permanent failures, and force-deletes locally only after provider success or when no provider identifier exists.
+  - Deletion status reported by Meta and Twilio webhooks or status sync converges on the same deletion path; other status changes do not switch off notification settings.
+  - A deleted template name is rejected for new templates, manual import, SuperAdmin push and provider sync for 30 days. After 30 days the name is reusable even before cleanup runs.
+  - Known issue: cooldown and cleanup boundaries can differ by up to one daily cleanup run, and a permanent provider failure leaves the local row soft-deleted until manual intervention. See [ADR-0025](docs/adr/adr-0025-whatsapp-template-lifecycle-and-notification-gating.md).
 - **Send is gated by quota, cooldown and wallet balance.** The control is disabled until an approved template and at least one recipient are set, when the daily quota or one hour cooldown blocks the gym, or when an app billed wallet cannot cover the audience. Text under the button names the condition that is blocking the send.
 - **Audience, cost and quota now stay together in a summary rail.** App billed gyms see required credits and an INR wallet balance. Self managed gyms see an INR cost estimate and a per message rate. The same figures feed the confirmation modal.
 - **Playwright browser test setup added.** The project now has a Playwright config, example specs and a CI workflow that uploads the HTML report.
 
 ### Fixed
+- **WhatsApp template list header actions now open their modals.** A `<style>` block sat above the page wrapper, so Livewire attached its root to the `<style>` element and left `Import Default Templates` and `Submit All Drafts` outside the component. The styles now live inside the page wrapper, restoring both actions and removing the Alpine table warning.
+- **Soft-deleted Default blueprints no longer return through the default lookup.** `WhatsAppTemplate::getDefaults()` dropped every global scope and re-added `whereNull('deleted_at')` by hand; it now drops only the tenant closure scope and keeps `SoftDeletingScope` active.
 - **Template preview text was unreadable in dark mode.** Filament pages do not load the app's Vite CSS, so arbitrary Tailwind color utilities never reached the browser. The preview and template picker now declare the WhatsApp palette in scoped styles, keeping message text, badges, selected cards and empty states readable in both themes.
 - **Broadcast page spacing and control alignment tightened.** Empty states and template cards have consistent padding, the Send control sits on the left under the form, and View recipients matches the height of the summary card on wider screens.
 

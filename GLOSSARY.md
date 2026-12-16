@@ -75,3 +75,11 @@ _Avoid_: occurrence, iteration, send batch
 **Delivery status**:
 The provider-reported state of an accepted WhatsApp message: sent, delivered, read, failed or undelivered. It moves forward only, a read receipt implies delivery, and failure ends the sequence.
 _Avoid_: message state, callback status, receipt
+
+**Default template**:
+A system-provided WhatsApp message blueprint available to every gym as a starting point; gyms never send it directly and cannot edit it.
+_Avoid_: master template, system template, blueprint
+
+**Gym template**:
+A WhatsApp message template owned by a gym, created from scratch or from a default template, and submitted for Meta approval; it is the only kind used in broadcasts and automated notifications.
+_Avoid_: custom template, copy, imported template

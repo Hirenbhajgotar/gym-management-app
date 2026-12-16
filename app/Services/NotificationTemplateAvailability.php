@@ -10,6 +10,7 @@ use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * Single definition of whether a notification type's matching Gym template
@@ -119,8 +120,7 @@ final class NotificationTemplateAvailability
     private static function gymTemplateQuery(int $gymId, string $name): Builder
     {
         return WhatsAppTemplate::query()
-            ->withoutGlobalScopes()
-            ->whereNull('deleted_at')
+            ->withoutGlobalScopesExcept([SoftDeletingScope::class])
             ->where('gym_id', $gymId)
             ->where('name', $name)
             ->where(function (Builder $query): void {

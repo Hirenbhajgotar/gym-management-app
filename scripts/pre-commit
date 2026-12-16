@@ -14,5 +14,6 @@ app_files=$(printf '%s\n' "$files" | grep -E '^app/' || true)
 
 if [ -n "$app_files" ]; then
     vendor/bin/phpstan analyse -c phpstan-imports.neon --no-progress --memory-limit=1024M $app_files
-    php scripts/check-inline-comments.php $app_files
+    php scripts/check-inline-comments.php --staged
+    php scripts/check-soft-delete-scope.php $app_files
 fi
