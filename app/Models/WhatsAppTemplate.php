@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Carbon;
 
 /**
@@ -322,8 +323,7 @@ class WhatsAppTemplate extends Model
      * The global Default template blueprints gyms may pick from.
      *
      * Tenant global scopes are dropped because Default templates have no gym_id.
-     * Soft-deleted rows are excluded explicitly because dropping global scopes
-     * also drops SoftDeletes.
+     * The SoftDeletes scope is kept so soft-deleted blueprints are excluded.
      *
      * @return Collection<int, static>
      */
@@ -331,8 +331,7 @@ class WhatsAppTemplate extends Model
     {
         /** @var Collection<int, static> */
         return self::query()
-            ->withoutGlobalScopes()
-            ->whereNull('deleted_at')
+            ->withoutGlobalScopesExcept([SoftDeletingScope::class])
             ->whereNull('gym_id')
             ->isDefault()
             ->isActive()

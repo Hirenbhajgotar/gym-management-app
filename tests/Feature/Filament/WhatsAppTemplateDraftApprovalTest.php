@@ -110,6 +110,19 @@ class WhatsAppTemplateDraftApprovalTest extends TestCase
     }
 
     #[Test]
+    public function templates_page_header_actions_live_inside_the_single_livewire_root(): void
+    {
+        $html = Livewire::test(ListWhatsAppTemplates::class)->html();
+
+        $this->assertMatchesRegularExpression(
+            '/^\s*<div\b(?=[^>]*\bwire:id=")[^>]*>/',
+            $html,
+            'The page must have a single root element so the header actions are bound to the Livewire component.',
+        );
+        $this->assertDoesNotMatchRegularExpression('/<style\b[^>]*\bwire:id=/', $html);
+    }
+
+    #[Test]
     public function templates_page_banner_and_submit_all_action_are_hidden_without_eligible_drafts(): void
     {
         $this->createTemplate(WhatsAppTemplateStatusEnum::APPROVED, ['name' => 'approved_one']);

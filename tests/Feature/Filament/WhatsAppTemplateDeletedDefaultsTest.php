@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\WhatsAppTemplate;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Permission;
@@ -97,6 +98,29 @@ class WhatsAppTemplateDeletedDefaultsTest extends TestCase
             'gym_id' => $this->gym->id,
             'name' => 'deleted_blueprint',
         ]);
+    }
+
+    #[Test]
+    public function get_defaults_ignores_tenant_scope_and_excludes_soft_deleted_blueprints(): void
+    {
+        $this->createBlueprint('live_blueprint');
+        $this->createBlueprint('deleted_blueprint', deleted: true);
+
+        $originalGlobalScopes = WhatsAppTemplate::getAllGlobalScopes();
+        $gym = $this->gym;
+        WhatsAppTemplate::addGlobalScope(
+            'test_tenant_scope',
+            fn (Builder $query): Builder => $query->whereBelongsTo($gym),
+        );
+
+        try {
+            $names = WhatsAppTemplate::getDefaults()->pluck('name')->all();
+
+            $this->assertContains('live_blueprint', $names);
+            $this->assertNotContains('deleted_blueprint', $names);
+        } finally {
+            WhatsAppTemplate::setAllGlobalScopes($originalGlobalScopes);
+        }
     }
 
     #[Test]
