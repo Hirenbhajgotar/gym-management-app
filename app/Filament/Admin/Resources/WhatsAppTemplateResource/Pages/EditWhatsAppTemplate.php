@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
+use App\Models\WhatsAppTemplate;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -110,14 +112,26 @@ class EditWhatsAppTemplate extends EditRecord
                 }),
 
             DeleteAction::make()
-                ->visible(fn () => ! $this->record->is_default && ! $this->record->isApproved()),
+                ->modalDescription(WhatsAppTemplateResource::DELETE_WARNING)
+                ->using(function (WhatsAppTemplate $record): bool {
+                    return resolve(DeleteTemplateAction::class)($record);
+                })
+                ->visible(fn () => ! $this->record->is_default),
         ];
     }
 
+    /**
+     * Normalize the submitted state, then enforce the Gym template edit contract
+     * so tampered form state cannot rename a template or mutate locked content.
+     */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        // Normalize: fill null/missing values, build variables array
-        return WhatsAppTemplateResource::normalizeTemplateData($data);
+        /** @var WhatsAppTemplate $record */
+        $record = $this->record;
+
+        $data = WhatsAppTemplateResource::normalizeTemplateData($data);
+
+        return WhatsAppTemplateResource::enforceEditConstraints($record, $data);
     }
 
     /**

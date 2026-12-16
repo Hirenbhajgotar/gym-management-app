@@ -6,7 +6,6 @@ namespace App\Filament\Admin\WhatsAppSetup\Actions;
 
 use App\Filament\Admin\Pages\WhatsAppSetup;
 use App\Interfaces\WabaSetupInterface;
-use App\Jobs\ImportWhatsAppTemplatesJob;
 use App\Services\Meta\MetaContext;
 use App\Services\Meta\MetaTemplateService;
 use Exception;
@@ -67,16 +66,14 @@ class ConnectExistingWabaAction
                 $wabaId = (new MetaContext((int) $gymId))->getWabaId();
                 MetaTemplateService::invalidateCache((int) $gymId, $wabaId);
 
-                // Import existing Meta templates as DRAFT records
-                Log::info('ConnectExistingWabaAction: dispatching template import', [
+                Log::info('ConnectExistingWabaAction: WABA connected', [
                     'gym_id' => $gymId,
                     'waba_id' => $wabaId,
                 ]);
-                dispatch(new ImportWhatsAppTemplatesJob((int) $gymId));
 
                 Notification::make()
                     ->title('WABA Connected')
-                    ->body('Your WhatsApp Business Account has been connected successfully. Your Meta templates are now being imported.')
+                    ->body('Your WhatsApp Business Account has been connected successfully. Your default templates will be imported once the account is active and verified.')
                     ->success()
                     ->send();
 

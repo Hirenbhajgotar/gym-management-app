@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\SendLowWhatsAppCreditNotificationJob;
 use App\Models\WhatsAppMessageCredit;
+use App\Services\NotificationChannelResolver;
 use Illuminate\Console\Command;
 
 class CheckLowWhatsAppCreditsCommand extends Command
@@ -29,14 +30,23 @@ class CheckLowWhatsAppCreditsCommand extends Command
      */
     public function handle(): int
     {
-        $credits = WhatsAppMessageCredit::query()->where('is_low_credit_notified', false)->get();
+        $credits = WhatsAppMessageCredit::query()
+            ->with('gym')
+            ->where('is_low_credit_notified', false)
+            ->get();
 
         $count = 0;
         foreach ($credits as $credit) {
-            if ($credit->getBalance() <= config('app.low_whatsapp_message_balance_threshold')) {
-                dispatch(new SendLowWhatsAppCreditNotificationJob($credit));
-                $count++;
+            if ($credit->getBalance() > config('app.low_whatsapp_message_balance_threshold')) {
+                continue;
             }
+
+            if (! NotificationChannelResolver::areLowBalanceAlertsEnabled($credit->gym)) {
+                continue;
+            }
+
+            dispatch(new SendLowWhatsAppCreditNotificationJob($credit));
+            $count++;
         }
 
         $this->info("Dispatched low credit notifications for {$count} gyms.");

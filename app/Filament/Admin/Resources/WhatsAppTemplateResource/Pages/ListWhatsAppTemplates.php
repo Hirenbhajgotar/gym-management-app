@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\Cache;
 class ListWhatsAppTemplates extends ListRecords
 {
     protected static string $resource = WhatsAppTemplateResource::class;
+
+    protected static string $view = 'filament.admin.resources.whatsapp-template-resource.list-whatsapp-templates';
 
     protected function getHeaderActions(): array
     {
@@ -43,10 +47,49 @@ class ListWhatsAppTemplates extends ListRecords
                 ])
                 ->action(fn (array $data) => $this->importDefaultTemplatesAction($data)),
 
+            Action::make('submitAllDrafts')
+                ->label('Submit All Drafts')
+                ->icon('heroicon-o-paper-airplane')
+                ->color('primary')
+                ->visible(fn (): bool => $this->getDraftTemplateCount() > 0)
+                ->requiresConfirmation()
+                ->modalHeading('Submit All Drafts for Meta Approval')
+                ->modalDescription(fn (): string => sprintf(
+                    'This will submit %d draft template(s) to Meta for review. Only approved templates can be used in broadcasts and automated notifications.',
+                    $this->getDraftTemplateCount()
+                ))
+                ->modalSubmitActionLabel('Submit All Drafts')
+                ->action(function (): void {
+                    $tenantId = WhatsAppTemplateResource::getTenantKey();
+
+                    if ($tenantId === null) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Error')
+                            ->body('No gym selected.')
+                            ->send();
+
+                        return;
+                    }
+
+                    resolve(SubmitDraftTemplatesAction::class)->submitAllForGym($tenantId);
+                }),
+
             CreateAction::make()
                 ->label('New Template')
                 ->icon('heroicon-o-plus'),
         ];
+    }
+
+    public function getDraftTemplateCount(): int
+    {
+        $tenantId = WhatsAppTemplateResource::getTenantKey();
+
+        if ($tenantId === null) {
+            return 0;
+        }
+
+        return WhatsAppTemplate::eligibleDraftsForGym($tenantId)->count();
     }
 
     private function importDefaultTemplatesAction(array $data): void
@@ -74,19 +117,42 @@ class ListWhatsAppTemplates extends ListRecords
             return;
         }
 
-        $globalDefaults = WhatsAppTemplate::getDefaults();
-
-        $existingNames = WhatsAppTemplate::query()->where('gym_id', $tenant->id)
+        $globalDefaults = WhatsAppTemplate::getDefaults()->keyBy('name');
+        $existingNames = WhatsAppTemplate::query()
+            ->where('gym_id', $tenant->id)
             ->pluck('name')
-            ->toArray();
+            ->all();
 
-        $templatesToImport = $globalDefaults->filter(
-            fn ($template) => in_array($template->name, $selectedNames)
-                && ! in_array($template->name, $existingNames)
-        );
+        $templatesToImport = collect();
+        $cooldownBlocked = [];
+        $skippedCount = 0;
+
+        foreach ($selectedNames as $selectedName) {
+            if (! is_string($selectedName) || ! $globalDefaults->has($selectedName)) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            if (in_array($selectedName, $existingNames, true)) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $availableAfter = TemplateNameCooldown::availableAfter((int) $tenant->id, $selectedName);
+
+            if ($availableAfter !== null) {
+                $cooldownBlocked[$selectedName] = $availableAfter->toDateString();
+                $skippedCount++;
+
+                continue;
+            }
+
+            $templatesToImport->push($globalDefaults->get($selectedName));
+        }
 
         $importedCount = $templatesToImport->count();
-        $skippedCount = count($selectedNames) - $importedCount;
 
         if ($templatesToImport->isNotEmpty()) {
             $importData = $templatesToImport->map(fn ($template) => [
@@ -110,13 +176,27 @@ class ListWhatsAppTemplates extends ListRecords
             Cache::forget(WhatsAppTemplate::NAVIGATION_BADGE_CACHE_KEY . $tenant->id);
         }
 
+        if ($cooldownBlocked !== []) {
+            $blockedDescriptions = [];
+
+            foreach ($cooldownBlocked as $name => $availableAfter) {
+                $blockedDescriptions[] = "{$name} (available after {$availableAfter})";
+            }
+
+            Notification::make()
+                ->warning()
+                ->title('Template Name Unavailable')
+                ->body('The following template names are locked for 30 days after deletion: ' . implode(', ', $blockedDescriptions) . '.')
+                ->send();
+        }
+
         if ($importedCount > 0) {
             Notification::make()
                 ->success()
                 ->title('Templates Imported!')
                 ->body("Imported {$importedCount} template(s). Skipped {$skippedCount} existing template(s).")
                 ->send();
-        } else {
+        } elseif ($cooldownBlocked === []) {
             Notification::make()
                 ->info()
                 ->title('No New Templates')

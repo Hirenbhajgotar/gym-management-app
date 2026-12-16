@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
+use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
@@ -17,6 +19,8 @@ use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Support\TemplateVariableHelper;
+use App\Services\WhatsApp\TemplateEditContract;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
 use Closure;
 use Filament\Facades\Filament;
@@ -33,6 +37,7 @@ use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ActionGroup;
+use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\BulkActionGroup;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
@@ -46,11 +51,11 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Illuminate\Validation\Rules\Unique;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -65,6 +70,15 @@ class WhatsAppTemplateResource extends BaseResource
     protected static ?string $navigationLabel = 'Templates';
 
     protected static ?string $modelLabel = 'Template';
+
+    public const IMMUTABLE_NAME_MESSAGE = TemplateEditContract::IMMUTABLE_NAME_MESSAGE;
+
+    public const DELETE_WARNING = 'This permanently deletes the provider template from Meta/Twilio and its name is locked for 30 days. The local template record is soft-deleted immediately and retained for 30 days.';
+
+    public const BULK_DELETE_WARNING = 'This permanently deletes the selected provider templates from Meta/Twilio and their names are locked for 30 days. The local template records are soft-deleted immediately and retained for 30 days.';
+
+    /** @var array<int, WhatsAppTemplateStatusEnum> */
+    public const EDITABLE_CONTENT_STATUSES = TemplateEditContract::EDITABLE_CONTENT_STATUSES;
 
     public function defaultRolePermissions(): array
     {
@@ -222,6 +236,7 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->default(TemplateCategoryEnum::UTILITY)
                             ->live()
+                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->afterStateUpdated(fn (Set $set) => $set('_category_warning_shown', true))
                             ->helperText('Utility templates are for transactional messages (reminders, updates, confirmations). Marketing templates are for promotions and offers.'),
 
@@ -293,20 +308,39 @@ class WhatsAppTemplateResource extends BaseResource
                 // ──────────────────────────────────────────
                 Section::make('Template Details')
                     ->schema([
+                        Placeholder::make('content_read_only_hint')
+                            ->label('')
+                            ->content(function (?WhatsAppTemplate $record): HtmlString {
+                                $hint = static::readOnlyHint($record) ?? '';
+
+                                return new HtmlString(
+                                    view('filament.admin.resources.whatsapp-template-resource.content-read-only-hint', [
+                                        'hint' => $hint,
+                                    ])->render()
+                                );
+                            })
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record) !== null),
+
                         TextInput::make('name')
                             ->required()
                             ->maxLength(255)
-                            ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule) => $rule->where('gym_id', static::getTenantKey()))
                             ->regex('/^[a-z][a-z0-9_]*$/')
                             ->placeholder('e.g., payment_reminder')
-                            ->disabled(fn (Get $get) => filled($get('_default_template')))
+                            ->disabled(fn (Get $get, ?WhatsAppTemplate $record): bool => filled($get('_default_template')) || static::isGymOwned($record))
                             ->dehydrated()
-                            ->helperText('Lowercase, underscores only. e.g., "payment_reminder", "welcome_message". This is the internal name used by WhatsApp API.'),
+                            ->rules([
+                                fn (?WhatsAppTemplate $record): Closure => static::nameAvailabilityValidationRule(static::getTenantKey(), $record),
+                                fn (?WhatsAppTemplate $record): Closure => static::immutableNameValidationRule($record),
+                            ])
+                            ->helperText(fn (?WhatsAppTemplate $record): string => static::isGymOwned($record)
+                                ? 'This internal name is fixed for life because WhatsApp identifies the template by it.'
+                                : 'Lowercase, underscores only. e.g., "payment_reminder", "welcome_message". This is the internal name used by WhatsApp API.'),
 
                         TextInput::make('display_name')
                             ->required()
                             ->maxLength(255)
                             ->placeholder('e.g., Payment Reminder')
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->helperText('A friendly name for easy identification. This is what you\'ll see in the template picker.'),
                     ])
                     ->columns(2),
@@ -322,6 +356,7 @@ class WhatsAppTemplateResource extends BaseResource
                             ->rows(6)
                             ->maxLength(1024)
                             ->live(debounce: 500)
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
                             ->rules([
                                 fn (): Closure => function (string $attribute, $value, Closure $fail) {
                                     $valStr = is_scalar($value) ? (string) $value : '';
@@ -373,8 +408,9 @@ class WhatsAppTemplateResource extends BaseResource
                                         </div>
                                     ')),
                             ])
-                            ->schema(function (Get $get) {
+                            ->schema(function (Get $get, ?WhatsAppTemplate $record) {
                                 $body = is_string($get('body')) ? $get('body') : '';
+                                $variablesLocked = static::isContentLocked($record);
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
 
@@ -407,6 +443,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                 ->options(WhatsAppVariableResolver::getGroupedSelectOptions())
                                                 ->default($defaults['source'])
                                                 ->searchable()
+                                                ->disabled($variablesLocked)
                                                 ->live()
                                                 ->afterStateUpdated(function ($state, Set $set) use ($num) {
                                                     if (! $state) {
@@ -424,12 +461,14 @@ class WhatsAppTemplateResource extends BaseResource
                                             TextInput::make('variable_placeholder.' . $num . '.placeholder')
                                                 ->label('Label')
                                                 ->placeholder($defaults['placeholder'])
+                                                ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->helperText('Display name')
                                                 ->columnSpan(1),
                                             TextInput::make('variable_placeholder.' . $num . '.example')
                                                 ->label('Example')
                                                 ->placeholder($defaults['example'])
+                                                ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->helperText('Sample value')
                                                 ->columnSpan(1),
@@ -442,6 +481,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                     'currency' => 'Currency',
                                                 ])
                                                 ->default($defaults['type'])
+                                                ->disabled($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(1),
                                         ]);
@@ -580,7 +620,10 @@ class WhatsAppTemplateResource extends BaseResource
 
                 TextColumn::make('status')
                     ->badge()
-                    ->sortable(),
+                    ->sortable()
+                    ->description(fn (WhatsAppTemplate $record): ?string => $record->isEligibleForApprovalSubmission()
+                        ? 'Needs Meta approval — only approved templates can be used in broadcasts and automated notifications.'
+                        : null),
 
                 TextColumn::make('rejection_reason')
                     ->label('Rejection Reason')
@@ -797,6 +840,10 @@ class WhatsAppTemplateResource extends BaseResource
                         ->visible(fn (WhatsAppTemplate $record) => ! $record->is_default && $record->gym_id === static::getTenantKey()),
 
                     DeleteAction::make()
+                        ->modalDescription(self::DELETE_WARNING)
+                        ->using(function (WhatsAppTemplate $record): bool {
+                            return resolve(DeleteTemplateAction::class)($record);
+                        })
                         ->visible(fn (WhatsAppTemplate $record) => ! $record->is_default && $record->gym_id === static::getTenantKey()),
 
                     RestoreAction::make()
@@ -805,7 +852,34 @@ class WhatsAppTemplateResource extends BaseResource
             ])
             ->bulkActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    BulkAction::make('submitDrafts')
+                        ->label('Submit Drafts for Approval')
+                        ->icon('heroicon-o-paper-airplane')
+                        ->color('primary')
+                        ->requiresConfirmation()
+                        ->modalHeading('Submit Drafts for Meta Approval')
+                        ->modalDescription('Selected draft templates will be submitted to Meta for review. Only approved templates can be used in broadcasts and automated notifications.')
+                        ->modalSubmitActionLabel('Submit Drafts')
+                        ->action(function (Collection $records): void {
+                            $tenantId = static::getTenantKey();
+
+                            if ($tenantId === null) {
+                                return;
+                            }
+
+                            resolve(SubmitDraftTemplatesAction::class)->submitSelection($records, $tenantId);
+                        }),
+                    DeleteBulkAction::make()
+                        ->modalDescription(self::BULK_DELETE_WARNING)
+                        ->using(function (Collection $records): bool {
+                            foreach ($records as $record) {
+                                if ($record instanceof WhatsAppTemplate) {
+                                    resolve(DeleteTemplateAction::class)($record);
+                                }
+                            }
+
+                            return true;
+                        }),
                     RestoreBulkAction::make(),
                 ]),
             ])
@@ -857,6 +931,86 @@ class WhatsAppTemplateResource extends BaseResource
         throw_unless($gymId > 0, RuntimeException::class, 'No tenant context available for provider resolution');
 
         return WhatsAppProviderFactory::create($gymId);
+    }
+
+    public static function isGymOwned(?WhatsAppTemplate $record): bool
+    {
+        return TemplateEditContract::isGymOwned($record);
+    }
+
+    public static function isContentLocked(?WhatsAppTemplate $record): bool
+    {
+        return TemplateEditContract::isContentLocked($record);
+    }
+
+    public static function canEditContent(?WhatsAppTemplate $record): bool
+    {
+        return TemplateEditContract::canEditContent($record);
+    }
+
+    public static function immutableNameValidationRule(?WhatsAppTemplate $record): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            if ($record === null || ! static::isGymOwned($record) || blank($value)) {
+                return;
+            }
+
+            if (! is_string($value) || $value !== $record->name) {
+                $fail(static::IMMUTABLE_NAME_MESSAGE);
+            }
+        };
+    }
+
+    public static function nameAvailabilityValidationRule(?int $gymId, ?WhatsAppTemplate $record = null): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($gymId, $record): void {
+            if ($gymId === null || ! is_string($value) || blank($value)) {
+                return;
+            }
+
+            $duplicateExists = WhatsAppTemplate::query()
+                ->where('gym_id', $gymId)
+                ->where('name', $value)
+                ->when($record?->exists, fn (Builder $query) => $query->where('id', '!=', $record->getKey()))
+                ->exists();
+
+            if ($duplicateExists) {
+                $fail('The name has already been taken.');
+
+                return;
+            }
+
+            $availableAfter = TemplateNameCooldown::availableAfter($gymId, $value);
+
+            if ($availableAfter !== null) {
+                $fail(TemplateNameCooldown::message($value, $availableAfter));
+            }
+        };
+    }
+
+    /**
+     * Enforce the edit contract on the server so a tampered form state cannot
+     * rename a Gym template or change content while Meta owns a copy of it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data): array
+    {
+        return TemplateEditContract::enforceEditConstraints($record, $data);
+    }
+
+    public static function readOnlyHint(?WhatsAppTemplate $record): ?string
+    {
+        if ($record === null || ! static::isContentLocked($record)) {
+            return null;
+        }
+
+        $statusLabel = $record->status?->getLabel() ?? 'this status';
+
+        return 'This template is ' . $statusLabel . '. Template content is read-only while it is '
+            . $statusLabel . ' so your local copy cannot drift from what Meta approved. '
+            . 'Only Draft and Rejected templates can be edited.';
     }
 
     /**
