@@ -76,9 +76,9 @@ final class MetaTemplateServiceDeleteTest extends TestCase
         $cacheKey = MetaTemplateService::cacheKey($this->gym->id, 'waba_443');
         Cache::put($cacheKey, ['stale' => true], 300);
 
-        $this->apiMock->shouldReceive('makeRequest')
+        $this->apiMock->shouldReceive('delete')
             ->once()
-            ->with('delete', '/waba_443/message_templates', ['hsm_id' => 'meta_template_443'])
+            ->with('/waba_443/message_templates', ['name' => 'payment_reminders', 'hsm_id' => 'meta_template_443'])
             ->andReturn(['success' => true, 'data' => []]);
 
         $result = $this->service->deleteTemplate($this->template);
@@ -94,7 +94,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
         $this->template->status = WhatsAppTemplateStatusEnum::DISABLED;
         $this->template->save();
 
-        $this->apiMock->shouldNotReceive('makeRequest');
+        $this->apiMock->shouldNotReceive('delete');
 
         $result = $this->service->deleteTemplate($this->template);
 
@@ -106,7 +106,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
     #[Test]
     public function provider_disabled_failure_message_is_classified_as_permanent(): void
     {
-        $this->apiMock->shouldReceive('makeRequest')
+        $this->apiMock->shouldReceive('delete')
             ->once()
             ->andReturn([
                 'success' => false,
@@ -122,7 +122,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
     #[Test]
     public function transient_server_errors_are_classified_as_retryable(): void
     {
-        $this->apiMock->shouldReceive('makeRequest')
+        $this->apiMock->shouldReceive('delete')
             ->once()
             ->andReturn([
                 'success' => false,
@@ -139,7 +139,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
     #[Test]
     public function connection_exceptions_are_classified_as_retryable(): void
     {
-        $this->apiMock->shouldReceive('makeRequest')
+        $this->apiMock->shouldReceive('delete')
             ->once()
             ->andThrow(new BroadcastConnectionException('Connection timed out'));
 
@@ -152,7 +152,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
     #[Test]
     public function permanent_client_errors_are_not_retried(): void
     {
-        $this->apiMock->shouldReceive('makeRequest')
+        $this->apiMock->shouldReceive('delete')
             ->once()
             ->andReturn([
                 'success' => false,
@@ -172,7 +172,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
         $this->template->meta_template_id = null;
         $this->template->save();
 
-        $this->apiMock->shouldNotReceive('makeRequest');
+        $this->apiMock->shouldNotReceive('delete');
 
         $result = $this->service->deleteTemplate($this->template);
 
@@ -189,7 +189,7 @@ final class MetaTemplateServiceDeleteTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->apiMock->shouldNotReceive('makeRequest');
+        $this->apiMock->shouldNotReceive('delete');
 
         $result = $this->service->deleteTemplate($blueprint);
 

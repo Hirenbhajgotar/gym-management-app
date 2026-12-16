@@ -86,9 +86,13 @@ final class DeleteProviderTemplateJobTest extends TestCase
         Notification::fake();
 
         (new DeleteProviderTemplateJob($template->id))->handle();
+        (new DeleteProviderTemplateJob($template->id))->handle();
 
         $this->assertSoftDeleted('whatsapp_templates', ['id' => $template->id]);
-        $this->assertNotNull(WhatsAppTemplate::withTrashed()->find($template->id));
+        $stored = WhatsAppTemplate::withTrashed()->find($template->id);
+        $this->assertNotNull($stored);
+        $this->assertNotNull($stored->provider_deletion_permanent_failure_at);
+        $this->assertSame('Template is disabled and cannot be deleted.', $stored->provider_deletion_failure_reason);
         Log::shouldHaveReceived('error')->once();
         Notification::assertSentTo(
             $this->superAdmin,
@@ -100,6 +104,7 @@ final class DeleteProviderTemplateJobTest extends TestCase
                     && str_contains((string) ($data['body'] ?? ''), 'permanently');
             }
         );
+        Notification::assertSentToTimes($this->superAdmin, DatabaseNotification::class, 1);
     }
 
     #[Test]

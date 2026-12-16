@@ -66,9 +66,17 @@ final class TemplateDeletionProviderContractTest extends TestCase
 
         $this->assertTrue($result->success);
 
-        Http::assertSent(static fn (Request $request): bool => $request->method() === 'DELETE'
-            && str_contains($request->url(), '/waba_contract_443/message_templates')
-            && str_contains($request->body(), 'meta_contract_443'));
+        Http::assertSent(static function (Request $request): bool {
+            if ($request->method() !== 'DELETE' || ! str_contains($request->url(), '/waba_contract_443/message_templates')) {
+                return false;
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return ($query['name'] ?? null) === 'payment_reminders'
+                && ($query['hsm_id'] ?? null) === 'meta_contract_443'
+                && ! str_contains($request->body(), 'meta_contract_443');
+        });
     }
 
     #[Test]

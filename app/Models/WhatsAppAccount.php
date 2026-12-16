@@ -117,7 +117,6 @@ class WhatsAppAccount extends Model
         'status',
         'verification_status',
         'waba_status_synced_at',
-        'default_templates_imported_at',
         'business_name',
         'business_email',
         'business_description',

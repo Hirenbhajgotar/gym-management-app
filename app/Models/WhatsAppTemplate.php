@@ -41,6 +41,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $provider_deletion_permanent_failure_at
+ * @property string|null $provider_deletion_failure_reason
  * @property-read string|null $formatted_body
  * @property-read Gym|null $gym
  *
@@ -120,6 +122,8 @@ class WhatsAppTemplate extends Model
             'is_active' => 'boolean',
             'usage_count' => 'integer',
             'last_used_at' => 'datetime',
+            'provider_deletion_permanent_failure_at' => 'datetime',
+            'provider_deletion_failure_reason' => 'string',
             'category' => TemplateCategoryEnum::class,
             'status' => WhatsAppTemplateStatusEnum::class,
         ];

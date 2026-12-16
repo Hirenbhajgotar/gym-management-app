@@ -300,10 +300,12 @@ class MetaTemplateService implements TemplateManagementInterface
         }
 
         try {
-            $response = $this->api->makeRequest(
-                'delete',
+            $response = $this->api->delete(
                 "/{$wabaId}/message_templates",
-                ['hsm_id' => $template->meta_template_id],
+                [
+                    'name' => $template->name,
+                    'hsm_id' => $template->meta_template_id,
+                ],
             );
         } catch (Throwable $th) {
             return TemplateDeletionResult::transientFailure($th->getMessage());
@@ -483,7 +485,13 @@ class MetaTemplateService implements TemplateManagementInterface
             );
         }
 
-        $deleted = $this->api->makeRequest('delete', "/{$wabaId}/message_templates", ['hsm_id' => $metaId]);
+        $deleted = $this->api->delete(
+            "/{$wabaId}/message_templates",
+            [
+                'name' => $template->name,
+                'hsm_id' => $metaId,
+            ],
+        );
 
         if (! $deleted['success']) {
             Log::warning('Could not delete stale Meta template prior to resubmission', [

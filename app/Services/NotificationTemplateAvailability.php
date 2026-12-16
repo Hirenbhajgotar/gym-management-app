@@ -83,7 +83,7 @@ final class NotificationTemplateAvailability
             return "WhatsApp delivery waits for Meta approval of the \"{$name}\" Gym template.";
         }
 
-        if (! $template->is_active) {
+        if ($template->is_active === false) {
             return "WhatsApp delivery is blocked because the \"{$name}\" Gym template is inactive.";
         }
 
@@ -103,7 +103,10 @@ final class NotificationTemplateAvailability
 
         return self::gymTemplateQuery($gymId, self::typeName($type))
             ->where('status', WhatsAppTemplateStatusEnum::APPROVED->value)
-            ->where('is_active', true)
+            ->where(function (Builder $query): void {
+                $query->where('is_active', true)
+                    ->orWhereNull('is_active');
+            })
             ->whereNotNull($identifier)
             ->where($identifier, '!=', '')
             ->orderByDesc('id')
@@ -135,7 +138,7 @@ final class NotificationTemplateAvailability
 
         return $templates->contains(
             static function (WhatsAppTemplate $template) use ($identifier): bool {
-                if ($template->status !== WhatsAppTemplateStatusEnum::APPROVED || ! $template->is_active) {
+                if ($template->status !== WhatsAppTemplateStatusEnum::APPROVED || $template->is_active === false) {
                     return false;
                 }
 

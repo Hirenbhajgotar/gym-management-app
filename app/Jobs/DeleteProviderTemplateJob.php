@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Actions\WhatsAppTemplate\RecordPermanentTemplateDeletionFailure;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\NotificationService;
@@ -63,8 +64,31 @@ class DeleteProviderTemplateJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $result = WhatsAppProviderFactory::create($template->gym_id)
-            ->deleteTemplate($template);
+        if ($template->provider_deletion_permanent_failure_at !== null) {
+            Log::info('DeleteProviderTemplateJob: skipping template with permanent provider deletion failure', [
+                'template_id' => $template->id,
+                'gym_id' => $template->gym_id,
+            ]);
+
+            return;
+        }
+
+        $providerType = WhatsAppProviderFactory::providerTypeForTemplate($template);
+
+        if ($providerType === null) {
+            Log::info('DeleteProviderTemplateJob: no provider identifier, nothing to delete remotely', [
+                'template_id' => $template->id,
+                'gym_id' => $template->gym_id,
+                'name' => $template->name,
+            ]);
+
+            return;
+        }
+
+        $result = WhatsAppProviderFactory::create(
+            (int) $template->gym_id,
+            providerType: $providerType,
+        )->deleteTemplate($template);
 
         if ($result->success) {
             Log::info('DeleteProviderTemplateJob: provider template deleted', [
@@ -79,18 +103,7 @@ class DeleteProviderTemplateJob implements ShouldBeUnique, ShouldQueue
         if ($result->permanentFailure) {
             $message = $result->error ?? 'Unknown provider error';
 
-            Log::error('DeleteProviderTemplateJob: permanent provider deletion failure', [
-                'template_id' => $template->id,
-                'gym_id' => $template->gym_id,
-                'name' => $template->name,
-                'error' => $message,
-            ]);
-
-            NotificationService::notifyAdmins(
-                'WhatsApp template deletion failed permanently',
-                "The provider template \"{$template->name}\" could not be permanently deleted: {$message}. The local record remains soft-deleted.",
-                'danger',
-            );
+            resolve(RecordPermanentTemplateDeletionFailure::class)($template, $message);
 
             return;
         }

@@ -79,6 +79,13 @@ class GymSettings extends BasePage implements HasActions, HasForms
         ]) ?? false;
     }
 
+    /**
+     * Load stored gym settings into the form.
+     *
+     * `fill()` replaces the whole state, so a field default alone does not
+     * survive when the gym has no row for the key yet. The present-day minimum
+     * hours default is seeded into the payload explicitly for that reason.
+     */
     public function mount(): void
     {
         $requestedTab = request()->query('tab');
@@ -124,10 +131,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
             $settings['broadcast_cooldown_minutes'] = $account->broadcast_cooldown_minutes;
         }
 
-        /**
-         * `fill()` replaces the whole state, so a field default alone does not
-         * survive when the gym has no row for the key yet.
-         */
         $settings[StaffAttendanceService::PRESENT_DAY_MIN_HOURS_KEY] ??= StaffAttendanceService::DEFAULT_PRESENT_DAY_MIN_HOURS;
 
         $this->form->fill(
@@ -510,6 +513,12 @@ class GymSettings extends BasePage implements HasActions, HasForms
             ]);
     }
 
+    /**
+     * Persist settings and invalidate cached views whose policy depends on them.
+     *
+     * Present-day figures are cached; a changed policy must not leave the staff
+     * overview or the page built from it showing the old threshold.
+     */
     public function save(): void
     {
         $data = $this->form->getState();
@@ -528,10 +537,6 @@ class GymSettings extends BasePage implements HasActions, HasForms
 
         $this->saveBroadcastLimits($gym, $data);
 
-        /**
-         * Present-day figures are cached; a changed policy must not leave the
-         * staff overview (or the page built from it) showing the old threshold.
-         */
         resolve(ReportCacheService::class)->invalidateStaffAttendanceOverview($gym->id);
 
         Notification::make()

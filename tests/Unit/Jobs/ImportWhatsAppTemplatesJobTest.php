@@ -14,6 +14,7 @@ use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -504,6 +505,103 @@ class ImportWhatsAppTemplatesJobTest extends TestCase
         $firstTemplate = $templates->first();
         $this->assertNotNull($firstTemplate);
         $this->assertEquals('Valid Template', $firstTemplate->name);
+    }
+
+    #[Test]
+    public function test_skips_a_name_deleted_within_the_30_day_cooldown_and_logs_available_after(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+
+        $this->whatsappAccount->provider_type = WhatsAppProviderTypeEnum::TWILIO;
+        $this->whatsappAccount->save();
+
+        $deletedAt = now()->subDays(5);
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'Cooldown Template',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+            'is_active' => true,
+        ]);
+        $deleted->delete();
+        WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->update(['deleted_at' => $deletedAt]);
+
+        $availableAfter = $deletedAt->copy()->addDays(30)->toDateString();
+
+        $this->mockTwilioApiTemplates([
+            [
+                'sid' => 'HXcooldown_sid',
+                'friendly_name' => 'Cooldown Template',
+                'types' => [
+                    'twilio/text' => ['body' => 'Imported body within cooldown'],
+                ],
+            ],
+        ]);
+
+        Log::spy();
+
+        $job = new ImportWhatsAppTemplatesJob($this->gym->id, WhatsAppProviderTypeEnum::TWILIO);
+        $job->handle();
+
+        $this->assertDatabaseMissing('whatsapp_templates', [
+            'gym_id' => $this->gym->id,
+            'name' => 'Cooldown Template',
+            'deleted_at' => null,
+        ]);
+        $this->assertSame(1, WhatsAppTemplate::withTrashed()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'Cooldown Template')
+            ->count());
+        Log::shouldHaveReceived('warning')
+            ->once()
+            ->withArgs(fn (string $message, array $context): bool => $message === 'ImportWhatsAppTemplatesJob: skipping template name within the 30-day deletion cooldown'
+                && ($context['gym_id'] ?? null) === $this->gym->id
+                && ($context['template_name'] ?? null) === 'Cooldown Template'
+                && ($context['available_after'] ?? null) === $availableAfter);
+    }
+
+    #[Test]
+    public function test_imports_a_name_deleted_more_than_30_days_ago(): void
+    {
+        $this->travelTo(now()->startOfSecond());
+
+        $this->whatsappAccount->provider_type = WhatsAppProviderTypeEnum::TWILIO;
+        $this->whatsappAccount->save();
+
+        $deleted = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'Expired Cooldown Template',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_default' => false,
+            'is_active' => true,
+        ]);
+        $deleted->delete();
+        WhatsAppTemplate::withTrashed()->whereKey($deleted->id)->update(['deleted_at' => now()->subDays(31)]);
+
+        $this->mockTwilioApiTemplates([
+            [
+                'sid' => 'HXexpired_sid',
+                'friendly_name' => 'Expired Cooldown Template',
+                'types' => [
+                    'twilio/text' => ['body' => 'Imported body after cooldown'],
+                ],
+            ],
+        ]);
+
+        $job = new ImportWhatsAppTemplatesJob($this->gym->id, WhatsAppProviderTypeEnum::TWILIO);
+        $job->handle();
+
+        $live = WhatsAppTemplate::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'Expired Cooldown Template')
+            ->first();
+
+        $this->assertNotNull($live);
+        $this->assertSame('HXexpired_sid', $live->twilio_template_sid);
+        $this->assertSame(2, WhatsAppTemplate::withTrashed()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'Expired Cooldown Template')
+            ->count());
     }
 
     /**

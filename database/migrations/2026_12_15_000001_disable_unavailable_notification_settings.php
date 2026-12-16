@@ -66,7 +66,9 @@ return new class() extends Migration
     }
 
     /**
-     * The previous on/off intent cannot be recovered after switching off.
+     * This data migration is intentionally irreversible: the previous on/off
+     * intent of settings switched off here cannot be recovered afterwards, so
+     * down() deliberately leaves stored values untouched.
      */
     public function down(): void {}
 };

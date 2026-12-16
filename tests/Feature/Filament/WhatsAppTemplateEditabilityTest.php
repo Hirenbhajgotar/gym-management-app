@@ -134,6 +134,7 @@ class WhatsAppTemplateEditabilityTest extends TestCase
             ->assertFormFieldIsReadOnly('display_name')
             ->assertFormFieldIsDisabled('category')
             ->assertSeeHtml('template-content-read-only-hint')
+            ->assertSeeHtml('wa-template-readonly-hint')
             ->assertSeeHtml('Only Draft and Rejected templates can be edited');
     }
 
