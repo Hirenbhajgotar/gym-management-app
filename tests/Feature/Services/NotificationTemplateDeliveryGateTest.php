@@ -93,6 +93,31 @@ class NotificationTemplateDeliveryGateTest extends TestCase
         );
     }
 
+    public function test_approved_template_with_null_active_flag_allows_whatsapp(): void
+    {
+        $this->configureGym(WhatsAppProviderTypeEnum::TWILIO);
+        $template = $this->createTemplate(
+            WhatsAppTemplateStatusEnum::APPROVED,
+            isActive: null,
+            identifiers: ['twilio_template_sid' => 'HXnullactive123'],
+        );
+
+        $this->assertNull($template->is_active);
+        $this->assertNull(
+            NotificationChannelResolver::notificationWhatsAppGateFailure($this->gym, NotificationType::BIRTHDAY)
+        );
+        $this->assertTrue(
+            NotificationChannelResolver::canSendNotificationViaWhatsApp($this->gym, NotificationType::BIRTHDAY)
+        );
+        $this->assertSame(
+            [WhatsAppChannel::class, 'mail'],
+            NotificationChannelResolver::getChannelsForGym($this->gym, NotificationType::BIRTHDAY)
+        );
+        $this->assertNotNull(
+            NotificationTemplateAvailability::resolveDeliverable($this->gym->id, NotificationType::BIRTHDAY)
+        );
+    }
+
     public function test_approved_but_inactive_template_skips_whatsapp_but_keeps_mail(): void
     {
         $this->configureGym(WhatsAppProviderTypeEnum::TWILIO);
@@ -276,7 +301,7 @@ class NotificationTemplateDeliveryGateTest extends TestCase
      */
     private function createTemplate(
         WhatsAppTemplateStatusEnum $status,
-        bool $isActive = true,
+        ?bool $isActive = true,
         array $identifiers = [],
         string $name = 'birthday_notifications',
     ): WhatsAppTemplate {

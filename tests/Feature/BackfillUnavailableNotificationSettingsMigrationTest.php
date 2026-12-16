@@ -161,7 +161,7 @@ class BackfillUnavailableNotificationSettingsMigrationTest extends TestCase
     private function migration(): Migration
     {
         /** @var Migration $migration */
-        $migration = require database_path('migrations/2026_12_15_000000_disable_unavailable_notification_settings.php');
+        $migration = require database_path('migrations/2026_12_15_000001_disable_unavailable_notification_settings.php');
 
         return $migration;
     }

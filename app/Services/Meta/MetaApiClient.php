@@ -33,6 +33,31 @@ class MetaApiClient
      */
     public function makeRequest(string $method, string $endpoint, array $data = [], ?string $token = null): array
     {
+        return $this->sendRequest($method, $endpoint, $data, null, $token);
+    }
+
+    /**
+     * Make a DELETE request with query parameters.
+     *
+     * Meta expects DELETE parameters such as name and hsm_id in the query
+     * string rather than a JSON request body.
+     *
+     * @param  string  $endpoint  API endpoint (e.g., '/{waba_id}/message_templates')
+     * @param  array<string, mixed>  $query  Query parameters
+     * @return array{success: bool, data?: array, error?: string, status?: int, error_code?: int|null}
+     */
+    public function delete(string $endpoint, array $query = [], ?string $token = null): array
+    {
+        return $this->sendRequest('delete', $endpoint, [], $query, $token);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>|null  $query
+     * @return array{success: bool, data?: array, error?: string, status?: int, error_code?: int|null}
+     */
+    private function sendRequest(string $method, string $endpoint, array $data, ?array $query = null, ?string $token = null): array
+    {
         $token = $token ?? $this->context->getAccessToken();
         $baseUrl = $this->context->getApiBaseUrl();
 
@@ -44,9 +69,18 @@ class MetaApiClient
         }
 
         try {
+            $request = Http::withToken($token);
+
+            if ($query !== null) {
+                $request = $request->withQueryParameters($query);
+            }
+
             /** @var \Illuminate\Http\Client\Response $response */
-            $response = Http::withToken($token)
-                ->$method("{$baseUrl}{$endpoint}", $data);
+            if (strtolower($method) === 'delete') {
+                $response = $request->delete("{$baseUrl}{$endpoint}");
+            } else {
+                $response = $request->$method("{$baseUrl}{$endpoint}", $data);
+            }
 
             if ($response->failed()) {
                 /** @var array{message?: string, code?: int, error_subcode?: int, error_user_title?: string, error_user_msg?: string, error_data?: array{details?: mixed}} $errorBody */

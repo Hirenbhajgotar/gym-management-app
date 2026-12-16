@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\Gym;
 use App\Models\WhatsappTemplate;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -52,8 +53,9 @@ class PushWhatsAppTemplateToGymJob implements ShouldQueue
         $pushedCount = 0;
 
         foreach ($gyms as $gym) {
-            $this->pushTemplateToGym($template, $gym);
-            $pushedCount++;
+            if ($this->pushTemplateToGym($template, $gym)) {
+                $pushedCount++;
+            }
         }
 
         Log::info('PushWhatsAppTemplateToGymJob: Template pushed to gyms', [
@@ -71,7 +73,7 @@ class PushWhatsAppTemplateToGymJob implements ShouldQueue
         })->get();
     }
 
-    protected function pushTemplateToGym(WhatsappTemplate $template, Gym $gym): void
+    protected function pushTemplateToGym(WhatsappTemplate $template, Gym $gym): bool
     {
         $exists = WhatsappTemplate::query()->where('gym_id', $gym->id)
             ->where('name', $template->name)
@@ -84,7 +86,20 @@ class PushWhatsAppTemplateToGymJob implements ShouldQueue
                 'template_name' => $template->name,
             ]);
 
-            return;
+            return false;
+        }
+
+        $availableAfter = TemplateNameCooldown::availableAfter($gym->id, $template->name);
+
+        if ($availableAfter !== null) {
+            Log::warning('PushWhatsAppTemplateToGymJob: Template name is within the 30-day deletion cooldown, skipping', [
+                'template_id' => $this->templateId,
+                'gym_id' => $gym->id,
+                'template_name' => $template->name,
+                'available_after' => $availableAfter->toDateString(),
+            ]);
+
+            return false;
         }
 
         WhatsappTemplate::query()->create([
@@ -105,6 +120,8 @@ class PushWhatsAppTemplateToGymJob implements ShouldQueue
             'gym_id' => $gym->id,
             'template_name' => $template->name,
         ]);
+
+        return true;
     }
 
     public function failed(Throwable $exception): void

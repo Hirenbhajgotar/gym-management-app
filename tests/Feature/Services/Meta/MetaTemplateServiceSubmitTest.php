@@ -496,8 +496,8 @@ final class MetaTemplateServiceSubmitTest extends TestCase
             ->andReturn(['success' => true, 'data' => ['status' => 'REJECTED']]);
 
         // Stale template is deleted before resubmission.
-        $this->apiMock->shouldReceive('makeRequest')
-            ->with('delete', "/{$wabaId}/message_templates", ['hsm_id' => $existingMetaId])
+        $this->apiMock->shouldReceive('delete')
+            ->with("/{$wabaId}/message_templates", ['name' => 'colliding_template', 'hsm_id' => $existingMetaId])
             ->once()
             ->andReturn(['success' => true]);
 
@@ -529,8 +529,8 @@ final class MetaTemplateServiceSubmitTest extends TestCase
             ->once()
             ->andReturn(['success' => true, 'data' => ['status' => 'REJECTED']]);
 
-        $this->apiMock->shouldReceive('makeRequest')
-            ->with('delete', "/{$wabaId}/message_templates", ['hsm_id' => $oldMetaId])
+        $this->apiMock->shouldReceive('delete')
+            ->with("/{$wabaId}/message_templates", ['name' => 'test_template', 'hsm_id' => $oldMetaId])
             ->once()
             ->andReturn(['success' => true]);
 

@@ -132,11 +132,24 @@ class NotificationTemplateAvailabilityTest extends TestCase
         );
     }
 
+    public function test_null_active_flag_counts_as_active_for_availability(): void
+    {
+        $template = $this->createTemplate(WhatsAppTemplateStatusEnum::APPROVED, isActive: null);
+
+        $this->assertNull($template->is_active);
+        $this->assertTrue(
+            NotificationTemplateAvailability::exists($this->gym->id, NotificationType::BIRTHDAY)
+        );
+        $this->assertNull(
+            NotificationTemplateAvailability::unavailableReason($this->gym->id, NotificationType::BIRTHDAY)
+        );
+    }
+
     private function createTemplate(
         WhatsAppTemplateStatusEnum $status,
         ?int $gymId = null,
         string $name = 'birthday_notifications',
-        bool $isActive = true,
+        ?bool $isActive = true,
         ?bool $isDefault = null,
     ): WhatsAppTemplate {
         $template = WhatsAppTemplate::query()->create([

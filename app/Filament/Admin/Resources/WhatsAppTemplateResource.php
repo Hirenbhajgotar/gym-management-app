@@ -19,6 +19,7 @@ use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Support\TemplateVariableHelper;
+use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
 use Closure;
@@ -55,7 +56,6 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -71,27 +71,14 @@ class WhatsAppTemplateResource extends BaseResource
 
     protected static ?string $modelLabel = 'Template';
 
-    public const IMMUTABLE_NAME_MESSAGE = 'The internal name cannot be changed once a template is created.';
+    public const IMMUTABLE_NAME_MESSAGE = TemplateEditContract::IMMUTABLE_NAME_MESSAGE;
 
     public const DELETE_WARNING = 'This permanently deletes the provider template from Meta/Twilio and its name is locked for 30 days. The local template record is soft-deleted immediately and retained for 30 days.';
 
     public const BULK_DELETE_WARNING = 'This permanently deletes the selected provider templates from Meta/Twilio and their names are locked for 30 days. The local template records are soft-deleted immediately and retained for 30 days.';
 
     /** @var array<int, WhatsAppTemplateStatusEnum> */
-    public const EDITABLE_CONTENT_STATUSES = [
-        WhatsAppTemplateStatusEnum::DRAFT,
-        WhatsAppTemplateStatusEnum::REJECTED,
-    ];
-
-    /** @var array<int, string> */
-    private const LOCKED_CONTENT_FIELDS = [
-        'body',
-        'display_name',
-        'category',
-        'variable_placeholder',
-        'variables',
-        'variable_count',
-    ];
+    public const EDITABLE_CONTENT_STATUSES = TemplateEditContract::EDITABLE_CONTENT_STATUSES;
 
     public function defaultRolePermissions(): array
     {
@@ -327,9 +314,9 @@ class WhatsAppTemplateResource extends BaseResource
                                 $hint = static::readOnlyHint($record) ?? '';
 
                                 return new HtmlString(
-                                    '<div id="template-content-read-only-hint" class="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 p-3 text-sm text-amber-700 dark:text-amber-300">'
-                                    . e($hint)
-                                    . '</div>'
+                                    view('filament.admin.resources.whatsapp-template-resource.content-read-only-hint', [
+                                        'hint' => $hint,
+                                    ])->render()
                                 );
                             })
                             ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record) !== null),
@@ -948,21 +935,17 @@ class WhatsAppTemplateResource extends BaseResource
 
     public static function isGymOwned(?WhatsAppTemplate $record): bool
     {
-        return $record !== null && filled($record->gym_id);
+        return TemplateEditContract::isGymOwned($record);
     }
 
     public static function isContentLocked(?WhatsAppTemplate $record): bool
     {
-        return static::isGymOwned($record) && ! static::canEditContent($record);
+        return TemplateEditContract::isContentLocked($record);
     }
 
     public static function canEditContent(?WhatsAppTemplate $record): bool
     {
-        if ($record === null || ! static::isGymOwned($record)) {
-            return true;
-        }
-
-        return in_array($record->status, static::EDITABLE_CONTENT_STATUSES, true);
+        return TemplateEditContract::canEditContent($record);
     }
 
     public static function immutableNameValidationRule(?WhatsAppTemplate $record): Closure
@@ -1014,23 +997,7 @@ class WhatsAppTemplateResource extends BaseResource
      */
     public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data): array
     {
-        if ($record === null || ! static::isGymOwned($record)) {
-            return $data;
-        }
-
-        if (array_key_exists('name', $data) && $data['name'] !== $record->name) {
-            throw ValidationException::withMessages([
-                'name' => static::IMMUTABLE_NAME_MESSAGE,
-            ]);
-        }
-
-        if (! static::canEditContent($record)) {
-            foreach (self::LOCKED_CONTENT_FIELDS as $field) {
-                $data[$field] = $record->getAttribute($field);
-            }
-        }
-
-        return $data;
+        return TemplateEditContract::enforceEditConstraints($record, $data);
     }
 
     public static function readOnlyHint(?WhatsAppTemplate $record): ?string

@@ -23,7 +23,7 @@ final class WorkQueuesCommand extends Command
         {--sleep=3 : Seconds to sleep when no job is available}
         {--once : Process a single job and exit}';
 
-    protected $description = 'Run the queue worker on the default, notifications and broadcast queues, honouring the configured queue names.';
+    protected $description = 'Run the queue worker on the default, notifications, broadcast and template queues, honouring the configured queue names.';
 
     public function handle(): int
     {
@@ -60,6 +60,7 @@ final class WorkQueuesCommand extends Command
                 self::defaultQueueName(),
                 $configured('queue.notifications_queue', 'notifications'),
                 $configured('queue.broadcast_queue', 'broadcast'),
+                $configured('queue.templates_queue', 'whatsapp-templates'),
             ],
             static fn (string $queue): bool => $queue !== ''
         )));

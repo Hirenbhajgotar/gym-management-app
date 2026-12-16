@@ -27,7 +27,9 @@ class ImportDefaultWhatsAppTemplatesJob implements ShouldBeUnique, ShouldQueue
     public function __construct(
         public readonly int $gymId,
     ) {
-        $this->onQueue('whatsapp-templates');
+        $queue = config('queue.templates_queue');
+
+        $this->onQueue(is_string($queue) && trim($queue) !== '' ? $queue : 'whatsapp-templates');
     }
 
     public function uniqueId(): string

@@ -14,6 +14,7 @@ use App\Models\WhatsAppTemplate;
 use App\Services\Meta\MetaTemplateService;
 use App\Services\Support\TemplateVariableHelper;
 use App\Services\Twilio\TwilioTemplateService;
+use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsApp\TemplateNameCooldown;
 use Exception;
@@ -96,7 +97,7 @@ class WhatsAppTemplateService
 
     public function updateTemplate(WhatsAppTemplate $template, UpdateTemplateData $data): ?WhatsAppTemplate
     {
-        $updateData = $data->toArray();
+        $updateData = TemplateEditContract::enforceEditConstraints($template, $data->toArray());
 
         if (isset($updateData['body'])) {
             $updateData['variables'] = TemplateVariableHelper::extractVariables($updateData['body']);

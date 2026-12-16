@@ -265,6 +265,11 @@ class NotificationChannelResolver
      * toggle, so an admin can tell "not configured" apart from "not permitted".
      * Expressed as the negation of canSendBiometricConsentViaWhatsApp() so the
      * check and its explanation can never disagree.
+     *
+     * When the template is missing, unavailableReason() is total over the
+     * exists() predicate just read, so there is no null arm to cover here:
+     * every reachable branch returns a string, and a second fallback message
+     * would be byte-identical and unreachable.
      */
     public static function biometricConsentWhatsAppGateFailure(Gym $gym): ?string
     {
@@ -281,12 +286,6 @@ class NotificationChannelResolver
         }
 
         if (! BiometricConsentTemplateResolver::exists($gym->id)) {
-            /**
-             * unavailableReason() is total over the predicate exists() just read,
-             * so there is no null arm to cover here: every branch that can be
-             * reached here returns a string. A second fallback message here was
-             * byte-identical to the resolver's own first one and unreachable.
-             */
             return (string) BiometricConsentTemplateResolver::unavailableReason($gym->id);
         }
 

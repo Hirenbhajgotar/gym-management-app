@@ -22,9 +22,10 @@ class WorkQueuesCommandTest extends TestCase
     {
         config()->set('queue.notifications_queue', 'tenant-notifications');
         config()->set('queue.broadcast_queue', 'tenant-broadcast');
+        config()->set('queue.templates_queue', 'tenant-templates');
 
         $this->assertSame(
-            'default,tenant-notifications,tenant-broadcast',
+            'default,tenant-notifications,tenant-broadcast,tenant-templates',
             WorkQueuesCommand::queueList()
         );
     }
@@ -34,8 +35,12 @@ class WorkQueuesCommandTest extends TestCase
     {
         config()->set('queue.notifications_queue');
         config()->set('queue.broadcast_queue');
+        config()->set('queue.templates_queue');
 
-        $this->assertSame('default,notifications,broadcast', WorkQueuesCommand::queueList());
+        $this->assertSame(
+            'default,notifications,broadcast,whatsapp-templates',
+            WorkQueuesCommand::queueList()
+        );
     }
 
     /**
@@ -48,7 +53,26 @@ class WorkQueuesCommandTest extends TestCase
         config()->set('queue.notifications_queue', '');
         config()->set('queue.broadcast_queue', 'broadcast');
 
-        $this->assertSame('default,broadcast', WorkQueuesCommand::queueList());
+        $this->assertSame('default,broadcast,whatsapp-templates', WorkQueuesCommand::queueList());
+    }
+
+    #[Test]
+    public function it_honours_a_renamed_templates_queue(): void
+    {
+        config()->set('queue.templates_queue', 'tenant-templates');
+
+        $this->assertSame(
+            'default,notifications,broadcast,tenant-templates',
+            WorkQueuesCommand::queueList()
+        );
+    }
+
+    #[Test]
+    public function it_drops_a_blank_templates_queue_name(): void
+    {
+        config()->set('queue.templates_queue', '');
+
+        $this->assertSame('default,notifications,broadcast', WorkQueuesCommand::queueList());
     }
 
     /**
@@ -63,7 +87,7 @@ class WorkQueuesCommandTest extends TestCase
         config()->set('queue.notifications_queue', 'notifications');
         config()->set('queue.broadcast_queue', 'broadcast');
 
-        $this->assertSame('core,notifications,broadcast', WorkQueuesCommand::queueList());
+        $this->assertSame('core,notifications,broadcast,whatsapp-templates', WorkQueuesCommand::queueList());
     }
 
     /**
@@ -77,7 +101,7 @@ class WorkQueuesCommandTest extends TestCase
         config()->set('queue.notifications_queue', 'notifications');
         config()->set('queue.broadcast_queue', 'broadcast');
 
-        $this->assertSame('default,notifications,broadcast', WorkQueuesCommand::queueList());
+        $this->assertSame('default,notifications,broadcast,whatsapp-templates', WorkQueuesCommand::queueList());
     }
 
     /**
@@ -94,7 +118,7 @@ class WorkQueuesCommandTest extends TestCase
         config()->set('queue.broadcast_queue', 'broadcast');
 
         $this->assertSame(
-            'default,notifications,broadcast',
+            'default,notifications,broadcast,whatsapp-templates',
             WorkQueuesCommand::queueList()
         );
     }

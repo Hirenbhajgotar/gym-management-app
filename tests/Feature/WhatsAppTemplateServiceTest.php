@@ -11,6 +11,7 @@ use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Services\Meta\MetaTemplateService;
+use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsAppTemplateService;
 use Database\Seeders\WhatsAppDefaultTemplatesSeeder;
 use Illuminate\Validation\ValidationException;
@@ -400,6 +401,58 @@ class WhatsAppTemplateServiceTest extends TestCase
         ]));
 
         $this->assertEquals('es_ES', $updatedWithLang?->language);
+    }
+
+    #[Test]
+    public function update_template_rejects_renaming_a_gym_owned_template(): void
+    {
+        $template = $this->templateService->createTemplate($this->gym->id, CreateTemplateData::fromArray([
+            'name' => 'immutable_name_template',
+            'display_name' => 'Immutable Name',
+            'body' => 'Hello',
+            'category' => 'utility',
+        ]));
+
+        try {
+            $this->templateService->updateTemplate($template, UpdateTemplateData::fromArray([
+                'name' => 'renamed_template',
+                'display_name' => 'Changed Display Name',
+            ]));
+            $this->fail('Renaming a Gym template through updateTemplate must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                [TemplateEditContract::IMMUTABLE_NAME_MESSAGE],
+                $exception->errors()['name'] ?? []
+            );
+        }
+
+        $template->refresh();
+        $this->assertSame('immutable_name_template', $template->name);
+        $this->assertSame('Immutable Name', $template->display_name);
+    }
+
+    #[Test]
+    public function update_template_discards_content_changes_for_locked_statuses(): void
+    {
+        $template = $this->templateService->createTemplate($this->gym->id, CreateTemplateData::fromArray([
+            'name' => 'locked_content_template',
+            'display_name' => 'Original Display Name',
+            'body' => 'Original body',
+            'category' => 'utility',
+        ]));
+        $template->status = WhatsAppTemplateStatusEnum::APPROVED;
+        $template->save();
+
+        $updated = $this->templateService->updateTemplate($template, UpdateTemplateData::fromArray([
+            'display_name' => 'Tampered Display Name',
+            'body' => 'Tampered body',
+            'category' => 'marketing',
+        ]));
+
+        $this->assertSame('Original Display Name', $updated?->display_name);
+        $this->assertSame('Original body', $updated?->body);
+        $this->assertSame('utility', $updated?->category?->value);
+        $this->assertSame('locked_content_template', $updated?->name);
     }
 
     #[Test]
