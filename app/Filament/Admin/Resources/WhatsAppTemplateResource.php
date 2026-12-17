@@ -9,6 +9,7 @@ use App\Actions\WhatsAppTemplate\SubmitDraftTemplatesAction;
 use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
@@ -606,6 +607,10 @@ class WhatsAppTemplateResource extends BaseResource
 
     public static function table(Table $table): Table
     {
+        $tenantProviderType = static::getTenantKey() !== null
+            ? WhatsAppProviderFactory::getProviderForGym((int) static::getTenantKey())
+            : null;
+
         return $table
             ->columns([
                 TextColumn::make('display_name')
@@ -621,9 +626,7 @@ class WhatsAppTemplateResource extends BaseResource
                 TextColumn::make('status')
                     ->badge()
                     ->sortable()
-                    ->description(fn (WhatsAppTemplate $record): ?string => $record->isEligibleForApprovalSubmission()
-                        ? 'Needs Meta approval — only approved templates can be used in broadcasts and automated notifications.'
-                        : null),
+                    ->description(fn (WhatsAppTemplate $record): ?string => static::statusDescription($record, $tenantProviderType)),
 
                 TextColumn::make('rejection_reason')
                     ->label('Rejection Reason')
@@ -1011,6 +1014,51 @@ class WhatsAppTemplateResource extends BaseResource
         return 'This template is ' . $statusLabel . '. Template content is read-only while it is '
             . $statusLabel . ' so your local copy cannot drift from what Meta approved. '
             . 'Only Draft and Rejected templates can be edited.';
+    }
+
+    /**
+     * One short, state-specific hint under the status badge. The page banner
+     * already explains the approval rule, so rows only say what this template
+     * needs next; the wording lives on the status enum.
+     *
+     * @param  string|null  $fallbackProviderType  Tenant provider resolved once per table render; null resolves it on demand.
+     */
+    public static function statusDescription(WhatsAppTemplate $record, ?string $fallbackProviderType = null): ?string
+    {
+        $status = $record->status;
+
+        if ($status === null) {
+            return null;
+        }
+
+        if ($status === WhatsAppTemplateStatusEnum::DRAFT) {
+            return $record->isEligibleForApprovalSubmission()
+                ? $status->getDescription()
+                : null;
+        }
+
+        $neutralDescription = $status->getDescription();
+
+        if ($neutralDescription === null || $record->gym_id === null) {
+            return $neutralDescription;
+        }
+
+        $providerType = static::providerTypeForStatusRow($record, $fallbackProviderType);
+
+        return $status->getDescription(
+            $providerType !== null ? WhatsAppProviderTypeEnum::tryFrom($providerType) : null
+        );
+    }
+
+    private static function providerTypeForStatusRow(WhatsAppTemplate $record, ?string $fallbackProviderType): ?string
+    {
+        if ($record->gym_id === null) {
+            return null;
+        }
+
+        $fallbackProviderType ??= WhatsAppProviderFactory::getProviderForGym((int) $record->gym_id);
+
+        return WhatsAppProviderFactory::providerTypeForTemplate($record, $fallbackProviderType) ?? $fallbackProviderType;
     }
 
     /**

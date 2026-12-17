@@ -6,16 +6,22 @@ namespace Tests\Feature\Filament;
 
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Enums\DefaultRole;
+use App\Enums\WhatsAppAccountStatusEnum;
+use App\Enums\WhatsAppAccountVerificationStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
 use App\Providers\MetaWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
@@ -148,8 +154,7 @@ class WhatsAppTemplateDraftApprovalTest extends TestCase
         ]);
 
         Livewire::test(ListWhatsAppTemplates::class)
-            ->assertSee('Needs Meta approval')
-            ->assertSee('only approved templates can be used in broadcasts and automated notifications');
+            ->assertSee('Not submitted — submit it for approval.');
     }
 
     #[Test]
@@ -160,8 +165,85 @@ class WhatsAppTemplateDraftApprovalTest extends TestCase
         $this->createTemplate(WhatsAppTemplateStatusEnum::PENDING, ['name' => 'pending_hint']);
 
         Livewire::test(ListWhatsAppTemplates::class)
-            ->assertDontSee('Needs Meta approval')
-            ->assertDontSee('only approved templates can be used in broadcasts and automated notifications');
+            ->assertDontSee('Not submitted — submit it for approval.')
+            ->assertSee('Waiting for Meta review — usually a few hours.')
+            ->assertSee('Meta rejected it — fix the content, then resubmit.');
+    }
+
+    #[Test]
+    public function status_hints_follow_each_rows_provider_in_a_twilio_gym(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+        ]);
+        WhatsAppProviderFactory::invalidateProviderCache($this->gym->id);
+
+        $this->createTemplate(WhatsAppTemplateStatusEnum::PENDING, [
+            'name' => 'twilio_pending',
+            'meta_template_id' => null,
+            'twilio_template_sid' => 'HXpending',
+        ]);
+        $this->createTemplate(WhatsAppTemplateStatusEnum::PENDING, [
+            'name' => 'legacy_twilio_pending',
+            'meta_template_id' => null,
+            'twilio_template_sid' => null,
+        ]);
+        $this->createTemplate(WhatsAppTemplateStatusEnum::REJECTED, [
+            'name' => 'twilio_rejected',
+            'meta_template_id' => null,
+            'twilio_template_sid' => null,
+            'rejection_reason' => 'Promotional language is not allowed in utility templates.',
+        ]);
+        $this->createTemplate(WhatsAppTemplateStatusEnum::DISABLED, [
+            'name' => 'twilio_disabled',
+            'meta_template_id' => null,
+            'twilio_template_sid' => null,
+        ]);
+        $this->createTemplate(WhatsAppTemplateStatusEnum::REJECTED, [
+            'name' => 'meta_rejected',
+            'rejection_reason' => 'Promotional language is not allowed in utility templates.',
+        ]);
+
+        Livewire::test(ListWhatsAppTemplates::class)
+            ->assertSee('Waiting for Twilio approval — usually a few hours.')
+            ->assertSee('Twilio rejected it — fix the content, then resubmit.')
+            ->assertSee('Paused or disabled by Twilio — not usable.')
+            ->assertSee('Meta rejected it — fix the content, then resubmit.');
+    }
+
+    #[Test]
+    public function status_hints_resolve_the_gym_provider_once_per_render_not_once_per_row(): void
+    {
+        WhatsAppAccount::query()->create([
+            'gym_id' => $this->gym->id,
+            'provider_type' => WhatsAppProviderTypeEnum::TWILIO,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+        ]);
+        WhatsAppProviderFactory::invalidateProviderCache($this->gym->id);
+
+        foreach (range(1, 5) as $index) {
+            $this->createTemplate(WhatsAppTemplateStatusEnum::PENDING, [
+                'name' => 'legacy_twilio_pending_' . $index,
+                'meta_template_id' => null,
+                'twilio_template_sid' => null,
+            ]);
+        }
+
+        $accountQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$accountQueries): void {
+            if (str_contains($query->sql, 'whatsapp_accounts')) {
+                $accountQueries++;
+            }
+        });
+
+        Livewire::test(ListWhatsAppTemplates::class)
+            ->assertSee('Waiting for Twilio approval — usually a few hours.');
+
+        $this->assertSame(1, $accountQueries, 'The tenant provider should be fetched once for all rows, not once per row.');
     }
 
     #[Test]

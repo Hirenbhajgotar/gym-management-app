@@ -7,6 +7,7 @@ namespace Tests\Unit\Resources;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
+use App\Providers\WhatsAppProviderFactory;
 use Closure;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -233,6 +234,98 @@ class WhatsAppTemplateResourceTest extends TestCase
         $deletedDraft->deleted_at = now();
 
         $this->assertFalse($deletedDraft->isEligibleForApprovalSubmission());
+    }
+
+    /**
+     * @return array<string, array{status: WhatsAppTemplateStatusEnum, provider: ?string, hint: ?string}>
+     */
+    public static function statusDescriptions(): array
+    {
+        $meta = WhatsAppProviderFactory::PROVIDER_META;
+        $twilio = WhatsAppProviderFactory::PROVIDER_TWILIO;
+
+        return [
+            'meta draft' => ['status' => WhatsAppTemplateStatusEnum::DRAFT, 'provider' => $meta, 'hint' => 'Not submitted — submit it for approval.'],
+            'meta pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING, 'provider' => $meta, 'hint' => 'Waiting for Meta review — usually a few hours.'],
+            'meta in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW, 'provider' => $meta, 'hint' => 'Under Meta review — no action needed.'],
+            'meta rejected' => ['status' => WhatsAppTemplateStatusEnum::REJECTED, 'provider' => $meta, 'hint' => 'Meta rejected it — fix the content, then resubmit.'],
+            'meta disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED, 'provider' => $meta, 'hint' => 'Paused or disabled by Meta — not usable.'],
+            'meta approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED, 'provider' => $meta, 'hint' => null],
+            'meta unsubmitted' => ['status' => WhatsAppTemplateStatusEnum::UNSUBMITTED, 'provider' => $meta, 'hint' => null],
+            'twilio draft' => ['status' => WhatsAppTemplateStatusEnum::DRAFT, 'provider' => $twilio, 'hint' => 'Not submitted — submit it for approval.'],
+            'twilio pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING, 'provider' => $twilio, 'hint' => 'Waiting for Twilio approval — usually a few hours.'],
+            'twilio in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW, 'provider' => $twilio, 'hint' => 'Under Twilio review — no action needed.'],
+            'twilio rejected' => ['status' => WhatsAppTemplateStatusEnum::REJECTED, 'provider' => $twilio, 'hint' => 'Twilio rejected it — fix the content, then resubmit.'],
+            'twilio disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED, 'provider' => $twilio, 'hint' => 'Paused or disabled by Twilio — not usable.'],
+            'twilio approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED, 'provider' => $twilio, 'hint' => null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('statusDescriptions')]
+    public function status_column_describes_what_each_state_needs_next(
+        WhatsAppTemplateStatusEnum $status,
+        ?string $provider,
+        ?string $hint
+    ): void {
+        $template = $this->gymTemplate($status);
+
+        $this->assertSame($hint, WhatsAppTemplateResource::statusDescription($template, $provider));
+    }
+
+    #[Test]
+    public function status_description_uses_the_templates_own_provider_over_the_gym_fallback(): void
+    {
+        $metaOwnedTemplate = $this->gymTemplate(WhatsAppTemplateStatusEnum::PENDING);
+        $metaOwnedTemplate->meta_template_id = 'meta-template-123';
+
+        $twilioOwnedTemplate = $this->gymTemplate(WhatsAppTemplateStatusEnum::REJECTED);
+        $twilioOwnedTemplate->twilio_template_sid = 'HX123456';
+
+        $this->assertSame(
+            'Waiting for Meta review — usually a few hours.',
+            WhatsAppTemplateResource::statusDescription($metaOwnedTemplate, WhatsAppProviderFactory::PROVIDER_TWILIO)
+        );
+
+        $this->assertSame(
+            'Twilio rejected it — fix the content, then resubmit.',
+            WhatsAppTemplateResource::statusDescription($twilioOwnedTemplate, WhatsAppProviderFactory::PROVIDER_META)
+        );
+    }
+
+    #[Test]
+    public function status_description_stays_blank_for_blueprints_and_deleted_drafts(): void
+    {
+        $blueprintDraft = new WhatsAppTemplate([
+            'gym_id' => null,
+            'name' => 'blueprint_draft',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+
+        $deletedDraft = new WhatsAppTemplate([
+            'gym_id' => 1,
+            'name' => 'deleted_draft',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+        ]);
+        $deletedDraft->deleted_at = now();
+
+        $this->assertNull(WhatsAppTemplateResource::statusDescription($blueprintDraft));
+        $this->assertNull(WhatsAppTemplateResource::statusDescription($deletedDraft));
+    }
+
+    #[Test]
+    public function blueprint_status_description_uses_provider_neutral_wording(): void
+    {
+        $blueprint = new WhatsAppTemplate([
+            'gym_id' => null,
+            'name' => 'blueprint_pending',
+            'status' => WhatsAppTemplateStatusEnum::PENDING,
+        ]);
+
+        $this->assertSame(
+            'Waiting for review — usually a few hours.',
+            WhatsAppTemplateResource::statusDescription($blueprint, WhatsAppProviderFactory::PROVIDER_TWILIO)
+        );
     }
 
     #[Test]

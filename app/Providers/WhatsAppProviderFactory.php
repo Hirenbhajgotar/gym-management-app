@@ -112,10 +112,10 @@ class WhatsAppProviderFactory
 
     /**
      * Resolve the provider that owns a template row from its stored provider
-     * identifiers, falling back to the gym's current provider only when the row
-     * carries identifiers for both providers.
+     * identifiers, falling back to the given provider or the gym's current
+     * provider when the row carries identifiers for both providers.
      */
-    public static function providerTypeForTemplate(WhatsAppTemplate $template): ?string
+    public static function providerTypeForTemplate(WhatsAppTemplate $template, ?string $fallbackProviderType = null): ?string
     {
         $hasMetaIdentifier = filled($template->meta_template_id);
         $hasTwilioIdentifier = filled($template->twilio_template_sid);
@@ -132,7 +132,9 @@ class WhatsAppProviderFactory
             return self::PROVIDER_TWILIO;
         }
 
-        return self::getProviderForGym((int) $template->gym_id) === self::PROVIDER_TWILIO
+        $fallbackProviderType ??= self::getProviderForGym((int) $template->gym_id);
+
+        return $fallbackProviderType === self::PROVIDER_TWILIO
             ? self::PROVIDER_TWILIO
             : self::PROVIDER_META;
     }
