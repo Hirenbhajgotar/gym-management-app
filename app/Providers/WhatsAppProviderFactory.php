@@ -27,9 +27,11 @@ class WhatsAppProviderFactory
     /**
      * Cache TTL - minimum 1 day, maximum 1 week (SWR pattern).
      */
-    private const CACHE_MIN_TTL = 86400;    // 1 day in seconds
+    /** 1 day in seconds */
+    private const CACHE_MIN_TTL = 86400;
 
-    private const CACHE_MAX_TTL = 604800;  // 1 week in seconds
+    /** 1 week in seconds */
+    private const CACHE_MAX_TTL = 604800;
 
     /**
      * Cache key prefix.
@@ -82,7 +84,7 @@ class WhatsAppProviderFactory
             return self::$testProviders[$gymId];
         }
 
-        // System messages always use Twilio
+        /** System messages always use Twilio */
         if ($isSystemMessage) {
             Log::debug('Creating WhatsApp provider for system message', [
                 'gym_id' => $gymId,
@@ -92,7 +94,6 @@ class WhatsAppProviderFactory
             return new TwilioWhatsAppProvider($gymId);
         }
 
-        // Get provider from cache or database
         $provider = $providerType ?? self::getProviderForGym($gymId);
 
         Log::debug('Creating WhatsApp provider', [
@@ -154,18 +155,15 @@ class WhatsAppProviderFactory
             $cacheKey,
             [self::CACHE_MIN_TTL, self::CACHE_MAX_TTL],
             function () use ($gymId) {
-                // Try to get provider from WhatsAppAccount (per-tenant)
                 $account = WhatsAppAccount::query()->where('gym_id', $gymId)->first();
 
                 if ($account && $account->provider_type) {
-                    // Convert enum to string constant
                     return match ($account->provider_type) {
                         WhatsAppProviderTypeEnum::TWILIO => self::PROVIDER_TWILIO,
                         WhatsAppProviderTypeEnum::WABA => self::PROVIDER_META,
                     };
                 }
 
-                // Fallback to config (backward compatibility)
                 return config('services.whatsapp.default_provider', self::DEFAULT_PROVIDER);
             }
         );

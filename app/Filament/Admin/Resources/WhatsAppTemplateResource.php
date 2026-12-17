@@ -151,9 +151,9 @@ class WhatsAppTemplateResource extends BaseResource
     {
         return $form
             ->schema([
-                // ──────────────────────────────────────────
-                // Default Template Selection (only for create)
-                // ──────────────────────────────────────────
+                /**
+                 * Default Template Selection (only for create)
+                 */
                 Section::make('Start from Default Template')
                     ->description('Choose a pre-built template and customize it for your gym')
                     ->schema([
@@ -178,7 +178,6 @@ class WhatsAppTemplateResource extends BaseResource
                                     $set('body', $template['body']);
                                     $set('category', $template['category'] ?? TemplateCategoryEnum::UTILITY);
 
-                                    // Set variable_placeholder from the default template
                                     if (filled($template['variable_placeholder'])) {
                                         $set('variable_placeholder', $template['variable_placeholder']);
                                     }
@@ -224,11 +223,8 @@ class WhatsAppTemplateResource extends BaseResource
                             ->visible(fn (Get $get) => filled($get('_default_template'))),
                     ])
                     ->collapsed()
-                    ->visible(fn ($record) => $record === null), // Only show on create
+                    ->visible(fn ($record) => $record === null),
 
-                // ──────────────────────────────────────────
-                // Category Selection & Guidance
-                // ──────────────────────────────────────────
                 Section::make('Template Category')
                     ->description('Choose the right category for your template. This affects Meta approval speed and how you can use the template.')
                     ->schema([
@@ -241,7 +237,6 @@ class WhatsAppTemplateResource extends BaseResource
                             ->afterStateUpdated(fn (Set $set) => $set('_category_warning_shown', true))
                             ->helperText('Utility templates are for transactional messages (reminders, updates, confirmations). Marketing templates are for promotions and offers.'),
 
-                        // Utility category guidance
                         Placeholder::make('utility_guide')
                             ->label('')
                             ->content(new HtmlString('
@@ -261,7 +256,6 @@ class WhatsAppTemplateResource extends BaseResource
                             '))
                             ->visible(fn (Get $get) => $get('category') === TemplateCategoryEnum::UTILITY),
 
-                        // Marketing category warning
                         Placeholder::make('marketing_guide')
                             ->label('')
                             ->content(new HtmlString('
@@ -281,7 +275,6 @@ class WhatsAppTemplateResource extends BaseResource
                             '))
                             ->visible(fn (Get $get) => $get('category') === TemplateCategoryEnum::MARKETING),
 
-                        // Authentication category warning
                         Placeholder::make('authentication_guide')
                             ->label('')
                             ->content(new HtmlString('
@@ -304,9 +297,6 @@ class WhatsAppTemplateResource extends BaseResource
                     ->columns(1)
                     ->collapsible(),
 
-                // ──────────────────────────────────────────
-                // Template Details
-                // ──────────────────────────────────────────
                 Section::make('Template Details')
                     ->schema([
                         Placeholder::make('content_read_only_hint')
@@ -346,9 +336,6 @@ class WhatsAppTemplateResource extends BaseResource
                     ])
                     ->columns(2),
 
-                // ──────────────────────────────────────────
-                // Template Body Builder
-                // ──────────────────────────────────────────
                 Section::make('Template Body')
                     ->description('Write your message template. Use {{1}}, {{2}}, etc. for dynamic variables like member name, amount, dates.')
                     ->schema([
@@ -397,7 +384,6 @@ class WhatsAppTemplateResource extends BaseResource
                                 </div>
                             ')),
 
-                        // Dynamic Variable Placeholders
                         Section::make('Variable Placeholders')
                             ->description('Map each variable to a data source. Auto-resolved sources (member name, gym, plan, etc.) are filled automatically when sending. Use "Custom Value" for variables you\'ll enter manually.')
                             ->schema([
@@ -496,7 +482,6 @@ class WhatsAppTemplateResource extends BaseResource
                                 return filled($body) && preg_match_all('/\{\{(\d+)\}\}/', $body, $matches) > 0;
                             }),
 
-                        // Live message preview
                         Placeholder::make('message_preview')
                             ->label('📱 Message Preview')
                             ->content(function (Get $get) {
@@ -558,9 +543,6 @@ class WhatsAppTemplateResource extends BaseResource
                     ])
                     ->columns(1),
 
-                // ──────────────────────────────────────────
-                // Rejection Reason (shown only for rejected templates)
-                // ──────────────────────────────────────────
                 Section::make('⚠️ Template Rejected')
                     ->schema([
                         Placeholder::make('rejection_banner')
@@ -590,9 +572,6 @@ class WhatsAppTemplateResource extends BaseResource
                     ->visible(fn ($record) => $record?->status === WhatsAppTemplateStatusEnum::REJECTED)
                     ->collapsed(false),
 
-                // ──────────────────────────────────────────
-                // Settings
-                // ──────────────────────────────────────────
                 Section::make('Settings')
                     ->schema([
                         Toggle::make('is_active')
@@ -674,7 +653,6 @@ class WhatsAppTemplateResource extends BaseResource
             ])
             ->actions([
                 ActionGroup::make([
-                    // Preview action (WhatsApp-style message preview)
                     Action::make('preview')
                         ->label('Preview')
                         ->icon('heroicon-o-eye')
@@ -737,7 +715,6 @@ class WhatsAppTemplateResource extends BaseResource
                         ->modalSubmitAction(false)
                         ->modalCancelAction(false),
 
-                    // Submit for approval
                     Action::make('submit')
                         ->label('Submit for Approval')
                         ->icon('heroicon-o-paper-airplane')
@@ -765,7 +742,6 @@ class WhatsAppTemplateResource extends BaseResource
                             }
                         }),
 
-                    // Resubmit (for rejected templates)
                     Action::make('resubmit')
                         ->label('Resubmit')
                         ->icon('heroicon-o-arrow-path')
@@ -775,7 +751,6 @@ class WhatsAppTemplateResource extends BaseResource
                         ->modalDescription(fn (WhatsAppTemplate $record) => 'Previous rejection reason: "' . ($record->rejection_reason ?? 'Unknown') . '". Please ensure you\'ve fixed the issue before resubmitting.')
                         ->visible(fn (WhatsAppTemplate $record) => $record->status === WhatsAppTemplateStatusEnum::REJECTED && $record->gym_id === static::getTenantKey())
                         ->action(function (WhatsAppTemplate $record) {
-                            // Reset status to draft, clear rejection, then resubmit
                             $record->update([
                                 'status' => WhatsAppTemplateStatusEnum::DRAFT,
                                 'rejection_reason' => null,
@@ -809,7 +784,6 @@ class WhatsAppTemplateResource extends BaseResource
                             }
                         }),
 
-                    // Sync status
                     Action::make('syncStatus')
                         ->label('Sync Status')
                         ->icon('heroicon-o-arrow-path')
@@ -1088,7 +1062,6 @@ class WhatsAppTemplateResource extends BaseResource
         foreach ($uniqueNumbers as $num) {
             $existing = $variablePlaceholder[$num] ?? [];
 
-            // If Livewire synthesized array metadata structure like [[...], ['s' => 'arr']], unwrap inner array
             if (is_array($existing) && isset($existing[0]) && is_array($existing[0])) {
                 $existing = $existing[0];
             }
@@ -1117,12 +1090,10 @@ class WhatsAppTemplateResource extends BaseResource
             $defaultType = $defaults['type'] ?? null;
             $defaultName = $defaults['name'] ?? null;
 
-            // Resolve source label for placeholder fallback
             $source = is_scalar($existingSource) && filled($existingSource) ? (string) $existingSource : $defaultSource;
             $sourceLabel = isset($sources[$source]) ? $sources[$source]['label'] : null;
             $sourceExample = isset($sources[$source]) ? $sources[$source]['example'] : null;
 
-            // Fill in every field — never store null
             $placeholder = is_scalar($existingPlaceholder) && filled($existingPlaceholder) ? (string) $existingPlaceholder : ($sourceLabel ?? $defaultPlaceholder);
             $example = is_scalar($existingExample) && filled($existingExample) ? (string) $existingExample : ($sourceExample ?? $defaultExample);
             $type = is_scalar($existingType) && filled($existingType) ? (string) $existingType : $defaultType;
