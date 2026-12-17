@@ -44,9 +44,25 @@ On the primary checkout, run PHPUnit through `docker-compose exec -T app …`. T
 
 `tests/Feature/PageScanSmokeTest.php` renders QR pages through `lara-zeus/qr`, which needs `imagick`. The app container installs it and the Windows host does not, so the scan must run in the app container; it fails fast with that instruction on the host. Use `PAGE_SCAN_FILTER` with a label, URL or panel substring (comma-separated for several) for a focused subset; the unfiltered full scan remains the final gate after the last change to page-rendering code. Do not rerun the full scan when later edits touch only tests, docs, config or non-rendering PHP — the green scan after the last page-code change still stands.
 
+**Filament form schema changes:** after changing a Filament resource form schema, run one focused Livewire render test with `--filter` before starting a multi-file batch, for example:
+
+```bash
+docker-compose exec -T app php artisan test --compact --filter=draft_templates_are_editable_except_for_their_name tests/Feature/Filament/WhatsAppTemplateEditabilityTest.php
+```
+
+Keep the normal focused batch after it.
+
 After PHP or Blade edits in the dev environment, run `bash scripts/opcache-reset.sh` to clear compiled views, rebuild Filament's cache, reset OPcache (`opcache.validate_timestamps=0` in `docker/php/opcache.ini`) and wait for the app to become ready.
 
-**Browser tests (Playwright):** `npx playwright test` runs `playwright-tests/*.spec.ts`. The specs skip unless `PW_BASE_URL`, `PW_ADMIN_EMAIL`, `PW_ADMIN_PASSWORD` and `PW_TENANT_SLUG` are set; CI supplies them from secrets (`.github/workflows/playwright.yml`). For a local run, export those four values against a running app with a seeded tenant. Without credentials, verify scoped styling by rendering the partial in a standalone HTML preview.
+#### Browser and manual UI verification
+
+**Playwright specs:** `npx playwright test` runs `playwright-tests/*.spec.ts`. The specs skip unless `PW_BASE_URL`, `PW_ADMIN_EMAIL`, `PW_ADMIN_PASSWORD` and `PW_TENANT_SLUG` are set; CI supplies them from secrets (`.github/workflows/playwright.yml`). For a local run, export those four values against a running app with a seeded tenant. Without credentials, verify scoped styling by rendering the partial in a standalone HTML preview.
+
+**Manual checks:** sign in at `/admin/login` on `APP_URL` (default `http://127.0.0.1:8000`) with a seeded local gym-owner account and gym (`database/seeders/GymOwnerSeeder.php`, or the demo users in `database/seeders/UserRoleAssignmentSeeder.php`); tenant routes use `/admin/<tenant-slug>/...` (for example `/admin/<tenant-slug>/whats-app-templates/<id>/edit`).
+
+- Searchable Filament `Select` inputs lazy-initialise through Choices.js (`x-load`) when they approach the viewport. A full-page screenshot without scrolling may show empty selects; scroll each row or select into view and wait for it to initialise before inspecting or screenshotting.
+- If browser navigation reports a timeout waiting for `domcontentloaded` on a slow local page, take a snapshot or evaluate `location.href` before retrying; the page may already be usable.
+- Filament stores the theme in `localStorage.theme` (`light`, `dark`, or `system`) and reads it on page load. To check both themes on an already-loaded page, add or remove the `dark` class on `document.documentElement` (or change `localStorage.theme` and reload, or use the panel theme toggle).
 
 ### Database safety
 
