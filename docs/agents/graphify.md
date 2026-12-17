@@ -11,7 +11,7 @@ When `graphify-out/graph.json` exists, run `graphify query "<question>"` before 
 - If `graphify-out/wiki/index.md` exists, use it for broad navigation instead of raw source browsing.
 - Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review, or when query, path and explain do not surface enough context.
 - Put these rules in every subagent prompt that explores code in the primary checkout.
-- After changing code, run `graphify update .` to keep the local graph current. It is AST-only and costs no API calls.
+- After changing code, run `graphify update .` to keep the local graph current. It is AST-only and costs no API calls. The pre-commit hook runs the same update when `graphify` is on `PATH`, so a commit refreshes the graph automatically.
 
 Dirty graphify files are expected after hooks or incremental updates and are not a reason to skip a query. Skip only when the task is about stale or incorrect graph output, or when the user explicitly says not to use it.
 

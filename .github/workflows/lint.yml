@@ -63,7 +63,7 @@ jobs:
           php scripts/check-inline-comments.php --base="$base"
 
       - name: Run PHPStan (Biometrics DTOs)
-        run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress
+        run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress --memory-limit=1024M
 
       - name: Run PHPStan (attendance surfaces)
         run: |
@@ -81,6 +81,7 @@ jobs:
             app/Services \
             app/Jobs \
             app/Models \
+            app/Enums \
             app/Console \
             app/Livewire \
             app/Providers \

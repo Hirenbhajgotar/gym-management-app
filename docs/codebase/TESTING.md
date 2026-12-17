@@ -42,7 +42,7 @@ composer check
 
 On the primary checkout, run PHPUnit through `docker-compose exec -T app …`. The host PHP loads `.env`'s `DB_HOST=db`, which resolves only inside the Docker network, so a host `composer test*` fails with `getaddrinfo for db failed`. Worktrees are the exception and run `composer test:isolated` on the host (see `docs/agents/worktrees.md`).
 
-`tests/Feature/PageScanSmokeTest.php` renders QR pages through `lara-zeus/qr`, which needs `imagick`. The app container installs it and the Windows host does not, so the scan must run in the app container; it fails fast with that instruction on the host. Use `PAGE_SCAN_FILTER` with a label, URL or panel substring (comma-separated for several) for a focused subset; the unfiltered full scan remains the final gate.
+`tests/Feature/PageScanSmokeTest.php` renders QR pages through `lara-zeus/qr`, which needs `imagick`. The app container installs it and the Windows host does not, so the scan must run in the app container; it fails fast with that instruction on the host. Use `PAGE_SCAN_FILTER` with a label, URL or panel substring (comma-separated for several) for a focused subset; the unfiltered full scan remains the final gate after the last change to page-rendering code. Do not rerun the full scan when later edits touch only tests, docs, config or non-rendering PHP — the green scan after the last page-code change still stands.
 
 After PHP or Blade edits in the dev environment, run `bash scripts/opcache-reset.sh` to clear compiled views, rebuild Filament's cache, reset OPcache (`opcache.validate_timestamps=0` in `docker/php/opcache.ini`) and wait for the app to become ready.
 

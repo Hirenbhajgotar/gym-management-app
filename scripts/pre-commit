@@ -4,6 +4,11 @@
 # Install with: composer hooks:install
 set -e
 
+if [ "$(git rev-parse --git-dir 2>/dev/null)" = "$(git rev-parse --git-common-dir 2>/dev/null)" ] \
+    && command -v graphify >/dev/null 2>&1; then
+    graphify update . >/dev/null
+fi
+
 files=$(git diff --cached --name-only --diff-filter=ACM -- '*.php')
 
 [ -z "$files" ] && exit 0

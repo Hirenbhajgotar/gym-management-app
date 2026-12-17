@@ -65,29 +65,56 @@ final class AgentGuardrailsTest extends TestCase
     }
 
     #[Test]
-    public function cursor_boost_rule_mirrors_the_agents_guidelines(): void
+    public function agents_guide_points_to_the_laravel_boost_rules_instead_of_duplicating_them(): void
     {
         $agents = (string) file_get_contents(base_path('AGENTS.md'));
-        $rule = (string) file_get_contents(base_path('.cursor/rules/laravel-boost.mdc'));
+        $rulePath = base_path('.cursor/rules/laravel-boost.mdc');
 
-        if (preg_match('/^<laravel-boost-guidelines>\R.*?^<\/laravel-boost-guidelines>$/ms', $agents, $matches) !== 1) {
-            $this->fail('AGENTS.md must contain the Laravel Boost guidelines block.');
-        }
+        $this->assertStringContainsString('.cursor/rules/laravel-boost.mdc', $agents);
+        $this->assertFileExists($rulePath);
 
-        $block = $matches[0];
-        $mirror = (string) preg_replace('/\A---\R.*?\R---\R/s', '', $rule);
+        $rule = (string) file_get_contents($rulePath);
 
         $this->assertStringStartsWith("---\nalwaysApply: true\n---\n", str_replace("\r\n", "\n", $rule));
-        $this->assertSame(
-            $this->normaliseGuidelines($block),
-            $this->normaliseGuidelines($mirror),
-            'Update .cursor/rules/laravel-boost.mdc whenever Laravel Boost regenerates AGENTS.md.',
+        $this->assertStringContainsString('<laravel-boost-guidelines>', $rule);
+        $this->assertStringContainsString('</laravel-boost-guidelines>', $rule);
+        $this->assertStringNotContainsString(
+            '<laravel-boost-guidelines>',
+            $agents,
+            'AGENTS.md must point at the Laravel Boost rules instead of embedding a duplicate block.',
         );
     }
 
-    private function normaliseGuidelines(string $contents): string
+    #[Test]
+    public function phpstan_import_guardrail_covers_enums_in_composer_and_ci(): void
     {
-        return trim(str_replace(["\r\n", "\r"], "\n", $contents));
+        $composer = json_decode(
+            (string) file_get_contents(base_path('composer.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        $workflow = (string) file_get_contents(base_path('.github/workflows/lint.yml'));
+
+        $importsCommand = (string) ($composer['scripts']['phpstan:imports'][0] ?? '');
+
+        $this->assertStringContainsString('app/Enums', $importsCommand);
+        $this->assertMatchesRegularExpression(
+            '/Run PHPStan \(import\/class guardrail\).*?app\/Enums/s',
+            $workflow
+        );
+    }
+
+    #[Test]
+    public function graphify_query_and_update_are_wired_into_the_agent_workflow(): void
+    {
+        $agents = (string) file_get_contents(base_path('AGENTS.md'));
+        $hook = (string) file_get_contents(base_path('scripts/pre-commit'));
+
+        $this->assertStringContainsString('graphify query', $agents);
+        $this->assertStringContainsString('graphify update .', $agents);
+        $this->assertStringContainsString('graphify update .', $hook);
+        $this->assertStringContainsString('--git-common-dir', $hook);
     }
 
     #[Test]

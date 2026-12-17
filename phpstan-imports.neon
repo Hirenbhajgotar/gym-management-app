@@ -12,8 +12,8 @@ parameters:
     # Known pre-existing findings that are not missing imports. This config's
     # only job is to catch unresolved classes/imports in the surfaces where
     # agents most often edit Filament resources, actions, controllers, jobs,
-    # models, console commands, Livewire components, providers, traits and
-    # support classes. The two method.abstract findings are suppressed inline
+    # models, enums, console commands, Livewire components, providers, traits
+    # and support classes. The two method.abstract findings are suppressed inline
     # in their files so a missing import there is still reported.
     ignoreErrors:
         - '#Unsafe usage of new static\(\)#'
