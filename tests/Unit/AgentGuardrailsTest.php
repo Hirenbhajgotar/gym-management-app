@@ -65,6 +65,32 @@ final class AgentGuardrailsTest extends TestCase
     }
 
     #[Test]
+    public function cursor_boost_rule_mirrors_the_agents_guidelines(): void
+    {
+        $agents = (string) file_get_contents(base_path('AGENTS.md'));
+        $rule = (string) file_get_contents(base_path('.cursor/rules/laravel-boost.mdc'));
+
+        if (preg_match('/^<laravel-boost-guidelines>\R.*?^<\/laravel-boost-guidelines>$/ms', $agents, $matches) !== 1) {
+            $this->fail('AGENTS.md must contain the Laravel Boost guidelines block.');
+        }
+
+        $block = $matches[0];
+        $mirror = (string) preg_replace('/\A---\R.*?\R---\R/s', '', $rule);
+
+        $this->assertStringStartsWith("---\nalwaysApply: true\n---\n", str_replace("\r\n", "\n", $rule));
+        $this->assertSame(
+            $this->normaliseGuidelines($block),
+            $this->normaliseGuidelines($mirror),
+            'Update .cursor/rules/laravel-boost.mdc whenever Laravel Boost regenerates AGENTS.md.',
+        );
+    }
+
+    private function normaliseGuidelines(string $contents): string
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", $contents));
+    }
+
+    #[Test]
     public function source_inspection_guardrail_passes_on_the_current_tests(): void
     {
         $script = base_path('scripts/check-source-inspection-tests.php');
