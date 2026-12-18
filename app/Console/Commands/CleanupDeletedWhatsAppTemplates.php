@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\WhatsAppTemplate\RecordPermanentTemplateDeletionFailure;
 use App\Models\WhatsAppTemplate;
-use App\Services\WhatsAppTemplateService;
+use App\Providers\WhatsAppProviderFactory;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class CleanupDeletedWhatsAppTemplates extends Command
 {
@@ -23,42 +26,86 @@ class CleanupDeletedWhatsAppTemplates extends Command
      *
      * @var string
      */
-    protected $description = 'Permanently delete WhatsApp templates that have been soft-deleted for more than 15 days';
+    protected $description = 'Permanently delete WhatsApp templates that have been soft-deleted for more than 30 days';
 
     /**
      * Execute the console command.
      */
-    public function handle(WhatsAppTemplateService $service)
+    public function handle(): int
     {
-        // 15 days threshold
-        $threshold = now()->subDays(15);
-        $templates = WhatsAppTemplate::onlyTrashed()->where('deleted_at', '<=', $threshold)->get();
+        $days = TemplateNameCooldown::COOLDOWN_DAYS;
+        $threshold = now()->subDays($days);
+        $templates = WhatsAppTemplate::onlyTrashed()
+            ->where('deleted_at', '<=', $threshold)
+            ->whereNull('provider_deletion_permanent_failure_at')
+            ->get();
 
         if ($templates->isEmpty()) {
-            $this->info('No deleted templates older than 15 days found.');
+            $this->info("No deleted templates older than {$days} days found.");
 
-            return;
+            return self::SUCCESS;
         }
+
+        $recordPermanentFailure = resolve(RecordPermanentTemplateDeletionFailure::class);
 
         foreach ($templates as $template) {
             $this->info("Processing template {$template->id} ({$template->name}) deleted on {$template->deleted_at}");
 
-            // Try to delete from Twilio/Meta if there is a twilio_template_sid
-            if ($template->twilio_template_sid && ! $template->is_default) {
-                $deleted = $service->deleteFromTwilio($template);
-                if ($deleted) {
-                    $this->info('Successfully deleted from Twilio');
+            if ($template->is_default || blank($template->gym_id)) {
+                $this->info('Skipping Default blueprint; no provider deletion is performed.');
 
-                    // Force delete locally
-                    $template->forceDelete();
-                    Log::info("Force deleted WhatsAppTemplate {$template->id} locally");
-                    $this->info("Permanently deleted template {$template->id} locally.");
-                } else {
-                    $this->error('Twilio deletion failed or skipped.');
-                }
+                continue;
             }
+
+            $providerType = WhatsAppProviderFactory::providerTypeForTemplate($template);
+
+            if ($providerType === null) {
+                $template->forceDelete();
+                Log::info("Force deleted WhatsAppTemplate {$template->id} locally without provider identifiers");
+                $this->info("Permanently deleted template {$template->id} locally.");
+
+                continue;
+            }
+
+            try {
+                $result = WhatsAppProviderFactory::create(
+                    (int) $template->gym_id,
+                    providerType: $providerType,
+                )->deleteTemplate($template);
+            } catch (Throwable $e) {
+                $recordPermanentFailure($template, $e->getMessage());
+                $this->error('Provider deletion failed: ' . $e->getMessage());
+
+                continue;
+            }
+
+            if (! $result->success) {
+                $message = $result->error ?? 'Unknown provider error';
+
+                if ($result->permanentFailure) {
+                    $recordPermanentFailure($template, $message);
+                    $this->error('Permanent provider deletion failure: ' . $message);
+                } else {
+                    Log::warning('CleanupDeletedWhatsAppTemplates: transient provider deletion failure', [
+                        'template_id' => $template->id,
+                        'gym_id' => $template->gym_id,
+                        'name' => $template->name,
+                        'error' => $message,
+                    ]);
+
+                    $this->error('Provider deletion failed: ' . $message);
+                }
+
+                continue;
+            }
+
+            $template->forceDelete();
+            Log::info("Force deleted WhatsAppTemplate {$template->id} locally");
+            $this->info("Permanently deleted template {$template->id} locally.");
         }
 
         $this->info('Cleanup complete.');
+
+        return self::SUCCESS;
     }
 }

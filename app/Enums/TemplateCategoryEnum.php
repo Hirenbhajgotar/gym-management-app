@@ -45,9 +45,9 @@ enum TemplateCategoryEnum: string implements HasColor, HasDescription, HasIcon, 
     public function getDescription(): string
     {
         return match ($this) {
-            self::UTILITY => '🔧 Utility — Transactional messages (reminders, updates, confirmations)',
-            self::MARKETING => '📢 Marketing — Promotional messages (offers, campaigns, announcements)',
-            self::AUTHENTICATION => '🔑 Authentication — Authentication messages (passwords, OTPs, security)',
+            self::UTILITY => 'Utility — Transactional messages (reminders, updates, confirmations)',
+            self::MARKETING => 'Marketing — Promotional messages (offers, campaigns, announcements)',
+            self::AUTHENTICATION => 'Authentication — Authentication messages (passwords, OTPs, security)',
         };
     }
 

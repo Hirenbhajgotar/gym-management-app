@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Services\Twilio;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
+use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
 use App\DTOs\WhatsAppTemplates\TemplateMasterSyncResult;
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Helpers\WhatsAppFailureClassifier;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
@@ -156,6 +159,12 @@ class TwilioTemplateService implements TemplateManagementInterface
                 ->get("{$this->context->getApiBaseUrlv1()}/Content/{$template->twilio_template_sid}/ApprovalRequests");
 
             if ($response->failed()) {
+                if (in_array($response->status(), [404, 410], true)) {
+                    resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                    return;
+                }
+
                 Log::error('Failed to fetch template approval status', [
                     'template_id' => $template->id,
                     'error' => $response->json('message') ?? $response->body(),
@@ -166,7 +175,14 @@ class TwilioTemplateService implements TemplateManagementInterface
 
             $whatsapp = $response->json('whatsapp', []);
             $rawStatus = $whatsapp['status'] ?? '';
-            $newStatus = WhatsAppTemplateStatusMapper::mapStatus($rawStatus);
+
+            if (is_string($rawStatus) && WhatsAppTemplateStatusMapper::isDeletionStatus($rawStatus)) {
+                resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                return;
+            }
+
+            $newStatus = WhatsAppTemplateStatusMapper::mapStatus((string) $rawStatus);
 
             if (! $newStatus) {
                 return;
@@ -234,32 +250,56 @@ class TwilioTemplateService implements TemplateManagementInterface
      */
     public function deleteFromTwilio(WhatsAppTemplate $template): bool
     {
-        if (! $template->twilio_template_sid) {
-            return false;
+        return $this->deleteTemplate($template)->success;
+    }
+
+    /**
+     * Permanently delete a Gym template from Twilio Content.
+     */
+    public function deleteTemplate(WhatsAppTemplate $template): TemplateDeletionResult
+    {
+        $template = $template->fresh() ?? $template;
+
+        if ($template->is_default || blank($template->gym_id)) {
+            return TemplateDeletionResult::success();
+        }
+
+        if (blank($template->twilio_template_sid)) {
+            return TemplateDeletionResult::success();
+        }
+
+        if ($this->context->gymId !== null && $this->context->gymId !== $template->gym_id) {
+            return TemplateDeletionResult::permanentFailure('Template does not belong to this gym.');
         }
 
         $account = $this->context->getAccount();
 
         if (! $account?->twilio_account_sid || ! $account->twilio_auth_token) {
-            return false;
+            return TemplateDeletionResult::permanentFailure('Twilio credentials not configured');
         }
 
         try {
-            $client = $this->context->getClientForAccount($account);
-            $client->content->v1->contents($template->twilio_template_sid)->delete();
+            $response = Http::withBasicAuth($account->twilio_account_sid, $account->twilio_auth_token)
+                ->delete("{$this->context->getApiBaseUrlv1()}/Content/{$template->twilio_template_sid}");
+        } catch (Throwable $e) {
+            return TemplateDeletionResult::transientFailure($e->getMessage());
+        }
 
+        if ($response->successful() || in_array($response->status(), [404, 410], true)) {
             Cache::forget($this->templatesCacheKey($this->context->gymId));
 
-            return true;
-
-        } catch (Exception $e) {
-            Log::error('Failed to delete Twilio WhatsApp template', [
-                'template_id' => $template->id,
-                'error' => $e->getMessage(),
-            ]);
-
-            return false;
+            return TemplateDeletionResult::success();
         }
+
+        $error = $response->json('message');
+        $message = is_string($error) && $error !== '' ? $error : $response->body();
+
+        if (WhatsAppFailureClassifier::isTransientServerError($response->status())
+            || WhatsAppFailureClassifier::isRateLimitStatusCode($response->status())) {
+            return TemplateDeletionResult::transientFailure($message);
+        }
+
+        return TemplateDeletionResult::permanentFailure($message);
     }
 
     /**

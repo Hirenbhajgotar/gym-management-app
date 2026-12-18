@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\WhatsAppMessageCredit;
 use App\Notifications\LowWhatsAppCreditNotification;
+use App\Services\NotificationChannelResolver;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -20,6 +21,10 @@ class SendLowWhatsAppCreditNotificationJob implements ShouldQueue
 
     public function handle(): void
     {
+        if (! NotificationChannelResolver::areLowBalanceAlertsEnabled($this->credit->gym)) {
+            return;
+        }
+
         $owner = $this->credit->gym->owner();
 
         if ($owner) {

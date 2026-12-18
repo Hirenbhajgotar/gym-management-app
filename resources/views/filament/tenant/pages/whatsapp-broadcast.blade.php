@@ -41,6 +41,12 @@
     >
         @if ($this->lastBroadcast)
             @include('filament.tenant.pages.broadcast-sent-summary', ['broadcast' => $this->lastBroadcast])
+        @elseif ($this->lastSeries)
+            @include('filament.tenant.pages.broadcast-sent-summary', [
+                'series' => $this->lastSeries,
+                'seriesSchedule' => $this->getRecurringScheduleSummary(),
+                'seriesRecipients' => $this->targetCount,
+            ])
         @else
             {{ $this->form }}
         @endif

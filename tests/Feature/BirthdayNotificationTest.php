@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\Gym;
 use App\Models\GymMember;
+use App\Models\GymSetting;
 use App\Notifications\BirthdayNotification;
 use InvalidArgumentException;
 use Mockery;
@@ -147,6 +148,10 @@ class BirthdayNotificationTest extends TestCase
     public function test_via_returns_channels_from_resolver(): void
     {
         $gym = Gym::factory()->create();
+        GymSetting::query()->updateOrCreate(
+            ['gym_id' => $gym->id, 'key' => 'birthday_notifications'],
+            ['value' => true, 'type' => 'boolean'],
+        );
         $member = $this->createMemberWithGym($gym);
 
         $notification = new BirthdayNotification($member);

@@ -53,6 +53,10 @@ class PageScanSmokeTest extends TestCase
     {
         parent::setUp();
 
+        if (! extension_loaded('imagick')) {
+            $this->fail('PageScanSmokeTest renders QRCodeManager pages through larazeus/qr and requires the imagick extension. Run it inside the app container: docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php');
+        }
+
         Http::fake();
         $this->originalRedirector = app('redirect');
 
@@ -242,10 +246,41 @@ class PageScanSmokeTest extends TestCase
     #[Test]
     public function test_all_pages_render_without_server_errors(): void
     {
-        $targets = $this->discoverTargets();
+        $targets = $this->filterTargets($this->discoverTargets());
+        $this->assertNotSame([], $targets, 'PAGE_SCAN_FILTER matched no scan targets.');
+
         $failures = $this->scanTargets($targets);
 
         $this->assertSame([], $failures, $this->formatFailures($failures, count($targets)));
+    }
+
+    #[Test]
+    public function test_page_scan_filter_matches_label_url_and_panel(): void
+    {
+        $targets = [
+            ['label' => 'App\\Filament\\Admin\\Pages\\QRCodeManager', 'url' => '/admin/qr-code', 'panel' => 'admin', 'tenant' => $this->gym, 'userId' => $this->ownerUser->id, 'kind' => 'filament'],
+            ['label' => 'App\\Filament\\Admin\\Resources\\GymMemberResource\\Pages\\ListGymMembers', 'url' => '/admin/members', 'panel' => 'admin', 'tenant' => $this->gym, 'userId' => $this->ownerUser->id, 'kind' => 'filament'],
+            ['label' => 'blog', 'url' => '/blog/hello', 'panel' => null, 'tenant' => $this->gym, 'userId' => $this->ownerUser->id, 'kind' => 'web'],
+            ['label' => 'App\\Filament\\SuperAdmin\\Pages\\Dashboard', 'url' => '/super-admin', 'panel' => 'super-admin', 'tenant' => null, 'userId' => $this->superAdminUser->id, 'kind' => 'filament'],
+        ];
+
+        $this->assertSame(
+            ['App\\Filament\\Admin\\Pages\\QRCodeManager'],
+            array_column($this->filterTargets($targets, 'qrcode'), 'label'),
+        );
+        $this->assertSame(
+            ['App\\Filament\\Admin\\Resources\\GymMemberResource\\Pages\\ListGymMembers'],
+            array_column($this->filterTargets($targets, '/admin/members'), 'label'),
+        );
+        $this->assertSame(
+            ['App\\Filament\\SuperAdmin\\Pages\\Dashboard'],
+            array_column($this->filterTargets($targets, 'super-admin'), 'label'),
+        );
+        $this->assertSame(
+            ['blog', 'App\\Filament\\SuperAdmin\\Pages\\Dashboard'],
+            array_column($this->filterTargets($targets, 'blog, super-admin'), 'label'),
+        );
+        $this->assertSame($targets, $this->filterTargets($targets, ''));
     }
 
     /**
@@ -365,6 +400,43 @@ class PageScanSmokeTest extends TestCase
                 'kind' => 'filament',
             ],
         ];
+    }
+
+    /**
+     * @param  array<int, array{label: string, url: string, panel: ?string, tenant: ?Gym, userId: int, kind: string}>  $targets
+     * @return array<int, array{label: string, url: string, panel: ?string, tenant: ?Gym, userId: int, kind: string}>
+     */
+    private function filterTargets(array $targets, ?string $filter = null): array
+    {
+        $filter ??= getenv('PAGE_SCAN_FILTER');
+
+        if (! is_string($filter) || trim($filter) === '') {
+            return $targets;
+        }
+
+        $needles = array_values(array_filter(array_map(
+            static fn (string $needle): string => strtolower(trim($needle)),
+            explode(',', $filter),
+        ), static fn (string $needle): bool => $needle !== ''));
+
+        if ($needles === []) {
+            return $targets;
+        }
+
+        return array_values(array_filter(
+            $targets,
+            static function (array $target) use ($needles): bool {
+                $haystack = strtolower($target['label'] . ' ' . $target['url'] . ' ' . ($target['panel'] ?? ''));
+
+                foreach ($needles as $needle) {
+                    if (str_contains($haystack, $needle)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            },
+        ));
     }
 
     /**

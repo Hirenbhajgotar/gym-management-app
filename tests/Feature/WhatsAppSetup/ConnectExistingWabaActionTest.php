@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\WhatsAppSetup;
 
+use App\Enums\WhatsAppAccountStatusEnum;
+use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Filament\Admin\Pages\WhatsAppSetup;
 use App\Filament\Admin\WhatsAppSetup\Actions\ConnectExistingWabaAction;
+use App\Jobs\ImportDefaultWhatsAppTemplatesJob;
 use App\Jobs\ImportWhatsAppTemplatesJob;
 use App\Models\Gym;
 use App\Models\User;
+use App\Models\WhatsAppAccount;
 use App\Providers\MetaWhatsAppProvider;
 use Exception;
 use Filament\Facades\Filament;
@@ -260,11 +264,15 @@ class ConnectExistingWabaActionTest extends WhatsAppSetupTestCase
         /** @var Expectation $expectation */
         $expectation = $providerMock->shouldReceive('connectManualWaba');
         $expectation->once();
-        $expectation->andReturn([
-            'success' => true,
-            'waba_id' => $wabaId,
-            'phone_number_id' => $phoneNumberId,
-        ]);
+        $expectation->andReturnUsing(function () use ($gymId, $wabaId): array {
+            $this->activateAccount($gymId, $wabaId);
+
+            return [
+                'success' => true,
+                'waba_id' => $wabaId,
+                'phone_number_id' => '1163624323508414',
+            ];
+        });
 
         /** @var WhatsAppSetup&Mockery\MockInterface $pageMock */
         $pageMock = Mockery::mock(WhatsAppSetup::class)->makePartial();
@@ -295,7 +303,10 @@ class ConnectExistingWabaActionTest extends WhatsAppSetupTestCase
         $action = new ConnectExistingWabaAction($pageMock);
         $action();
 
-        Bus::assertDispatched(ImportWhatsAppTemplatesJob::class);
+        Bus::assertDispatched(ImportDefaultWhatsAppTemplatesJob::class, function (ImportDefaultWhatsAppTemplatesJob $job) use ($gymId): bool {
+            return $job->gymId === $gymId;
+        });
+        Bus::assertNotDispatched(ImportWhatsAppTemplatesJob::class);
 
         $component->assertNotified('WABA Connected');
     }
@@ -317,9 +328,13 @@ class ConnectExistingWabaActionTest extends WhatsAppSetupTestCase
         /** @var Expectation $expectation */
         $expectation = $providerMock->shouldReceive('connectManualWaba');
         $expectation->once();
-        $expectation->andReturn([
-            'success' => true,
-        ]);
+        $expectation->andReturnUsing(function () use ($gymId, $wabaId): array {
+            $this->activateAccount($gymId, $wabaId);
+
+            return [
+                'success' => true,
+            ];
+        });
 
         /** @var WhatsAppSetup&Mockery\MockInterface $pageMock */
         $pageMock = Mockery::mock(WhatsAppSetup::class)->makePartial();
@@ -347,7 +362,21 @@ class ConnectExistingWabaActionTest extends WhatsAppSetupTestCase
         $action = new ConnectExistingWabaAction($pageMock);
         $action();
 
-        Bus::assertDispatched(ImportWhatsAppTemplatesJob::class);
+        Bus::assertDispatched(ImportDefaultWhatsAppTemplatesJob::class, function (ImportDefaultWhatsAppTemplatesJob $job) use ($gymId): bool {
+            return $job->gymId === $gymId;
+        });
+        Bus::assertNotDispatched(ImportWhatsAppTemplatesJob::class);
         $component->assertNotified('WABA Connected');
+    }
+
+    private function activateAccount(int $gymId, string $wabaId): void
+    {
+        WhatsAppAccount::query()->updateOrCreate(['gym_id' => $gymId], [
+            'waba_id' => $wabaId,
+            'meta_access_token' => 'EAABTESTTOKEN123456',
+            'provider_type' => 'waba',
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+        ]);
     }
 }

@@ -106,6 +106,8 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 
     public ?int $lastBroadcastId = null;
 
+    public ?int $lastSeriesId = null;
+
     protected BroadcastOrchestrator $broadcastOrchestrator;
 
     protected BroadcastRateLimiter $broadcastRateLimiter;
@@ -187,6 +189,23 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->where('gym_id', $this->getGymId())
             ->with('template')
             ->find($this->lastBroadcastId);
+    }
+
+    /**
+     * The series just saved by the composer. Kept separate from
+     * lastBroadcast because saving a series creates no broadcast row.
+     */
+    #[Computed]
+    public function lastSeries(): ?BroadcastSeries
+    {
+        if (! $this->lastSeriesId) {
+            return null;
+        }
+
+        return BroadcastSeries::query()
+            ->where('gym_id', $this->getGymId())
+            ->with('template')
+            ->find($this->lastSeriesId);
     }
 
     private function initializeForm(): void
@@ -1351,7 +1370,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
      * post-save notification. The cadence anchor and both optional bounds are
      * included so the operator can verify what was stored.
      */
-    private function getRecurringScheduleSummary(): string
+    public function getRecurringScheduleSummary(): string
     {
         $cadence = BroadcastSeriesCadenceEnum::tryFrom((string) ($this->data['recurring_cadence'] ?? '')) ?? BroadcastSeriesCadenceEnum::DAILY;
         $times = $this->formatClockTimes($this->collectRecurringClockTimes());
@@ -1550,6 +1569,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
                     ->success()
                     ->send();
 
+                $this->lastSeriesId = $series->id;
                 $this->flushCachedTableRecords();
 
                 return;
@@ -1606,6 +1626,7 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     public function sendAnother(): void
     {
         $this->lastBroadcastId = null;
+        $this->lastSeriesId = null;
         $this->initializeForm();
         $this->resetErrorBag();
         $this->flushCachedTableRecords();

@@ -26,6 +26,7 @@ jobs:
       DB_PASSWORD: password
       CRITICAL_TESTS: >-
         tests/Feature/Guardrails/InlineCommentCheckTest.php
+        tests/Feature/Guardrails/SoftDeleteScopeCheckTest.php
         tests/Feature/BroadcastLimitsSettingsTest.php
         tests/Feature/BroadcastSeriesComposerTest.php
         tests/Feature/BroadcastSeriesComposerBannerTest.php

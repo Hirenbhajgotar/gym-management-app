@@ -65,6 +65,59 @@ final class AgentGuardrailsTest extends TestCase
     }
 
     #[Test]
+    public function agents_guide_points_to_the_laravel_boost_rules_instead_of_duplicating_them(): void
+    {
+        $agents = (string) file_get_contents(base_path('AGENTS.md'));
+        $rulePath = base_path('.cursor/rules/laravel-boost.mdc');
+
+        $this->assertStringContainsString('.cursor/rules/laravel-boost.mdc', $agents);
+        $this->assertFileExists($rulePath);
+
+        $rule = (string) file_get_contents($rulePath);
+
+        $this->assertStringStartsWith("---\nalwaysApply: true\n---\n", str_replace("\r\n", "\n", $rule));
+        $this->assertStringContainsString('<laravel-boost-guidelines>', $rule);
+        $this->assertStringContainsString('</laravel-boost-guidelines>', $rule);
+        $this->assertStringNotContainsString(
+            '<laravel-boost-guidelines>',
+            $agents,
+            'AGENTS.md must point at the Laravel Boost rules instead of embedding a duplicate block.',
+        );
+    }
+
+    #[Test]
+    public function phpstan_import_guardrail_covers_enums_in_composer_and_ci(): void
+    {
+        $composer = json_decode(
+            (string) file_get_contents(base_path('composer.json')),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        $workflow = (string) file_get_contents(base_path('.github/workflows/lint.yml'));
+
+        $importsCommand = (string) ($composer['scripts']['phpstan:imports'][0] ?? '');
+
+        $this->assertStringContainsString('app/Enums', $importsCommand);
+        $this->assertMatchesRegularExpression(
+            '/Run PHPStan \(import\/class guardrail\).*?app\/Enums/s',
+            $workflow
+        );
+    }
+
+    #[Test]
+    public function graphify_query_and_update_are_wired_into_the_agent_workflow(): void
+    {
+        $agents = (string) file_get_contents(base_path('AGENTS.md'));
+        $hook = (string) file_get_contents(base_path('scripts/pre-commit'));
+
+        $this->assertStringContainsString('graphify query', $agents);
+        $this->assertStringContainsString('graphify update .', $agents);
+        $this->assertStringContainsString('graphify update .', $hook);
+        $this->assertStringContainsString('--git-common-dir', $hook);
+    }
+
+    #[Test]
     public function source_inspection_guardrail_passes_on_the_current_tests(): void
     {
         $script = base_path('scripts/check-source-inspection-tests.php');

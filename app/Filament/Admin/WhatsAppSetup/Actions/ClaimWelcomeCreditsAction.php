@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\WhatsAppSetup\Actions;
 
+use App\Enums\WhatsAppAccountStatusEnum;
+use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Models\WhatsAppMessageCredit;
 use App\Services\WhatsAppBillingService;
 use Exception;
@@ -36,7 +38,11 @@ class ClaimWelcomeCreditsAction
         $this->page->creditBalance = WhatsAppMessageCredit::query()->where('gym_id', $this->page->getGymId())->first();
         $this->page->welcomeCreditsClaimed = true;
         if ($this->page->whatsappAccount) {
-            $this->page->whatsappAccount->update(['status' => 'active']);
+            $this->page->whatsappAccount->update([
+                'status' => WhatsAppAccountStatusEnum::ACTIVE,
+                'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+                'verified_at' => now(),
+            ]);
             $this->page->whatsappAccount->refresh();
         }
         $this->page->viewState = 'active';

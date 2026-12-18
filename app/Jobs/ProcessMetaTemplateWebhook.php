@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
 use App\Notifications\WhatsAppTemplateApprovedNotification;
 use App\Notifications\WhatsAppTemplateRejectedNotification;
 use App\Notifications\WhatsAppTemplateStatusChangedNotification;
+use App\Services\NotificationChannelResolver;
 use App\Services\Support\WhatsAppTemplateStatusMapper;
 use Exception;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -95,6 +97,18 @@ class ProcessMetaTemplateWebhook implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        if (WhatsAppTemplateStatusMapper::isDeletionStatus($this->event)) {
+            resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+            Log::info('ProcessMetaTemplateWebhook: provider deletion reconciled', [
+                'template_id' => $template->id,
+                'meta_template_id' => $this->metaTemplateId,
+                'event' => $this->event,
+            ]);
+
+            return;
+        }
+
         // Map Meta event to WhatsAppTemplateStatusEnum
         $newStatus = WhatsAppTemplateStatusMapper::mapStatus($this->event);
 
@@ -153,11 +167,25 @@ class ProcessMetaTemplateWebhook implements ShouldBeUnique, ShouldQueue
         }
 
         $template->loadMissing('gym');
+        $gym = $template->gym;
 
-        $owner = $template->gym?->owner();
+        if (! $gym) {
+            return;
+        }
+
+        $owner = $gym->owner();
 
         if (! $owner) {
             Log::warning('ProcessMetaTemplateWebhook: gym owner not found for notification', [
+                'template_id' => $template->id,
+                'gym_id' => $template->gym_id,
+            ]);
+
+            return;
+        }
+
+        if (! NotificationChannelResolver::isTemplateStatusNotificationEnabled($gym)) {
+            Log::info('ProcessMetaTemplateWebhook: template status notification disabled', [
                 'template_id' => $template->id,
                 'gym_id' => $template->gym_id,
             ]);

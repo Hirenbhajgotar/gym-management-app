@@ -158,6 +158,25 @@ class TwilioTemplateWebhookTest extends TestCase
     }
 
     #[Test]
+    public function test_webhook_dispatches_provider_deletion_status_job(): void
+    {
+        Queue::fake();
+
+        $response = $this->post('/api/webhooks/twilio/templates-status', [
+            'ContentSid' => 'HXtest_deleted_template',
+            'Status' => 'deleted',
+        ]);
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        Queue::assertPushed(ProcessTwilioTemplateWebhook::class, function (ProcessTwilioTemplateWebhook $job): bool {
+            return $job->contentSid === 'HXtest_deleted_template'
+                && $job->status === 'deleted';
+        });
+    }
+
+    #[Test]
     public function test_webhook_handles_case_insensitive_status(): void
     {
         Queue::fake();
