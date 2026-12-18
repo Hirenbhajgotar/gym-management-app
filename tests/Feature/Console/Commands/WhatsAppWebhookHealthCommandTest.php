@@ -69,6 +69,34 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_reports_a_missing_delivery_status_subscription(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', false);
+
+        $this->artisan('whatsapp:webhook-health')
+            ->assertSuccessful()
+            ->expectsOutputToContain('DELIVERY STATUS FIELD')
+            ->expectsOutputToContain('Delivery status field (messages) is not subscribed')
+            ->expectsOutputToContain('Meta App Dashboard');
+    }
+
+    #[Test]
+    public function it_reports_when_the_delivery_status_field_is_subscribed(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', true);
+
+        $this->artisan('whatsapp:webhook-health')
+            ->assertSuccessful()
+            ->expectsOutputToContain('DELIVERY STATUS FIELD')
+            ->expectsOutputToContain('Delivery status field (messages) is subscribed.')
+            ->doesntExpectOutputToContain('is not subscribed');
+    }
+
+    #[Test]
     public function it_does_not_leak_the_verify_token_when_the_request_fails(): void
     {
         Config::set('services.meta.app_secret', 'secret');

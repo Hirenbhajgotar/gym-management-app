@@ -20,6 +20,7 @@ final class WhatsAppWebhookHealth extends Command
     {
         $appSecret = (string) config('services.meta.app_secret');
         $verifyToken = (string) config('services.meta.webhook_verify_token');
+        $deliveryStatusSubscribed = (bool) config('services.meta.webhook_delivery_status_subscribed');
         $callbackUrl = (string) ($this->option('url') ?: url('/api/webhooks/whatsapp/templates-status'));
 
         $this->table(['Check', 'Result', 'What it means'], [
@@ -39,11 +40,19 @@ final class WhatsAppWebhookHealth extends Command
                 'Set this in Meta App Dashboard -> WhatsApp -> Configuration.',
             ],
             [
-                'Webhook field',
-                'messages',
-                'Subscribe to delivery statuses; also subscribe to message_template_status_update for templates.',
+                'DELIVERY STATUS FIELD',
+                $deliveryStatusSubscribed ? 'SUBSCRIBED' : 'NOT SUBSCRIBED',
+                $deliveryStatusSubscribed
+                    ? 'The messages field is subscribed; delivery callbacks can arrive.'
+                    : 'Subscribe to the messages field in the Meta App Dashboard; delivery callbacks will not arrive otherwise. Also subscribe to message_template_status_update for templates.',
             ],
         ]);
+
+        if ($deliveryStatusSubscribed) {
+            $this->info('Delivery status field (messages) is subscribed.');
+        } else {
+            $this->warn('Delivery status field (messages) is not subscribed; subscribe to the messages field in the Meta App Dashboard.');
+        }
 
         if (! $this->option('check')) {
             return $appSecret !== '' && $verifyToken !== '' ? self::SUCCESS : self::FAILURE;
