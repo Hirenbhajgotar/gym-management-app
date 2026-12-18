@@ -113,49 +113,58 @@ $app = Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions) {
         // Custom exception reporting
         $exceptions->report(function (Throwable $e) {
-            // Skip if error reporting is disabled
-            if (! config('error-reporting.auto_reporting', true)) {
-                return;
-            }
-
+            // Reporting must never replace the original exception with a fatal
+            // error. The outer guard uses no facades and no application classes:
+            // any of them could be the dependency that failed in the first place.
             try {
-                $errorReportService = app(ErrorReportService::class);
-
-                // Skip certain types of exceptions
-                if ($errorReportService->shouldSkipAutoReporting($e)) {
-                    Log::info('Skipping auto reporting for this exception');
-
+                // Skip if error reporting is disabled
+                if (! config('error-reporting.auto_reporting', true)) {
                     return;
                 }
 
-                // Determine if this should be auto-reported based on severity
-                $shouldAutoReport = $errorReportService->shouldAutoReport($e);
-                Log::info('Should auto report: ' . ($shouldAutoReport ? 'yes' : 'no'), [
-                    'exception' => $e::class,
-                    'error' => BiometricLogRedactor::redactText($e->getMessage()),
-                    'file' => $e->getFile() . ':' . $e->getLine(),
-                    'trace' => app(ExceptionTraceFormatter::class)->format($e),
-                ]);
+                try {
+                    $errorReportService = app(ErrorReportService::class);
 
-                if ($shouldAutoReport) {
-                    $errorReport = $errorReportService->reportException(
-                        $e,
-                        null,
-                        'auto_reported',
-                    );
-                    Log::info('Error report created via withExceptions', [
-                        'error_report_id' => $errorReport->id ?? 'null',
+                    // Skip certain types of exceptions
+                    if ($errorReportService->shouldSkipAutoReporting($e)) {
+                        Log::info('Skipping auto reporting for this exception');
+
+                        return;
+                    }
+
+                    // Determine if this should be auto-reported based on severity
+                    $shouldAutoReport = $errorReportService->shouldAutoReport($e);
+                    Log::info('Should auto report: ' . ($shouldAutoReport ? 'yes' : 'no'), [
+                        'exception' => $e::class,
+                        'error' => BiometricLogRedactor::redactText($e->getMessage()),
+                        'file' => $e->getFile() . ':' . $e->getLine(),
+                        'trace' => app(ExceptionTraceFormatter::class)->format($e),
+                    ]);
+
+                    if ($shouldAutoReport) {
+                        $errorReport = $errorReportService->reportException(
+                            $e,
+                            null,
+                            'auto_reported',
+                        );
+                        Log::info('Error report created via withExceptions', [
+                            'error_report_id' => $errorReport->id ?? 'null',
+                        ]);
+                    }
+                } catch (Throwable $exception) {
+                    Log::error('Failed to auto-report error via withExceptions', [
+                        'original_exception' => $e::class,
+                        'original_error' => BiometricLogRedactor::redactText($e->getMessage()),
+                        'original_trace' => app(ExceptionTraceFormatter::class)->format($e),
+                        'reporting_exception' => $exception::class,
+                        'reporting_error' => BiometricLogRedactor::redactText($exception->getMessage()),
+                        'reporting_trace' => app(ExceptionTraceFormatter::class)->format($exception),
                     ]);
                 }
-            } catch (Throwable $exception) {
-                Log::error('Failed to auto-report error via withExceptions', [
-                    'original_exception' => $e::class,
-                    'original_error' => BiometricLogRedactor::redactText($e->getMessage()),
-                    'original_trace' => app(ExceptionTraceFormatter::class)->format($e),
-                    'reporting_exception' => $exception::class,
-                    'reporting_error' => BiometricLogRedactor::redactText($exception->getMessage()),
-                    'reporting_trace' => app(ExceptionTraceFormatter::class)->format($exception),
-                ]);
+            } catch (Throwable $reportingFailure) {
+                // Plain PHP only. Never resolve an app class or facade here,
+                // and never include an exception message, which may be hostile.
+                error_log('Error reporting failed via withExceptions: ' . $reportingFailure::class);
             }
         });
 
@@ -180,7 +189,13 @@ $app = Application::configure(basePath: dirname(__DIR__))
                 abort(400);
             }
 
-            $errorReportService = app(ErrorReportService::class);
+            try {
+                $errorReportService = app(ErrorReportService::class);
+            } catch (Throwable) {
+                // Rendering must survive an unavailable reporting service;
+                // let Laravel produce its default response instead.
+                return null;
+            }
 
             // For API requests, always return JSON
             if ($request->expectsJson()) {
