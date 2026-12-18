@@ -419,6 +419,63 @@ final class BroadcastSeriesComposerTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
+    public function it_shows_the_series_confirmation_after_saving_a_series(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->assertNotified('Broadcast Series Created!')
+            ->assertSee('Send another')
+            ->assertSee('First run Dec 11, 2026 9:00 AM');
+    }
+
+    #[Test]
+    public function send_another_after_saving_a_series_returns_to_a_clean_composer(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));
+
+        $memberIds = $this->memberIds();
+
+        $page = $this->createTestPage();
+        $page->fillForm([
+            'template_id' => $this->template->id,
+            'schedule_type' => 'later',
+            'recurring_enabled' => true,
+            'recurring_cadence' => BroadcastSeriesCadenceEnum::DAILY->value,
+            'recurring_clock_times' => $this->clockTimes(['09:00']),
+        ]);
+        $this->setClockTimes($page, ['09:00']);
+        $page->set('targetCount', count($memberIds));
+        $page->set('selectedMemberIds', $memberIds);
+
+        $page->call('sendBroadcast')
+            ->call('sendAnother')
+            ->assertSet('lastSeriesId', null)
+            ->assertSet('lastBroadcastId', null)
+            ->assertSet('data.template_id', '')
+            ->assertSet('data.schedule_type', 'now')
+            ->assertSet('data.recurring_enabled', false)
+            ->assertSet('targetCount', 0)
+            ->assertSet('selectedMemberIds', [])
+            ->assertSet('excludedMemberIds', [])
+            ->assertSee('Audience Filtering');
+    }
+
+    #[Test]
     public function it_summarises_cadence_multiple_times_and_the_first_bound_reached(): void
     {
         $this->travelTo(Carbon::parse('2026-12-11 08:00:00'));

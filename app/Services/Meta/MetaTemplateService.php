@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Services\Meta;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\DTOs\WhatsAppTemplates\CreateTemplateData;
 use App\DTOs\WhatsAppTemplates\TemplateCollectionResult;
+use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Helpers\WhatsAppFailureClassifier;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\WhatsAppTemplate;
+use App\Services\Support\WhatsAppTemplateStatusMapper;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsAppTemplateService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -223,10 +227,22 @@ class MetaTemplateService implements TemplateManagementInterface
             $response = $this->api->get("/{$template->meta_template_id}");
 
             if (! $response['success']) {
+                if (in_array($response['status'] ?? null, [404, 410], true)) {
+                    resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+                }
+
                 return;
             }
 
-            $rawStatus = $response['data']['status'] ?? 'unknown';
+            $rawStatus = is_string($response['data']['status'] ?? null)
+                ? $response['data']['status']
+                : 'unknown';
+
+            if (WhatsAppTemplateStatusMapper::isDeletionStatus($rawStatus)) {
+                resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+                return;
+            }
 
             $newStatus = $this->mapStatus($rawStatus);
 
@@ -250,6 +266,85 @@ class MetaTemplateService implements TemplateManagementInterface
         } finally {
             $lock?->release();
         }
+    }
+
+    /**
+     * Permanently delete a Gym template from the Meta account.
+     */
+    public function deleteTemplate(WhatsAppTemplate $template): TemplateDeletionResult
+    {
+        $template = $template->fresh() ?? $template;
+
+        if ($template->is_default || blank($template->gym_id)) {
+            return TemplateDeletionResult::success();
+        }
+
+        if ($template->status === WhatsAppTemplateStatusEnum::DISABLED) {
+            return TemplateDeletionResult::permanentFailure(
+                'Template is disabled in Meta and cannot be deleted.'
+            );
+        }
+
+        if (blank($template->meta_template_id)) {
+            return TemplateDeletionResult::success();
+        }
+
+        if ($this->context->gymId !== $template->gym_id) {
+            return TemplateDeletionResult::permanentFailure('Template does not belong to this gym.');
+        }
+
+        $wabaId = $this->context->getWabaId();
+
+        if (! $wabaId) {
+            return TemplateDeletionResult::permanentFailure('WABA not configured');
+        }
+
+        try {
+            $response = $this->api->delete(
+                "/{$wabaId}/message_templates",
+                [
+                    'name' => $template->name,
+                    'hsm_id' => $template->meta_template_id,
+                ],
+            );
+        } catch (Throwable $th) {
+            return TemplateDeletionResult::transientFailure($th->getMessage());
+        }
+
+        $status = $response['status'] ?? null;
+
+        if ($response['success'] || (is_int($status) && in_array($status, [404, 410], true))) {
+            Cache::forget($this->templatesCacheKey());
+
+            return TemplateDeletionResult::success();
+        }
+
+        $error = is_string($response['error'] ?? null) ? $response['error'] : 'Failed to delete template';
+
+        if ($this->isPermanentDeleteFailure($response, $error)) {
+            return TemplateDeletionResult::permanentFailure($error);
+        }
+
+        return TemplateDeletionResult::transientFailure($error);
+    }
+
+    /**
+     * @param  array<string, mixed>  $response
+     */
+    private function isPermanentDeleteFailure(array $response, string $error): bool
+    {
+        $status = $response['status'] ?? null;
+
+        if (is_int($status)) {
+            if (WhatsAppFailureClassifier::isTransientServerError($status)
+                || WhatsAppFailureClassifier::isRateLimitStatusCode($status)) {
+                return false;
+            }
+
+            return true;
+        }
+
+        return preg_match('/\b(disabled|cannot be deleted|not allowed to be deleted|invalid parameter)\b/i', $error) === 1;
     }
 
     /**
@@ -390,7 +485,13 @@ class MetaTemplateService implements TemplateManagementInterface
             );
         }
 
-        $deleted = $this->api->makeRequest('delete', "/{$wabaId}/message_templates", ['hsm_id' => $metaId]);
+        $deleted = $this->api->delete(
+            "/{$wabaId}/message_templates",
+            [
+                'name' => $template->name,
+                'hsm_id' => $metaId,
+            ],
+        );
 
         if (! $deleted['success']) {
             Log::warning('Could not delete stale Meta template prior to resubmission', [

@@ -13,6 +13,7 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - **Test DB reset**: `docker-compose exec app composer test:db:reset` (uses --env=testing, hits gym_app_test)
 - **Test + reset**: `docker-compose exec app composer test:fresh` (reset test DB, then run phpunit)
 - **Single test**: `docker-compose exec app php artisan test --filter=TestName`
+- **After PHP/Blade edits in dev**: run `bash scripts/opcache-reset.sh` (clears compiled views, rebuilds Filament's component cache, restarts `app` to reset OPcache, then waits until ready). The dev container sets `opcache.validate_timestamps=0`, so edits stay invisible until this runs.
 - **Worktree tests**: run on the Windows host per `docs/agents/worktrees.md`; `docker-compose exec` from a worktree tests the primary checkout.
 
 ## Code Style Guidelines
@@ -25,10 +26,9 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - **Architecture**: MVC pattern, Filament resources, multi-tenant with tenant_id
 
 ## Framework Rules
-- Follow Gemini rules (GEMINI.md)
-- Follow Kilo Code rules (.kilocode/rules/laravel-gym-app.md)
 - Use artisan commands for file generation
 - Use docker-compose command for docker and artisan commands
+- Drop tenant scopes with `withoutGlobalScopesExcept([SoftDeletingScope::class])`, never a bare `withoutGlobalScopes()`; `scripts/check-soft-delete-scope.php` rejects it
 - Test with PHPUnit/Pest, eager loading for N+1 prevention
 - Use Volt for interactive components; review-time judgement calls: `CODING_STANDARDS.md`
 - Run larastan/phpstan for static analysis
@@ -42,14 +42,28 @@ Never run destructive commands (`migrate:fresh`, `migrate:reset`, `db:seed`, `mi
 - **Local quality gate**: run `composer check` before review or commit; install the pre-commit hook once with `composer hooks:install`.
 - **Decision rounds**: use OpenCode's native question tool, not a markdown list of questions.
 - **Webhook changes**: read `docs/agents/webhooks.md` before adding or changing a provider webhook.
+- **WhatsApp provider work**: read `docs/agents/whatsapp-providers.md` before resolving a provider, writing provider-aware copy, or creating template fixtures.
 - **Isolated worktrees and subagent batches**: see `docs/agents/worktrees.md` for bootstrap, isolated test databases, host test commands, and the two-subagent limit.
-- **Page changes**: when a change touches any page (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` as the **last verification step**, after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. It takes several minutes, which is why it runs last. On an integration branch with several page-changing tickets, run focused page tests per ticket and the full scan once at the final integration tip instead of after every merge. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
-
-Before Laravel/PHP work: read `.cursor/rules/laravel-boost.mdc` (source of truth for version-specific conventions) and activate the relevant domain skills.
+- **Page changes**: when a change touches page-rendering code (Filament page or resource page, Livewire component, controller-rendered Blade view, or public route that renders HTML), run `docker-compose exec -T app php artisan test --compact tests/Feature/PageScanSmokeTest.php` once after the last such change, as the **last verification step** after focused tests and Pint. It renders every Filament and non-Filament page and fails with one aggregated list of pages that return HTTP 500 or throw. Host PHP lacks `imagick`, so this test must run in the app container. While iterating, pass `-e PAGE_SCAN_FILTER=<substring>` before the service name (comma-separated matches against label, URL or panel). Do not rerun the full scan for later edits that touch only tests, docs, config or non-rendering PHP; a green scan after the last page-code change still stands. Details: `docs/codebase/TESTING.md`. On an integration branch with several page-changing tickets, run focused page tests per ticket and the full scan once at the final integration tip. If the change adds a parameterized non-Filament GET route, classify it in the test's special-case map or exclusion list; the scan fails by design until you do.
 
 ## graphify
 
-For a codebase question in the primary checkout, run `graphify query` before your first grep or source read; worktrees read files directly. Full rules: `docs/agents/graphify.md`.
+In the primary checkout, when `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep, search or source read for a codebase question; worktrees read files directly. After changing code, run `graphify update .` so the local graph stays current. The pre-commit hook runs the same update when `graphify` is installed. Full rules: `docs/agents/graphify.md`.
+
+## Navigation
+
+- **Laravel/PHP conventions**: before Laravel/PHP work, read `.cursor/rules/laravel-boost.mdc` (Laravel Boost source of truth) and activate the relevant domain skills: `laravel-best-practices`, `laravel-filament`, `laravel-security`, `laravel-specialist`, `laravel-intelligent-refactor`, `fluxui-development`, `volt-development`, `tailwindcss-development`, `frontend-design`, `phpunit-best-practices`.
+- **Coding standards** (review-time judgement calls): `CODING_STANDARDS.md`
+- **Testing and database safety**: `docs/codebase/TESTING.md`
+- **Filament styling**: `docs/codebase/FILAMENT_STYLING.md`
+- **Issue tracker**: GitHub Issues (`Hirenbhajgotar/gym-management-app`) via the `gh` CLI; see `docs/agents/issue-tracker.md`
+- **Triage labels**: five canonical roles mapped 1:1 to their label strings; see `docs/agents/triage-labels.md`
+- **Domain docs**: single-context `GLOSSARY.md` + `docs/adr/` at the repo root; see `docs/agents/domain.md`
+- **Permissions**: adding a Filament page/resource or debugging a hidden/403 surface; see `docs/agents/permissions.md`
+- **Provider webhooks**: `docs/agents/webhooks.md`
+- **Worktrees and subagents**: `docs/agents/worktrees.md`
+- **Graphify**: `docs/agents/graphify.md`
+- **WhatsApp providers**: `docs/agents/whatsapp-providers.md`
 
 ## Open Code Review Instructions
 
@@ -69,21 +83,3 @@ Use `.ocr/skills/SKILL.md` to learn:
 
 Keep this managed block so `ocr init` can refresh the instructions.
 <!-- OCR:END -->
-
-## Agent skills
-
-### Issue tracker
-
-Issues live in GitHub Issues (`Hirenbhajgotar/gym-management-app`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Five canonical triage roles mapped 1:1 to their default label strings. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-### Permissions
-
-Adding a Filament page/resource or debugging a hidden/403 permission surface: see `docs/agents/permissions.md`.

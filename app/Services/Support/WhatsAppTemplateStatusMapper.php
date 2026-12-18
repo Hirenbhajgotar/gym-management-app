@@ -37,4 +37,9 @@ final class WhatsAppTemplateStatusMapper
             default => null,
         };
     }
+
+    public static function isDeletionStatus(string $status): bool
+    {
+        return in_array(strtoupper($status), ['DELETED', 'PENDING_DELETION'], true);
+    }
 }

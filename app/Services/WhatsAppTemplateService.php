@@ -14,13 +14,16 @@ use App\Models\WhatsAppTemplate;
 use App\Services\Meta\MetaTemplateService;
 use App\Services\Support\TemplateVariableHelper;
 use App\Services\Twilio\TwilioTemplateService;
+use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateFieldMapper;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Twilio\Exceptions\RestException;
 use Twilio\Rest\Client;
 
@@ -28,30 +31,46 @@ class WhatsAppTemplateService
 {
     public function createDefaultTemplates(int $gymId): void
     {
-        $existingNames = WhatsAppTemplate::query()
+        $defaults = WhatsAppTemplate::getDefaults();
+        $existingNames = WhatsAppTemplate::withTrashed()
             ->where('gym_id', $gymId)
             ->pluck('name')
-            ->toArray();
+            ->all();
 
-        $templates = WhatsAppTemplate::getDefaults()->reject(
-            function ($template) use ($existingNames): bool {
-                /** @var WhatsAppTemplate $template */
+        $templates = $defaults->reject(
+            function (WhatsAppTemplate $template) use ($existingNames): bool {
                 return in_array($template->name, $existingNames, true);
             }
         );
 
         foreach ($templates as $template) {
-            $this->createTemplate($gymId, CreateTemplateData::fromArray($template->toArray()));
+            $this->createTemplate($gymId, new CreateTemplateData(
+                name: $template->name,
+                display_name: $template->display_name,
+                body: $template->body ?? '',
+                category: $template->category?->value ?? TemplateCategoryEnum::UTILITY->value,
+                language: $template->language,
+                variable_placeholder: $template->variable_placeholder,
+                is_default: false,
+            ));
         }
 
         Log::info("Default WhatsApp templates created for gym: {$gymId}", [
             'created_count' => $templates->count(),
-            'skipped_count' => WhatsAppTemplate::getDefaults()->count() - $templates->count(),
+            'skipped_count' => $defaults->count() - $templates->count(),
         ]);
     }
 
     public function createTemplate(int $gymId, CreateTemplateData $data): WhatsAppTemplate
     {
+        $availableAfter = TemplateNameCooldown::availableAfter($gymId, $data->name);
+
+        if ($availableAfter !== null) {
+            throw ValidationException::withMessages([
+                'name' => TemplateNameCooldown::message($data->name, $availableAfter),
+            ]);
+        }
+
         $variables = TemplateVariableHelper::extractVariables($data->body);
 
         $template = WhatsAppTemplate::query()->create([
@@ -78,7 +97,7 @@ class WhatsAppTemplateService
 
     public function updateTemplate(WhatsAppTemplate $template, UpdateTemplateData $data): ?WhatsAppTemplate
     {
-        $updateData = $data->toArray();
+        $updateData = TemplateEditContract::enforceEditConstraints($template, $data->toArray());
 
         if (isset($updateData['body'])) {
             $updateData['variables'] = TemplateVariableHelper::extractVariables($updateData['body']);

@@ -2781,7 +2781,7 @@ The Laravel Boost guidelines are specifically curated by Laravel maintainers for
 
 This application is a Laravel application and its main Laravel ecosystems package & versions are below. You are an expert with them all. Ensure you abide by these specific packages & versions.
 
-- php - 8.2.30
+- php - 8.3.36
 - filament/filament (FILAMENT) - v3
 - laravel/framework (LARAVEL) - v12
 - laravel/prompts (PROMPTS) - v0
@@ -2809,9 +2809,6 @@ This project has domain-specific skills available. You MUST activate the relevan
 - `tailwindcss-development` — Styles applications using Tailwind CSS v4 utilities. Activates when adding styles, restyling components, working with gradients, spacing, layout, flex, grid, responsive design, dark mode, colors, typography, or borders; or when the user mentions CSS, styling, classes, Tailwind, restyle, hero section, cards, buttons, or any visual/UI changes.
 - `frontend-design` — Create distinctive, production-grade frontend interfaces with high design quality. Use this skill when the user asks to build web components, pages, artifacts, posters, or applications (examples include websites, landing pages, dashboards, React components, HTML/CSS layouts, or when styling/beautifying any web UI). Generates creative, polished code and UI design that avoids generic AI aesthetics.
 - `laravel-best-practices` — Laravel 13 conventions and best practices. Use when creating controllers, models, migrations, validation, services, or structuring Laravel applications. Triggers on tasks involving Laravel architecture, Eloquent, database, API development, or PHP patterns.
-- `laravel-code-extraction` — Code extraction and Laravel best practices skill. Identifies what should be extracted from monolithic files into Services, Actions, DTOs, Traits, Enums, Value Objects, Repositories. Enforces Laravel best practices: DB transactions, Cache::lock, Form Requests, Policies, Eloquent patterns, Queue patterns.
-
-- `laravel-code-review` — Deep Laravel code review skill focusing on business logic, race conditions, transactions, idempotency, runtime errors, and bugs. Every pattern includes BAD vs GOOD examples.
 - `laravel-filament` — Build Filament admin panels on the v5 API surface THIS project targets, not deprecated v3
 patterns — a reference carrying the current namespaces and conventions for Resources, forms,
 tables, actions, filters, relation managers, widgets, infolists, panels, and testing, with

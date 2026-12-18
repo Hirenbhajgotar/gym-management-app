@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Carbon;
 
 /**
@@ -41,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property Carbon|null $provider_deletion_permanent_failure_at
+ * @property string|null $provider_deletion_failure_reason
  * @property-read string|null $formatted_body
  * @property-read Gym|null $gym
  *
@@ -120,6 +123,8 @@ class WhatsAppTemplate extends Model
             'is_active' => 'boolean',
             'usage_count' => 'integer',
             'last_used_at' => 'datetime',
+            'provider_deletion_permanent_failure_at' => 'datetime',
+            'provider_deletion_failure_reason' => 'string',
             'category' => TemplateCategoryEnum::class,
             'status' => WhatsAppTemplateStatusEnum::class,
         ];
@@ -237,6 +242,14 @@ class WhatsAppTemplate extends Model
         return $this->isApproved() && (bool) $this->is_active;
     }
 
+    public function isEligibleForApprovalSubmission(): bool
+    {
+        return filled($this->gym_id)
+            && ! $this->is_default
+            && ! $this->trashed()
+            && $this->status === WhatsAppTemplateStatusEnum::DRAFT;
+    }
+
     public function markAsApproved(string $twilioSid, string $metaId): void
     {
         $this->status = WhatsAppTemplateStatusEnum::APPROVED;
@@ -307,13 +320,40 @@ class WhatsAppTemplate extends Model
     }
 
     /**
+     * The global Default template blueprints gyms may pick from.
+     *
+     * Tenant global scopes are dropped because Default templates have no gym_id.
+     * The SoftDeletes scope is kept so soft-deleted blueprints are excluded.
+     *
      * @return Collection<int, static>
      */
     public static function getDefaults(): Collection
     {
-        // Added withoutGlobalScopes() to get templates where tenant id is null.
         /** @var Collection<int, static> */
-        return self::query()->withoutGlobalScopes()->whereNull('gym_id')->isDefault()->get();
+        return self::query()
+            ->withoutGlobalScopesExcept([SoftDeletingScope::class])
+            ->whereNull('gym_id')
+            ->isDefault()
+            ->isActive()
+            ->get();
+    }
+
+    /**
+     * Non-deleted, gym-owned DRAFT templates that still need Meta approval.
+     *
+     * @return Builder<static>
+     */
+    public static function eligibleDraftsForGym(int $gymId): Builder
+    {
+        return self::query()
+            ->whereNull('deleted_at')
+            ->where('gym_id', $gymId)
+            ->where(function (Builder $query): void {
+                $query->where('is_default', false)
+                    ->orWhereNull('is_default');
+            })
+            ->where('status', WhatsAppTemplateStatusEnum::DRAFT)
+            ->orderBy('id');
     }
 
     public static function isExistsForGym(int $gymId): bool

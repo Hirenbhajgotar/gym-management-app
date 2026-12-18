@@ -60,13 +60,10 @@ jobs:
           if [ -z "$base" ] || [ "$base" = '0000000000000000000000000000000000000000' ]; then
             base=$(git rev-parse HEAD~1)
           fi
-          files=$(git diff --name-only --diff-filter=ACM "$base"...HEAD -- '*.php' | grep '^app/' || true)
-          if [ -n "$files" ]; then
-            php scripts/check-inline-comments.php $files
-          fi
+          php scripts/check-inline-comments.php --base="$base"
 
       - name: Run PHPStan (Biometrics DTOs)
-        run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress
+        run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress --memory-limit=1024M
 
       - name: Run PHPStan (attendance surfaces)
         run: |
@@ -84,6 +81,7 @@ jobs:
             app/Services \
             app/Jobs \
             app/Models \
+            app/Enums \
             app/Console \
             app/Livewire \
             app/Providers \
@@ -92,3 +90,6 @@ jobs:
 
       - name: Reject binary downloads inside Livewire actions
         run: php scripts/check-livewire-action-downloads.php app/Filament app/Traits app/Livewire resources/views/livewire
+
+      - name: Reject unqualified withoutGlobalScopes() calls
+        run: php scripts/check-soft-delete-scope.php app

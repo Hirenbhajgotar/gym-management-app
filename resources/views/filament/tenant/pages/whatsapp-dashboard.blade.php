@@ -1,3 +1,4 @@
+<x-filament-panels::page>
 <style>
     /* Filament's panel stylesheet ships primary/danger/gray only. These scoped
        tokens carry the remaining semantic tones for this page, in both themes. */
@@ -163,7 +164,6 @@
     .dark .wa-dash-action-desc { color: #d1d5db; }
 </style>
 
-<x-filament-panels::page>
     <div class="wa-dash-page">
         @unless($hasWhatsAppSetup)
             <x-filament::section class="wa-dash-notice wa-dash-notice--danger">

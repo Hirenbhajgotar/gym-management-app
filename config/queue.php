@@ -82,14 +82,16 @@ return [
     |--------------------------------------------------------------------------
     |
     | Pre-configured queue names for specific job types.
-    | Used by jobs via config('queue.broadcast_queue') and
-    | config('queue.notifications_queue').
+    | Used by jobs via config('queue.broadcast_queue'),
+    | config('queue.notifications_queue') and config('queue.templates_queue').
     |
     */
 
     'broadcast_queue' => env('BROADCAST_QUEUE', 'broadcast'),
 
     'notifications_queue' => env('NOTIFICATIONS_QUEUE', 'notifications'),
+
+    'templates_queue' => env('TEMPLATES_QUEUE', 'whatsapp-templates'),
 
     /*
     |--------------------------------------------------------------------------

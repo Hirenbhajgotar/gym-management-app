@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Http\Controllers\WhatsApp;
 
 use App\Enums\WabaSetupSessionStatusEnum;
+use App\Jobs\ImportDefaultWhatsAppTemplatesJob;
 use App\Jobs\ImportWhatsAppTemplatesJob;
 use App\Models\Gym;
 use App\Models\WabaSetupSession;
@@ -225,6 +226,9 @@ class EmbeddedSignupControllerTest extends WhatsAppSetupTestCase
         $this->assertStringContainsString('setup_step=whats-app-business', $location);
         $response->assertSessionHas('success');
         $response->assertSessionHas('templates_import_pending', true);
-        Queue::assertPushed(ImportWhatsAppTemplatesJob::class);
+        Queue::assertPushed(ImportDefaultWhatsAppTemplatesJob::class, function (ImportDefaultWhatsAppTemplatesJob $job) use ($gym): bool {
+            return $job->gymId === $gym->id;
+        });
+        Queue::assertNotPushed(ImportWhatsAppTemplatesJob::class);
     }
 }

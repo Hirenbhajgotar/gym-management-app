@@ -12,6 +12,12 @@ Rationale: spec #419 first modelled series status, cadence and audience mode as 
 
 When a Placeholder, summary strip or preview derives text from Livewire form state, mark every source field `->live()` so the preview re-renders as the operator edits it. An initial render showing the default values is not proof: check the preview when each source changes. The Broadcast series schedule strip is the worked example, and `tests/Feature/BroadcastSeriesComposerTest.php` asserts every source field is live.
 
+## Table closures stay query-free
+
+Filament table, column and description closures must not resolve per-row context with queries. Prefetch tenant/session context once per render in `table()` or the page mount, then capture the value in the closure and pass it down. A closure that calls a factory or cache helper per row turns one render into N lookups, and the cost only shows on a gym with many rows.
+
+Rationale: the WhatsApp template status hint first resolved the gym's provider inside each row's `description()` closure. Every test passed because the copy was correct; the per-row query was only caught when the user asked. `tests/Feature/Filament/WhatsAppTemplateDraftApprovalTest.php::status_hints_resolve_the_gym_provider_once_per_render_not_once_per_row` now counts `whatsapp_accounts` queries during a render. Provider details: `docs/agents/whatsapp-providers.md`.
+
 ## Navigation
 
 - Laravel/PHP version conventions: `.cursor/rules/laravel-boost.mdc`

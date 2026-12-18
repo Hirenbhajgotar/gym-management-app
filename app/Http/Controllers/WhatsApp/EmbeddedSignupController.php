@@ -6,7 +6,6 @@ namespace App\Http\Controllers\WhatsApp;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ManualConnectRequest;
-use App\Jobs\ImportWhatsAppTemplatesJob;
 use App\Models\Gym;
 use App\Models\WabaSetupSession;
 use App\Providers\MetaWhatsAppProvider;
@@ -163,15 +162,8 @@ class EmbeddedSignupController extends Controller
                 ->with('error', $result['error']);
         }
 
-        // Import existing Meta templates as DRAFT records. The job runs
-        // asynchronously (and is idempotent via updateOrCreate + ShouldBeUnique),
-        // so we must NOT land the user on the templates step yet — the templates
-        // may not exist. Let the wizard's determineSetupStep() advance naturally
-        // once the import completes.
-        dispatch(new ImportWhatsAppTemplatesJob($gym->id));
-
         return to_route('filament.admin.pages.whats-app-setup', ['tenant' => $tenant, 'setup_step' => 'whats-app-business'])
-            ->with('success', 'WABA connected manually. Importing your templates…')
+            ->with('success', 'WABA connected manually. Your templates will be imported automatically.')
             ->with('templates_import_pending', true);
     }
 }

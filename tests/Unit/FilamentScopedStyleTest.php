@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 final class FilamentScopedStyleTest extends TestCase
@@ -86,6 +89,52 @@ final class FilamentScopedStyleTest extends TestCase
 
         foreach ($files as $path) {
             $this->assertArrayHasKey(basename($path), $partials);
+        }
+    }
+
+    public function test_every_filament_page_view_has_a_single_livewire_root(): void
+    {
+        $directory = resource_path('views/filament');
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+        );
+        $pages = [];
+
+        foreach ($iterator as $file) {
+            if (! $file->isFile() || ! str_ends_with($file->getFilename(), '.blade.php')) {
+                continue;
+            }
+
+            $source = (string) file_get_contents($file->getPathname());
+
+            if (preg_match('/<x-filament-panels::page(?:\.[a-z-]+)?\b/', $source) !== 1) {
+                continue;
+            }
+
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1));
+            $pages[$relative] = $source;
+        }
+
+        $this->assertNotEmpty($pages, 'The page-root guardrail must inspect at least one Filament page view.');
+
+        foreach ($pages as $name => $source) {
+            $normalized = trim((string) preg_replace('/\{\{--.*?--\}\}/s', '', $source));
+
+            $this->assertMatchesRegularExpression(
+                '/^<x-filament-panels::page(?:\.[a-z-]+)?(?:\s[^>]*)?>/s',
+                $normalized,
+                "{$name} must open with <x-filament-panels::page> as its single Livewire root; a top-level <style> before it renders header actions outside Livewire.",
+            );
+            $this->assertSame(
+                1,
+                preg_match_all('/<x-filament-panels::page(?:\.[a-z-]+)?(?:\s[^>]*)?>/', $normalized),
+                "{$name} must declare exactly one Filament page root element.",
+            );
+            $this->assertMatchesRegularExpression(
+                '/<\/x-filament-panels::page(?:\.[a-z-]+)?>\z/',
+                $normalized,
+                "{$name} must keep scoped <style> blocks and content inside the Filament page root and close it last.",
+            );
         }
     }
 

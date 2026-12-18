@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\WhatsAppTemplate;
 use App\Notifications\WhatsAppTemplateApprovedNotification;
 use App\Notifications\WhatsAppTemplateRejectedNotification;
 use App\Notifications\WhatsAppTemplateStatusChangedNotification;
+use App\Services\NotificationChannelResolver;
 use App\Services\Support\WhatsAppTemplateStatusMapper;
 use Exception;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -86,6 +88,18 @@ class ProcessTwilioTemplateWebhook implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        if (WhatsAppTemplateStatusMapper::isDeletionStatus($this->status)) {
+            resolve(DeleteTemplateAction::class)($template, queueProviderDeletion: false);
+
+            Log::info('ProcessTwilioTemplateWebhook: provider deletion reconciled', [
+                'template_id' => $template->id,
+                'content_sid' => $this->contentSid,
+                'status' => $this->status,
+            ]);
+
+            return;
+        }
+
         // Map Twilio status to WhatsAppTemplateStatusEnum
         $newStatus = WhatsAppTemplateStatusMapper::mapStatus($this->status);
 
@@ -153,11 +167,25 @@ class ProcessTwilioTemplateWebhook implements ShouldBeUnique, ShouldQueue
         }
 
         $template->loadMissing('gym');
+        $gym = $template->gym;
 
-        $owner = $template->gym?->owner();
+        if (! $gym) {
+            return;
+        }
+
+        $owner = $gym->owner();
 
         if (! $owner) {
             Log::warning('ProcessTwilioTemplateWebhook: gym owner not found for notification', [
+                'template_id' => $template->id,
+                'gym_id' => $template->gym_id,
+            ]);
+
+            return;
+        }
+
+        if (! NotificationChannelResolver::isTemplateStatusNotificationEnabled($gym)) {
+            Log::info('ProcessTwilioTemplateWebhook: template status notification disabled', [
                 'template_id' => $template->id,
                 'gym_id' => $template->gym_id,
             ]);

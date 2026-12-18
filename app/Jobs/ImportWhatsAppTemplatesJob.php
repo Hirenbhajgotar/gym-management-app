@@ -14,6 +14,7 @@ use App\Services\Meta\MetaTemplateService;
 use App\Services\Twilio\TwilioContext;
 use App\Services\Twilio\TwilioTemplateService;
 use App\Services\WhatsApp\TemplateFieldMapper;
+use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppTemplateService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -44,7 +45,9 @@ class ImportWhatsAppTemplatesJob implements ShouldBeUnique, ShouldQueue
         public readonly int $gymId,
         public readonly ?WhatsAppProviderTypeEnum $providerType = null,
     ) {
-        $this->onQueue('whatsapp-templates');
+        $queue = config('queue.templates_queue');
+
+        $this->onQueue(is_string($queue) && trim($queue) !== '' ? $queue : 'whatsapp-templates');
     }
 
     public function uniqueId(): string
@@ -182,6 +185,25 @@ class ImportWhatsAppTemplatesJob implements ShouldBeUnique, ShouldQueue
 
         foreach ($validTemplates as $templateData) {
             $fields = $mapper->mapToTemplateFields($templateData, $providerType);
+
+            $existsLive = WhatsAppTemplate::query()
+                ->where('gym_id', $this->gymId)
+                ->where('name', $fields['name'])
+                ->exists();
+
+            if (! $existsLive) {
+                $availableAfter = TemplateNameCooldown::availableAfter($this->gymId, $fields['name']);
+
+                if ($availableAfter !== null) {
+                    Log::warning('ImportWhatsAppTemplatesJob: skipping template name within the 30-day deletion cooldown', [
+                        'gym_id' => $this->gymId,
+                        'template_name' => $fields['name'],
+                        'available_after' => $availableAfter->toDateString(),
+                    ]);
+
+                    continue;
+                }
+            }
 
             $record = WhatsAppTemplate::query()->updateOrCreate([
                 'gym_id' => $this->gymId,
