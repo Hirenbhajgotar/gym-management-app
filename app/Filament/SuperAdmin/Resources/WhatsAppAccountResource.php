@@ -27,6 +27,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\HtmlString;
 
 class WhatsAppAccountResource extends BaseResource
 {
@@ -173,25 +174,38 @@ class WhatsAppAccountResource extends BaseResource
                             ->badge(),
                         TextEntry::make('verification_status')
                             ->badge(),
+                        TextEntry::make('provider_messaging_limit_tier')
+                            ->label('Provider Messaging Limit')
+                            ->badge()
+                            ->default('—'),
                         TextEntry::make('verified_at')
                             ->dateTime()
-                            ->default('—'),
+                            ->placeholder('—'),
                         TextEntry::make('created_at')
                             ->dateTime(),
                     ])->columns(3),
 
-                Section::make('Phone Numbers')
+                Section::make('Phone Number')
                     ->schema([
-                        RepeatableEntry::make('phoneNumber')
-                            ->schema([
-                                TextEntry::make('phone_number')
-                                    ->label('Number'),
-                                TextEntry::make('display_name')
-                                    ->label('Display Name')
-                                    ->default('—'),
-                                TextEntry::make('status')
-                                    ->badge(),
-                            ])->columns(3),
+                        TextEntry::make('phoneNumberDetails')
+                            ->label('')
+                            ->html()
+                            ->state(function (WhatsAppAccount $record): HtmlString {
+                                $phone = $record->phoneNumber;
+
+                                if ($phone === null) {
+                                    return new HtmlString('<span class="text-gray-500">No phone number</span>');
+                                }
+
+                                return new HtmlString(
+                                    '<div class="space-y-1">'
+                                    . '<div><span class="font-medium">Number:</span> ' . e($phone->phone_number ?? '—') . '</div>'
+                                    . '<div><span class="font-medium">Display Name:</span> ' . e($phone->friendly_name ?? '—') . '</div>'
+                                    . '<div><span class="font-medium">Status:</span> ' . e($phone->status?->getLabel() ?? '—') . '</div>'
+                                    . '<div><span class="font-medium">Quality Rating:</span> ' . e($phone->quality_rating?->getLabel() ?? '—') . '</div>'
+                                    . '</div>'
+                                );
+                            }),
                     ]),
 
                 Section::make('Templates')
