@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Helpers\PhoneNumber;
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property numeric $monthly_cost
  * @property numeric $number_cost
  * @property WhatsAppPhoneNumberStatusEnum $status
+ * @property WhatsAppPhoneNumberQualityRatingEnum|null $quality_rating
+ * @property Carbon|null $meta_state_synced_at
  * @property WhatsAppPhoneNumberTypesEnum $type
  * @property Carbon|null $purchased_at
  * @property Carbon|null $created_at
@@ -77,6 +80,8 @@ class WhatsAppPhoneNumber extends Model
         'monthly_cost',
         'number_cost',
         'status',
+        'quality_rating',
+        'meta_state_synced_at',
         'type',
         'purchased_at',
         'last_number_cost_charged_at',
@@ -90,6 +95,8 @@ class WhatsAppPhoneNumber extends Model
             'purchased_at' => 'datetime',
             'last_number_cost_charged_at' => 'datetime',
             'status' => WhatsAppPhoneNumberStatusEnum::class,
+            'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::class,
+            'meta_state_synced_at' => 'datetime',
             'type' => WhatsAppPhoneNumberTypesEnum::class,
         ];
     }
