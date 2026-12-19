@@ -50,7 +50,9 @@ use Illuminate\Support\Facades\Crypt;
  * @property int|null $broadcast_cooldown_minutes
  * @property string|null $broadcast_limit_source
  * @property WhatsAppMessagingLimitTierEnum|null $provider_messaging_limit_tier
- * @property Carbon|null $meta_state_synced_at
+ * @property Carbon|null $status_synced_at
+ * @property Carbon|null $verification_status_synced_at
+ * @property Carbon|null $provider_messaging_limit_tier_synced_at
  * @property Carbon|null $verified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -131,7 +133,9 @@ class WhatsAppAccount extends Model
         'broadcast_cooldown_minutes',
         'broadcast_limit_source',
         'provider_messaging_limit_tier',
-        'meta_state_synced_at',
+        'status_synced_at',
+        'verification_status_synced_at',
+        'provider_messaging_limit_tier_synced_at',
     ];
 
     protected $hidden = [
@@ -151,7 +155,9 @@ class WhatsAppAccount extends Model
             'broadcast_daily_limit' => 'integer',
             'broadcast_cooldown_minutes' => 'integer',
             'provider_messaging_limit_tier' => WhatsAppMessagingLimitTierEnum::class,
-            'meta_state_synced_at' => 'datetime',
+            'status_synced_at' => 'datetime',
+            'verification_status_synced_at' => 'datetime',
+            'provider_messaging_limit_tier_synced_at' => 'datetime',
             'waba_status_synced_at' => 'datetime',
             'default_templates_imported_at' => 'datetime',
         ];

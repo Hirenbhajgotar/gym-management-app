@@ -27,7 +27,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\HtmlString;
 
 class WhatsAppAccountResource extends BaseResource
 {
@@ -185,27 +184,36 @@ class WhatsAppAccountResource extends BaseResource
                             ->dateTime(),
                     ])->columns(3),
 
-                Section::make('Phone Number')
+                Section::make('Phone Numbers')
                     ->schema([
-                        TextEntry::make('phoneNumberDetails')
-                            ->label('')
-                            ->html()
-                            ->state(function (WhatsAppAccount $record): HtmlString {
+                        RepeatableEntry::make('phoneNumber')
+                            ->state(function (WhatsAppAccount $record): array {
                                 $phone = $record->phoneNumber;
 
                                 if ($phone === null) {
-                                    return new HtmlString('<span class="text-gray-500">No phone number</span>');
+                                    return [];
                                 }
 
-                                return new HtmlString(
-                                    '<div class="space-y-1">'
-                                    . '<div><span class="font-medium">Number:</span> ' . e($phone->phone_number ?? '—') . '</div>'
-                                    . '<div><span class="font-medium">Display Name:</span> ' . e($phone->friendly_name ?? '—') . '</div>'
-                                    . '<div><span class="font-medium">Status:</span> ' . e($phone->status?->getLabel() ?? '—') . '</div>'
-                                    . '<div><span class="font-medium">Quality Rating:</span> ' . e($phone->quality_rating?->getLabel() ?? '—') . '</div>'
-                                    . '</div>'
-                                );
-                            }),
+                                return [[
+                                    'phone_number' => $phone->phone_number,
+                                    'friendly_name' => $phone->friendly_name,
+                                    'status' => $phone->status,
+                                    'quality_rating' => $phone->quality_rating,
+                                ]];
+                            })
+                            ->schema([
+                                TextEntry::make('phone_number')
+                                    ->label('Number'),
+                                TextEntry::make('friendly_name')
+                                    ->label('Display Name')
+                                    ->default('—'),
+                                TextEntry::make('status')
+                                    ->badge(),
+                                TextEntry::make('quality_rating')
+                                    ->label('Quality Rating')
+                                    ->badge()
+                                    ->default('—'),
+                            ])->columns(4),
                     ]),
 
                 Section::make('Templates')

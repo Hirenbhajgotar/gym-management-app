@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\WhatsAppSetup\Actions;
 
+use App\Actions\WhatsAppAccount\RejectSelfManagedWelcomeCreditsAction;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Models\WhatsAppMessageCredit;
@@ -27,15 +28,7 @@ class ClaimWelcomeCreditsAction
 
     public function __invoke(): void
     {
-        $account = $this->page->whatsappAccount;
-
-        if ($account !== null && $account->isSelfManaged()) {
-            Notification::make()
-                ->title('Welcome Credits Unavailable')
-                ->body('Welcome credits are only available when WhatsApp billing is paid through the app.')
-                ->warning()
-                ->send();
-
+        if (resolve(RejectSelfManagedWelcomeCreditsAction::class)($this->page->whatsappAccount)) {
             return;
         }
 

@@ -54,8 +54,10 @@ final class WhatsAppWebhookHealth extends Command
             $this->warn('Delivery status field (messages) is not subscribed; subscribe to the messages field in the Meta App Dashboard.');
         }
 
+        $configHealthy = $appSecret !== '' && $verifyToken !== '' && $deliveryStatusSubscribed;
+
         if (! $this->option('check')) {
-            return $appSecret !== '' && $verifyToken !== '' ? self::SUCCESS : self::FAILURE;
+            return $configHealthy ? self::SUCCESS : self::FAILURE;
         }
 
         if ($verifyToken === '') {
@@ -83,15 +85,21 @@ final class WhatsAppWebhookHealth extends Command
             return self::FAILURE;
         }
 
-        if ($response->successful() && trim($response->body()) === $challenge) {
-            $this->info('Verification OK');
+        if (! ($response->successful() && trim($response->body()) === $challenge)) {
+            $this->error('Verification FAILED (HTTP ' . $response->status() . ').');
+            $this->line('The callback URL must be public and HTTPS, and its token must match the live environment.');
 
-            return self::SUCCESS;
+            return self::FAILURE;
         }
 
-        $this->error('Verification FAILED (HTTP ' . $response->status() . ').');
-        $this->line('The callback URL must be public and HTTPS, and its token must match the live environment.');
+        $this->info('Verification OK');
 
-        return self::FAILURE;
+        if (! $configHealthy) {
+            $this->error('Webhook health check FAILED: required configuration or the delivery status field subscription is missing.');
+
+            return self::FAILURE;
+        }
+
+        return self::SUCCESS;
     }
 }

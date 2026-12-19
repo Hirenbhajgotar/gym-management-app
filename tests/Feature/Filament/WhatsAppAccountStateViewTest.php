@@ -88,6 +88,7 @@ final class WhatsAppAccountStateViewTest extends WhatsAppSetupTestCase
 
         $page->assertSee('Provider Messaging Limit')
             ->assertSee('2,000 recipients / 24 hours')
+            ->assertSee('Phone Numbers')
             ->assertSee('Quality Rating')
             ->assertSee('Red')
             ->assertSee('Approved Gym Name');

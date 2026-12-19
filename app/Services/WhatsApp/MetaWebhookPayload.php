@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\WhatsAppAccountStateChangeKindEnum;
+use App\Enums\WhatsAppAccountStatusEnum;
+use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
+use App\ValueObjects\WhatsApp\MetaAccountStateChange;
 
 /**
  * Inspects signed Meta webhook envelopes without applying any state.
@@ -18,13 +22,12 @@ final class MetaWebhookPayload
      * controller queues work, so a signed but irrelevant or malformed envelope
      * is acknowledged without dispatching a job.
      *
-     * Every returned change is a flat array with `kind`, `waba_id`, `time`,
-     * `value` and `identifier` keys. `identifier` is the phone number for
-     * phone-scoped changes and the WABA id for account-scoped changes; it is
-     * only ever used in masked logs.
+     * Each returned change carries the phone number for phone-scoped changes
+     * and the WABA id for account-scoped changes. The identifier resolves the
+     * phone number inside the owning tenant and is masked in logs.
      *
      * @param  array<string, mixed>  $payload
-     * @return list<array{kind: string, waba_id: string, time: int, value: string, identifier: string}>
+     * @return list<MetaAccountStateChange>
      */
     public static function extractAccountStateChanges(array $payload): array
     {
@@ -79,9 +82,8 @@ final class MetaWebhookPayload
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function extractChange(string $field, array $value, string $wabaId, int $time): ?array
+    private static function extractChange(string $field, array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         return match ($field) {
             'account_review_update' => self::reviewVerdictChange($value, $wabaId, $time),
@@ -95,9 +97,8 @@ final class MetaWebhookPayload
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function reviewVerdictChange(array $value, string $wabaId, int $time): ?array
+    private static function reviewVerdictChange(array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         $decision = $value['decision'] ?? null;
 
@@ -107,18 +108,17 @@ final class MetaWebhookPayload
 
         $decision = strtoupper(trim($decision));
 
-        if (! in_array($decision, ['APPROVED', 'REJECTED', 'PENDING', 'DEFERRED'], true)) {
+        if (! WhatsAppAccountStatusEnum::isRecognisedMetaStatus($decision)) {
             return null;
         }
 
-        return self::change('review_verdict', $wabaId, $wabaId, $time, $decision);
+        return self::change(WhatsAppAccountStateChangeKindEnum::REVIEW_VERDICT, $wabaId, $wabaId, $time, $decision);
     }
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function verificationChange(array $value, string $wabaId, int $time): ?array
+    private static function verificationChange(array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         if (($value['event'] ?? null) !== 'PARTNER_CLIENT_CERTIFICATION_STATUS_UPDATE') {
             return null;
@@ -138,18 +138,17 @@ final class MetaWebhookPayload
 
         $status = strtoupper(trim($status));
 
-        if (! in_array($status, ['APPROVED', 'PENDING', 'FAILED', 'DISCARDED', 'REVOKED'], true)) {
+        if (! WhatsAppAccountVerificationStatusEnum::isRecognisedMetaStatus($status)) {
             return null;
         }
 
-        return self::change('verification', $wabaId, $wabaId, $time, $status);
+        return self::change(WhatsAppAccountStateChangeKindEnum::VERIFICATION, $wabaId, $wabaId, $time, $status);
     }
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function phoneNameChange(array $value, string $wabaId, int $time): ?array
+    private static function phoneNameChange(array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         $phoneNumber = self::stringValue($value['display_phone_number'] ?? null);
 
@@ -163,14 +162,13 @@ final class MetaWebhookPayload
             return null;
         }
 
-        return self::change('phone_name', $wabaId, $phoneNumber, $time, $name);
+        return self::change(WhatsAppAccountStateChangeKindEnum::PHONE_NAME, $wabaId, $phoneNumber, $time, $name);
     }
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function qualityChange(array $value, string $wabaId, int $time): ?array
+    private static function qualityChange(array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         $phoneNumber = self::stringValue($value['display_phone_number'] ?? null);
 
@@ -186,14 +184,13 @@ final class MetaWebhookPayload
             return null;
         }
 
-        return self::change('quality_rating', $wabaId, $phoneNumber, $time, $rating->value);
+        return self::change(WhatsAppAccountStateChangeKindEnum::QUALITY_RATING, $wabaId, $phoneNumber, $time, $rating->value);
     }
 
     /**
      * @param  array<string, mixed>  $value
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}|null
      */
-    private static function messagingLimitChange(array $value, string $wabaId, int $time): ?array
+    private static function messagingLimitChange(array $value, string $wabaId, int $time): ?MetaAccountStateChange
     {
         $tier = WhatsAppMessagingLimitTierEnum::fromMetaValue(
             $value['max_daily_conversations_per_business'] ?? $value['max_daily_conversation_per_phone'] ?? null,
@@ -203,21 +200,17 @@ final class MetaWebhookPayload
             return null;
         }
 
-        return self::change('messaging_limit', $wabaId, $wabaId, $time, $tier->value);
+        return self::change(WhatsAppAccountStateChangeKindEnum::MESSAGING_LIMIT, $wabaId, $wabaId, $time, $tier->value);
     }
 
-    /**
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}
-     */
-    private static function change(string $kind, string $wabaId, string $identifier, int $time, string $value): array
-    {
-        return [
-            'kind' => $kind,
-            'waba_id' => $wabaId,
-            'time' => $time,
-            'value' => $value,
-            'identifier' => $identifier,
-        ];
+    private static function change(
+        WhatsAppAccountStateChangeKindEnum $kind,
+        string $wabaId,
+        string $identifier,
+        int $time,
+        string $value,
+    ): MetaAccountStateChange {
+        return new MetaAccountStateChange($kind, $wabaId, $time, $value, $identifier);
     }
 
     private static function stringValue(mixed $value): ?string

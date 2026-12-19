@@ -24,6 +24,8 @@ class WhatsAppAccountStateChangedNotification extends Notification implements Sh
 {
     use Queueable;
 
+    private const SIGNATURE = 'The Fluxfitness Team';
+
     /**
      * @param  list<array{label: string, previous: string, current: string}>  $changes
      */
@@ -49,7 +51,7 @@ class WhatsAppAccountStateChangedNotification extends Notification implements Sh
             ->line('Meta reported a change to your WhatsApp account or phone number:')
             ->lines($this->changeLines())
             ->action('Review WhatsApp settings', $this->link())
-            ->salutation('The ' . config('app.name', 'Fluxfitness') . ' Team');
+            ->salutation(self::SIGNATURE);
     }
 
     /**
