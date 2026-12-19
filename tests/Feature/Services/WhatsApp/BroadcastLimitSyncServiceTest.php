@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services\WhatsApp;
 
+use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
@@ -69,6 +70,11 @@ final class BroadcastLimitSyncServiceTest extends TestCase
             $this->assertSame($expectedAllowance, $account->broadcast_daily_limit);
             $this->assertSame(BroadcastLimitResolver::SOURCE_META, $account->broadcast_limit_source);
             $this->assertSame(25, $account->broadcast_cooldown_minutes, 'The sync must never write the cooldown.');
+            $this->assertSame(
+                WhatsAppMessagingLimitTierEnum::from($tiers[$phoneNumberId]),
+                $account->provider_messaging_limit_tier,
+            );
+            $this->assertNotNull($account->provider_messaging_limit_tier_synced_at);
         }
 
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'phone-250')
@@ -108,6 +114,8 @@ final class BroadcastLimitSyncServiceTest extends TestCase
         $this->assertSame(500000, $unlimited->broadcast_daily_limit);
         $this->assertSame(BroadcastLimitResolver::SOURCE_META, $unlimited->broadcast_limit_source);
         $this->assertSame(15, $unlimited->broadcast_cooldown_minutes);
+        $this->assertSame(WhatsAppMessagingLimitTierEnum::TIER_UNLIMITED, $unlimited->provider_messaging_limit_tier);
+        $this->assertNotNull($unlimited->provider_messaging_limit_tier_synced_at);
 
         $untiered = $this->wabaAccount('phone-untiered', 'token-untiered', [
             'broadcast_daily_limit' => 250,
@@ -124,6 +132,8 @@ final class BroadcastLimitSyncServiceTest extends TestCase
         $this->assertNull($untiered->broadcast_daily_limit, 'An untiered response must fall back to provider defaults.');
         $this->assertSame(BroadcastLimitResolver::SOURCE_MANUAL, $untiered->broadcast_limit_source);
         $this->assertSame(45, $untiered->broadcast_cooldown_minutes);
+        $this->assertSame(WhatsAppMessagingLimitTierEnum::UNTIERED, $untiered->provider_messaging_limit_tier);
+        $this->assertNotNull($untiered->provider_messaging_limit_tier_synced_at);
     }
 
     #[Test]

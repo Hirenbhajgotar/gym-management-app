@@ -6,6 +6,7 @@ namespace App\Services\Meta;
 
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
+use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
@@ -17,6 +18,7 @@ use App\Providers\WhatsAppProviderFactory;
 use Exception;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -160,12 +162,16 @@ class MetaWabaService implements WabaSetupInterface
 
         $verificationPhoneId = $verificationResult['phone_number_id'] ?? null;
         $phoneId = is_string($verificationPhoneId) ? $verificationPhoneId : $phoneNumberId;
+        $verifiedName = $verificationResult['verified_name'] ?? null;
 
         $this->persistPhoneNumber(
             $account->id,
             $phoneId,
             $normalizedPhoneNumber,
-            $this->determinePhoneType($verificationResult)
+            $this->determinePhoneType($verificationResult),
+            is_string($verifiedName) ? $verifiedName : null,
+            WhatsAppPhoneNumberQualityRatingEnum::fromMetaValue($verificationResult['quality_score'] ?? null),
+            now(),
         );
     }
 
@@ -411,22 +417,44 @@ class MetaWabaService implements WabaSetupInterface
         int $accountId,
         string $phoneNumberId,
         string $displayPhoneNumber,
-        WhatsAppPhoneNumberTypesEnum $type = WhatsAppPhoneNumberTypesEnum::BUSINESS
+        WhatsAppPhoneNumberTypesEnum $type = WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ?string $friendlyName = null,
+        ?WhatsAppPhoneNumberQualityRatingEnum $qualityRating = null,
+        ?Carbon $syncedAt = null,
     ): void {
         $normalized = $this->normalizePhoneNumber($displayPhoneNumber);
+        $existing = WhatsAppPhoneNumber::query()->where('whatsapp_account_id', $accountId)->first();
+
+        $attributes = [
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => $normalized,
+            'country_code' => $this->extractCountryCode($normalized),
+            'friendly_name' => $existing?->friendly_name ?? $normalized,
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => $type,
+        ];
+
+        if ($friendlyName !== null && trim($friendlyName) !== '') {
+            $attributes['friendly_name'] = trim($friendlyName);
+
+            if ($syncedAt !== null) {
+                $attributes['friendly_name_synced_at'] = $syncedAt;
+            }
+        }
+
+        if ($qualityRating !== null) {
+            $attributes['quality_rating'] = $qualityRating;
+
+            if ($syncedAt !== null) {
+                $attributes['quality_rating_synced_at'] = $syncedAt;
+            }
+        }
 
         WhatsAppPhoneNumber::query()->updateOrCreate(
             [
                 'whatsapp_account_id' => $accountId,
             ],
-            [
-                'waba_phone_number_id' => $phoneNumberId,
-                'phone_number' => $normalized,
-                'country_code' => $this->extractCountryCode($normalized),
-                'friendly_name' => $normalized,
-                'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
-                'type' => $type,
-            ]
+            $attributes
         );
     }
 
@@ -930,7 +958,18 @@ class MetaWabaService implements WabaSetupInterface
             }
         }
 
-        $this->persistPhoneNumber($account->id, $phoneId, $normalizedNumber);
+        $syncedAt = now();
+        $verifiedName = $targetPhoneData['verified_name'] ?? null;
+
+        $this->persistPhoneNumber(
+            $account->id,
+            $phoneId,
+            $normalizedNumber,
+            WhatsAppPhoneNumberTypesEnum::BUSINESS,
+            is_string($verifiedName) ? $verifiedName : null,
+            WhatsAppPhoneNumberQualityRatingEnum::fromMetaValue($targetPhoneData['quality_score'] ?? null),
+            $syncedAt,
+        );
 
         $synced = [
             [
@@ -946,7 +985,8 @@ class MetaWabaService implements WabaSetupInterface
         if ($failed === 0 && filled($synced) && $account->status === WhatsAppAccountStatusEnum::ACTIVE) {
             $account->update([
                 'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
-                'verified_at' => now(),
+                'verification_status_synced_at' => $syncedAt,
+                'verified_at' => $syncedAt,
             ]);
         }
 

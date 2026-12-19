@@ -7,6 +7,7 @@ namespace Tests\Feature\Notifications;
 use App\Enums\DefaultRole;
 use App\Enums\NotificationType;
 use App\Enums\UserStatus;
+use App\Enums\WhatsAppAccountStateChangeKindEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
@@ -21,14 +22,25 @@ use App\Models\WhatsAppPhoneNumber;
 use App\Notifications\WhatsAppAccountStateChangedNotification;
 use App\Providers\MetaWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
+use App\Services\Meta\MetaApiClient;
+use App\Services\Meta\MetaContext;
+use App\Services\Meta\MetaWabaService;
+use App\Services\WhatsApp\BroadcastLimitSyncService;
+use App\ValueObjects\WhatsApp\MetaAccountStateChange;
+use Filament\Facades\Filament;
+use Filament\Livewire\DatabaseNotifications;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
+use Throwable;
 
 class WhatsAppAccountStateNotificationTest extends TestCase
 {
@@ -74,6 +86,13 @@ class WhatsAppAccountStateNotificationTest extends TestCase
 
     protected function tearDown(): void
     {
+        try {
+            Filament::setCurrentPanel(null);
+            Filament::setTenant(null, true);
+        } catch (Throwable) {
+            // A test may fail before a panel is selected.
+        }
+
         WhatsAppProviderFactory::clearTestProviders();
         parent::tearDown();
     }
@@ -116,6 +135,8 @@ class WhatsAppAccountStateNotificationTest extends TestCase
 
         $this->applyWebhookChange('verification', 'APPROVED');
 
+        config(['app.name' => 'FitnessFlow']);
+
         Notification::assertSentTo(
             $this->owner,
             WhatsAppAccountStateChangedNotification::class,
@@ -125,7 +146,8 @@ class WhatsAppAccountStateNotificationTest extends TestCase
                 return str_contains($mail->subject, 'WhatsApp')
                     && str_contains(implode(' ', $mail->introLines), 'WABA verification')
                     && str_contains(implode(' ', $mail->introLines), 'Verified')
-                    && str_contains($mail->salutation, 'Fluxfitness');
+                    && str_contains($mail->salutation, 'Fluxfitness')
+                    && ! str_contains($mail->salutation, 'FitnessFlow');
             },
         );
     }
@@ -164,6 +186,9 @@ class WhatsAppAccountStateNotificationTest extends TestCase
         $this->applyWebhookChange('verification', 'APPROVED', wabaId: 'waba_state_notice', time: 1000);
         Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 1);
 
+        // A repeated delivery at the same time with the same mapped value is a duplicate.
+        $this->applyWebhookChange('verification', 'APPROVED', wabaId: 'waba_state_notice', time: 1000);
+
         // A repeated delivery at a newer time still changes no tracked value.
         $this->applyWebhookChange('verification', 'APPROVED', wabaId: 'waba_state_notice', time: 2000);
 
@@ -177,7 +202,7 @@ class WhatsAppAccountStateNotificationTest extends TestCase
 
     /**
      * @param  array<string, mixed>  $initialPhoneAttributes
-     * @param  list<array{kind: string, waba_id: string, time: int, value: string, identifier: string}>  $changes
+     * @param  list<MetaAccountStateChange>  $changes
      */
     #[Test]
     #[DataProvider('trackedFactProvider')]
@@ -213,7 +238,7 @@ class WhatsAppAccountStateNotificationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: array<string, mixed>, 2: list<array<string, mixed>>}>
+     * @return array<string, array{0: string, 1: array<string, mixed>, 2: list<MetaAccountStateChange>}>
      */
     public static function trackedFactProvider(): array
     {
@@ -302,6 +327,99 @@ class WhatsAppAccountStateNotificationTest extends TestCase
     }
 
     #[Test]
+    public function a_polling_provider_limit_change_notifies_in_the_same_way_as_a_webhook_change(): void
+    {
+        Notification::fake();
+        $this->configurePollingAccount();
+
+        Http::fake([
+            '*' => Http::response([
+                'id' => 'state_poll_phone_id',
+                'whatsapp_business_manager_messaging_limit' => 'TIER_2K',
+            ]),
+        ]);
+
+        $this->createPhone(['waba_phone_number_id' => 'state_poll_phone_id']);
+
+        $result = (new BroadcastLimitSyncService())->syncAccount($this->account->refresh());
+        $this->assertTrue($result['success']);
+
+        Notification::assertSentTo(
+            $this->owner,
+            WhatsAppAccountStateChangedNotification::class,
+            function (WhatsAppAccountStateChangedNotification $notification, array $channels): bool {
+                $mail = $notification->toMail($this->owner);
+
+                return $channels === ['mail', 'database']
+                    && str_contains(implode(' ', $mail->introLines), 'Provider messaging limit');
+            },
+        );
+        Notification::assertSentTo(
+            $this->manager,
+            WhatsAppAccountStateChangedNotification::class,
+            fn ($notification, array $channels): bool => $channels === ['database'],
+        );
+        Notification::assertNotSentTo($this->trainer, WhatsAppAccountStateChangedNotification::class);
+    }
+
+    #[Test]
+    public function a_polling_phone_sync_notifies_phone_name_and_quality_changes(): void
+    {
+        Notification::fake();
+        $this->configurePollingAccount();
+
+        $phone = $this->createPhone([
+            'waba_phone_number_id' => 'state_poll_phone_id',
+            'friendly_name' => 'Old Sender Name',
+            'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::GREEN->value,
+        ]);
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'id' => 'state_poll_phone_id',
+                            'display_phone_number' => $phone->phone_number,
+                            'verified_name' => 'New Sender Name',
+                            'status' => 'CONNECTED',
+                            'quality_score' => 'RED',
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = new MetaWabaService(new MetaContext($this->gym->id), $apiMock);
+        $result = $service->syncWabaPhoneNumbers($this->gym->id, 'waba_state_notice', 'EAABTESTTOKEN');
+        $this->assertTrue($result['success']);
+
+        $this->assertSame('New Sender Name', $phone->refresh()->friendly_name);
+        $this->assertSame(WhatsAppPhoneNumberQualityRatingEnum::RED, $phone->quality_rating);
+
+        Notification::assertSentTo(
+            $this->owner,
+            WhatsAppAccountStateChangedNotification::class,
+            function (WhatsAppAccountStateChangedNotification $notification, array $channels): bool {
+                $lines = implode(' ', $notification->toMail($this->owner)->introLines);
+
+                return $channels === ['mail', 'database']
+                    && str_contains($lines, 'Phone number name')
+                    && str_contains($lines, 'Quality rating');
+            },
+        );
+        Notification::assertSentTo(
+            $this->manager,
+            WhatsAppAccountStateChangedNotification::class,
+            fn ($notification, array $channels): bool => $channels === ['database'],
+        );
+        Notification::assertNotSentTo($this->trainer, WhatsAppAccountStateChangedNotification::class);
+    }
+
+    #[Test]
     public function one_database_record_is_shared_across_panels_and_its_link_works_from_either_panel(): void
     {
         $this->applyWebhookChange('verification', 'APPROVED');
@@ -322,39 +440,110 @@ class WhatsAppAccountStateNotificationTest extends TestCase
         $this->assertStringNotContainsString('/admin/', $expectedLink);
         $this->assertStringNotContainsString('/staff/', $expectedLink);
 
-        foreach ([$this->owner, $this->manager] as $user) {
+        $this->actingAs($this->owner)
+            ->get($expectedLink)
+            ->assertRedirect(route('filament.admin.pages.whatsapp-dashboard', ['tenant' => $this->gym->slug]));
+
+        foreach ([$this->manager, $this->receptionist] as $user) {
             $this->actingAs($user)
                 ->get($expectedLink)
-                ->assertRedirect();
+                ->assertRedirect(route('filament.staff.pages.dashboard', ['tenant' => $this->gym->slug]));
+        }
+
+        $stranger = User::factory()->create(['status' => UserStatus::ACTIVE]);
+
+        $this->actingAs($stranger)
+            ->get($expectedLink)
+            ->assertRedirect(route('home'));
+    }
+
+    #[Test]
+    public function the_single_notification_record_renders_in_both_panel_notification_lists(): void
+    {
+        $this->applyWebhookChange('verification', 'APPROVED');
+        $expectedLink = route('whatsapp.state-notifications', ['tenant' => $this->gym->slug]);
+
+        foreach ([
+            ['panel' => 'admin', 'user' => $this->owner],
+            ['panel' => 'staff', 'user' => $this->manager],
+        ] as $surface) {
+            $this->actingAs($surface['user']);
+            Filament::setCurrentPanel(Filament::getPanel($surface['panel']));
+            Filament::setTenant($this->gym);
+
+            Livewire::actingAs($surface['user'])
+                ->test(DatabaseNotifications::class)
+                ->assertSee('WhatsApp account state changed')
+                ->assertSee('WABA verification')
+                ->assertSee($expectedLink, false);
         }
     }
 
-    /**
-     * @return array{kind: string, waba_id: string, time: int, value: string, identifier: string}
-     */
-    private static function change(string $kind, string $value, string $identifier = 'waba_state_notice'): array
+    #[Test]
+    public function a_rolled_back_transaction_does_not_dispatch_a_notification(): void
     {
-        return [
-            'kind' => $kind,
-            'waba_id' => 'waba_state_notice',
-            'time' => 1000,
-            'value' => $value,
-            'identifier' => $identifier,
-        ];
+        Notification::fake();
+
+        $rolledBack = false;
+
+        try {
+            DB::transaction(function (): void {
+                $this->account->update(['business_name' => 'Uncommitted Business']);
+
+                throw new RuntimeException('rollback');
+            });
+        } catch (RuntimeException) {
+            $rolledBack = true;
+        }
+
+        $this->assertTrue($rolledBack);
+        Notification::assertNothingSent();
+    }
+
+    private static function change(string $kind, string $value, string $identifier = 'waba_state_notice'): MetaAccountStateChange
+    {
+        return new MetaAccountStateChange(
+            WhatsAppAccountStateChangeKindEnum::from($kind),
+            'waba_state_notice',
+            1000,
+            $value,
+            $identifier,
+        );
+    }
+
+    private function applyWebhookChange(string $kind, string $value, string $wabaId = 'waba_state_notice', int $time = 1000): void
+    {
+        ProcessMetaAccountStateWebhook::dispatch([
+            new MetaAccountStateChange(
+                WhatsAppAccountStateChangeKindEnum::from($kind),
+                $wabaId,
+                $time,
+                $value,
+                $wabaId,
+            ),
+        ]);
+    }
+
+    private function configurePollingAccount(): void
+    {
+        $this->account->forceFill([
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+        ])->save();
     }
 
     /**
-     * @param  array<string, mixed>  $changes
+     * @param  array<string, mixed>  $attributes
      */
-    private function applyWebhookChange(string $kind, string $value, string $wabaId = 'waba_state_notice', int $time = 1000): void
+    private function createPhone(array $attributes = []): WhatsAppPhoneNumber
     {
-        ProcessMetaAccountStateWebhook::dispatch([[
-            'kind' => $kind,
-            'waba_id' => $wabaId,
-            'time' => $time,
-            'value' => $value,
-            'identifier' => $wabaId,
-        ]]);
+        return WhatsAppPhoneNumber::query()->create(array_merge([
+            'whatsapp_account_id' => $this->account->id,
+            'phone_number' => '+15551234567',
+            'country_code' => 'US',
+            'status' => 'active',
+            'type' => 'local',
+        ], $attributes));
     }
 
     private function staffUser(DefaultRole $role): User

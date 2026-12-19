@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
-use App\Enums\WhatsAppAccountStatusEnum;
-use App\Enums\WhatsAppAccountVerificationStatusEnum;
-use App\Enums\WhatsAppMessagingLimitTierEnum;
-use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
+use App\Enums\WhatsAppAccountStateChangeKindEnum;
 use App\Helpers\WhatsAppSanitizer;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppPhoneNumber;
+use App\ValueObjects\WhatsApp\MetaAccountStateChange;
+use BackedEnum;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\Log;
  *
  * Facts are written only to the tenant resolved from the envelope's WABA id:
  * a phone number is never matched outside that tenant's account. Each write is
- * one atomic update, guarded by the newest event time already applied to that
- * record, so duplicate and older deliveries cannot move state backwards.
+ * one atomic update guarded by that fact's own newest event time, so duplicate
+ * and older deliveries cannot move a fact backwards while unrelated facts
+ * keep their independent ordering.
  *
  * The local broadcast allowance and cooldown are never written here. The
  * provider messaging-limit tier is stored separately and stays advisory.
@@ -30,7 +31,7 @@ use Illuminate\Support\Facades\Log;
 final class MetaAccountStateIngestion
 {
     /**
-     * @param  list<array{kind: string, waba_id: string, time: int, value: string, identifier: string}>  $changes
+     * @param  list<MetaAccountStateChange>  $changes
      * @return int Number of changes that updated persisted state
      */
     public function applyChanges(array $changes): int
@@ -41,7 +42,7 @@ final class MetaAccountStateIngestion
         $accounts = [];
 
         foreach ($changes as $change) {
-            $wabaId = $change['waba_id'] ?? '';
+            $wabaId = $change->wabaId;
 
             if (! array_key_exists($wabaId, $accounts)) {
                 $accounts[$wabaId] = $this->resolveAccount($wabaId);
@@ -53,7 +54,7 @@ final class MetaAccountStateIngestion
                 continue;
             }
 
-            if (in_array($change['kind'], ['phone_name', 'quality_rating'], true)) {
+            if ($change->kind->isPhoneScoped()) {
                 if ($this->applyToPhone($account, $change)) {
                     $applied++;
                 }
@@ -61,7 +62,7 @@ final class MetaAccountStateIngestion
                 continue;
             }
 
-            if ($this->applyToAccount($account, $change)) {
+            if ($this->applyToModel($account, $change)) {
                 $applied++;
             }
         }
@@ -82,66 +83,52 @@ final class MetaAccountStateIngestion
         return $account;
     }
 
-    /**
-     * @param  array{kind: string, waba_id: string, time: int, value: string, identifier: string}  $change
-     */
-    private function applyToAccount(WhatsAppAccount $account, array $change): bool
+    private function applyToModel(Model $model, MetaAccountStateChange $change): bool
     {
-        $attributes = match ($change['kind']) {
-            'review_verdict' => [
-                'status' => WhatsAppAccountStatusEnum::fromMetaReviewStatus($change['value']),
-            ],
-            'verification' => [
-                'verification_status' => WhatsAppAccountVerificationStatusEnum::fromMetaVerificationStatus($change['value']),
-            ],
-            'messaging_limit' => [
-                'provider_messaging_limit_tier' => WhatsAppMessagingLimitTierEnum::fromMetaValue($change['value']),
-            ],
-            default => null,
-        };
+        $kind = $change->kind;
+        $mappedValue = $kind->mapMetaValue($change->value);
 
-        if ($attributes === null || $this->isStale($account->meta_state_synced_at, $change, $this->accountCurrentValue($account, $change['kind']))) {
+        if ($mappedValue === null) {
             return false;
         }
 
-        $attributes['meta_state_synced_at'] = Carbon::createFromTimestamp($change['time']);
+        $field = $kind->field();
+        $syncedAtColumn = $kind->syncedAtColumn();
+        $currentValue = self::normalise($model->getAttribute($field));
+        $newValue = self::normalise($mappedValue);
+        $syncedAt = $model->getAttribute($syncedAtColumn);
 
-        DB::transaction(static fn (): bool => $account->update($attributes));
+        if ($this->isStale(
+            $syncedAt instanceof Carbon ? $syncedAt : null,
+            $change->time,
+            $currentValue,
+            $newValue,
+        )) {
+            return false;
+        }
+
+        DB::transaction(static fn (): bool => $model->update([
+            $field => $mappedValue,
+            $syncedAtColumn => Carbon::createFromTimestamp($change->time),
+        ]));
 
         return true;
     }
 
-    /**
-     * @param  array{kind: string, waba_id: string, time: int, value: string, identifier: string}  $change
-     */
-    private function applyToPhone(WhatsAppAccount $account, array $change): bool
+    private function applyToPhone(WhatsAppAccount $account, MetaAccountStateChange $change): bool
     {
-        $phone = $this->resolvePhone($account, $change['identifier']);
+        $phone = $this->resolvePhone($account, $change->identifier);
 
         if ($phone === null) {
             Log::warning('WhatsApp account state: unknown phone number', [
                 'waba_id' => WhatsAppSanitizer::maskMessageId($account->waba_id ?? ''),
-                'phone_number' => WhatsAppSanitizer::maskPhoneNumber($change['identifier']),
+                'phone_number' => WhatsAppSanitizer::maskPhoneNumber($change->identifier),
             ]);
 
             return false;
         }
 
-        $attributes = match ($change['kind']) {
-            'phone_name' => ['friendly_name' => $change['value']],
-            'quality_rating' => ['quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::fromMetaValue($change['value'])],
-            default => null,
-        };
-
-        if ($attributes === null || $this->isStale($phone->meta_state_synced_at, $change, $this->phoneCurrentValue($phone, $change['kind']))) {
-            return false;
-        }
-
-        $attributes['meta_state_synced_at'] = Carbon::createFromTimestamp($change['time']);
-
-        DB::transaction(static fn (): bool => $phone->update($attributes));
-
-        return true;
+        return $this->applyToModel($phone, $change);
     }
 
     /**
@@ -166,45 +153,35 @@ final class MetaAccountStateIngestion
             ->first();
     }
 
-    private function accountCurrentValue(WhatsAppAccount $account, string $kind): ?string
-    {
-        return match ($kind) {
-            'review_verdict' => $account->status?->value,
-            'verification' => $account->verification_status?->value,
-            'messaging_limit' => $account->provider_messaging_limit_tier?->value,
-            default => null,
-        };
-    }
-
-    private function phoneCurrentValue(WhatsAppPhoneNumber $phone, string $kind): ?string
-    {
-        return match ($kind) {
-            'phone_name' => $phone->friendly_name,
-            'quality_rating' => $phone->quality_rating?->value,
-            default => null,
-        };
-    }
-
     /**
      * Forward-only rule: an older event never wins. A repeated event at the
-     * newest time with the same value changes nothing, which keeps duplicate
-     * deliveries harmless without dropping a different fact that arrived in
-     * the same second.
-     *
-     * @param  array{kind: string, waba_id: string, time: int, value: string, identifier: string}  $change
+     * newest time with the same normalised value changes nothing, so duplicate
+     * raw Meta values match their stored enum representation without dropping
+     * a different fact that arrived in the same second.
      */
-    private function isStale(?Carbon $syncedAt, array $change, ?string $currentValue): bool
+    private function isStale(?Carbon $syncedAt, int $eventTime, ?string $currentValue, ?string $newValue): bool
     {
         if ($syncedAt === null) {
             return false;
         }
 
-        $eventTime = $change['time'];
-
         if ($eventTime < $syncedAt->getTimestamp()) {
             return true;
         }
 
-        return $eventTime === $syncedAt->getTimestamp() && $currentValue === $change['value'];
+        return $eventTime === $syncedAt->getTimestamp() && $currentValue === $newValue;
+    }
+
+    private static function normalise(mixed $value): ?string
+    {
+        if ($value instanceof BackedEnum) {
+            return (string) $value->value;
+        }
+
+        if ($value === null) {
+            return null;
+        }
+
+        return (string) $value;
     }
 }

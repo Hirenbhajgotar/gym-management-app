@@ -7,7 +7,6 @@ namespace App\Observers;
 use App\Jobs\NotifyWhatsAppAccountStateChanges;
 use App\Models\WhatsAppPhoneNumber;
 use App\Services\WhatsApp\WhatsAppStateChangeDiff;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Phone-number facts (name and quality rating) produce the same shared notifier
@@ -30,10 +29,6 @@ class WhatsAppPhoneNumberStateChangeObserver
             return;
         }
 
-        $gymId = $account->gym_id;
-
-        DB::afterCommit(static function () use ($gymId, $changes): void {
-            NotifyWhatsAppAccountStateChanges::dispatch($gymId, $changes);
-        });
+        NotifyWhatsAppAccountStateChanges::dispatchAfterCommit($account->gym_id, $changes);
     }
 }

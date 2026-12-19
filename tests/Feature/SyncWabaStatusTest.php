@@ -80,6 +80,8 @@ class SyncWabaStatusTest extends TestCase
         $this->assertEquals(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
         $this->assertEquals('FitZone WABA', $account->waba_name);
         $this->assertNotNull($account->waba_status_synced_at);
+        $this->assertNotNull($account->status_synced_at);
+        $this->assertNotNull($account->verification_status_synced_at);
 
         WhatsAppProviderFactory::clearTestProviders();
     }

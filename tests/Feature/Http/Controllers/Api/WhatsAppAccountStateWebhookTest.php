@@ -8,16 +8,28 @@ use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
 use App\Jobs\ProcessMetaAccountStateWebhook;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Jobs\ProcessMetaTemplateWebhook;
+use App\Jobs\SyncWabaStatus;
 use App\Models\Gym;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppPhoneNumber;
+use App\Providers\MetaWhatsAppProvider;
+use App\Providers\WhatsAppProviderFactory;
+use App\Services\Meta\MetaApiClient;
+use App\Services\Meta\MetaContext;
+use App\Services\Meta\MetaWabaService;
+use App\Services\WhatsApp\BroadcastLimitSyncService;
 use ArrayObject;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -29,6 +41,7 @@ use Tests\TestCase;
  */
 final class WhatsAppAccountStateWebhookTest extends TestCase
 {
+    use MockeryPHPUnitIntegration;
     use ReusesMigratedTestDatabase;
 
     private const APP_SECRET = 'state_test_app_secret';
@@ -298,7 +311,7 @@ final class WhatsAppAccountStateWebhookTest extends TestCase
         $this->postSignedPayload($payload)->assertOk();
 
         $this->account->refresh();
-        $firstSyncedAt = $this->account->meta_state_synced_at?->toDateTimeString();
+        $firstSyncedAt = $this->account->status_synced_at?->toDateTimeString();
         $firstUpdatedAt = $this->account->updated_at?->toDateTimeString();
         $this->assertNotNull($firstSyncedAt);
 
@@ -307,7 +320,7 @@ final class WhatsAppAccountStateWebhookTest extends TestCase
         $this->account->refresh();
 
         $this->assertSame(WhatsAppAccountStatusEnum::ACTIVE, $this->account->status);
-        $this->assertSame($firstSyncedAt, $this->account->meta_state_synced_at?->toDateTimeString());
+        $this->assertSame($firstSyncedAt, $this->account->status_synced_at?->toDateTimeString());
         $this->assertSame($firstUpdatedAt, $this->account->updated_at?->toDateTimeString());
     }
 
@@ -331,8 +344,208 @@ final class WhatsAppAccountStateWebhookTest extends TestCase
         $this->assertSame(WhatsAppAccountStatusEnum::REJECTED, $this->account->status);
         $this->assertSame(
             self::EVENT_TIME + 600,
-            $this->account->meta_state_synced_at?->getTimestamp(),
+            $this->account->status_synced_at?->getTimestamp(),
         );
+    }
+
+    #[Test]
+    public function test_unrelated_account_fact_events_keep_independent_ordering(): void
+    {
+        $newerTime = self::EVENT_TIME + 600;
+
+        $this->postSignedPayload($this->envelope(
+            'account_review_update',
+            ['decision' => 'REJECTED'],
+            $newerTime,
+        ))->assertOk();
+
+        $this->postSignedPayload($this->envelope(
+            'account_update',
+            [
+                'event' => 'PARTNER_CLIENT_CERTIFICATION_STATUS_UPDATE',
+                'partner_client_certification_info' => ['status' => 'APPROVED'],
+            ],
+            self::EVENT_TIME,
+        ))->assertOk();
+
+        $this->account->refresh();
+
+        $this->assertSame(WhatsAppAccountStatusEnum::REJECTED, $this->account->status);
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $this->account->verification_status);
+        $this->assertSame($newerTime, $this->account->status_synced_at?->getTimestamp());
+        $this->assertSame(self::EVENT_TIME, $this->account->verification_status_synced_at?->getTimestamp());
+    }
+
+    #[Test]
+    public function test_out_of_order_phone_facts_keep_independent_ordering(): void
+    {
+        $newerTime = self::EVENT_TIME + 600;
+
+        $this->postSignedPayload($this->envelope(
+            'phone_number_quality_update',
+            ['display_phone_number' => self::PHONE_NUMBER, 'quality_rating' => 'GREEN'],
+            $newerTime,
+        ))->assertOk();
+
+        $this->postSignedPayload($this->envelope(
+            'phone_number_name_update',
+            [
+                'display_phone_number' => self::PHONE_NUMBER,
+                'decision' => 'APPROVED',
+                'requested_verified_name' => 'Older Approved Name',
+            ],
+            self::EVENT_TIME,
+        ))->assertOk();
+
+        $this->phone->refresh();
+
+        $this->assertSame(WhatsAppPhoneNumberQualityRatingEnum::GREEN, $this->phone->quality_rating);
+        $this->assertSame('Older Approved Name', $this->phone->friendly_name);
+        $this->assertSame($newerTime, $this->phone->quality_rating_synced_at?->getTimestamp());
+        $this->assertSame(self::EVENT_TIME, $this->phone->friendly_name_synced_at?->getTimestamp());
+    }
+
+    #[Test]
+    public function test_stale_review_verdict_webhook_does_not_overwrite_newer_polling_state(): void
+    {
+        Notification::fake();
+
+        $this->account->forceFill([
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'meta_access_token' => 'EAABTESTTOKEN',
+        ])->save();
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $provider */
+        $provider = Mockery::mock(MetaWhatsAppProvider::class);
+        $provider->shouldReceive('getWabaDetails')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'name' => 'Polled WABA',
+                    'account_review_status' => 'REJECTED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+        $provider->shouldReceive('syncWabaPhoneNumbers')->andReturn(['success' => true]);
+        WhatsAppProviderFactory::setTestProvider($this->gym->id, $provider);
+
+        try {
+            (new SyncWabaStatus($this->account->id))->handle();
+        } finally {
+            WhatsAppProviderFactory::clearTestProviders();
+        }
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppAccountStatusEnum::REJECTED, $this->account->status);
+        $this->assertNotNull($this->account->status_synced_at);
+
+        $this->postSignedPayload($this->envelope(
+            'account_review_update',
+            ['decision' => 'APPROVED'],
+            now()->subHour()->getTimestamp(),
+        ))->assertOk();
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppAccountStatusEnum::REJECTED, $this->account->status);
+    }
+
+    #[Test]
+    public function test_stale_messaging_limit_webhook_does_not_overwrite_newer_polling_state(): void
+    {
+        Notification::fake();
+
+        $this->account->forceFill([
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'meta_access_token' => 'EAABTESTTOKEN',
+        ])->save();
+
+        Http::fake([
+            '*' => Http::response([
+                'id' => self::PHONE_ID,
+                'whatsapp_business_manager_messaging_limit' => 'TIER_2K',
+            ]),
+        ]);
+
+        $result = (new BroadcastLimitSyncService())->syncAccount($this->account->refresh());
+        $this->assertTrue($result['success']);
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppMessagingLimitTierEnum::TIER_2K, $this->account->provider_messaging_limit_tier);
+        $this->assertNotNull($this->account->provider_messaging_limit_tier_synced_at);
+
+        $this->postSignedPayload($this->envelope(
+            'business_capability_update',
+            ['max_daily_conversations_per_business' => 'TIER_50'],
+            now()->subHour()->getTimestamp(),
+        ))->assertOk();
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppMessagingLimitTierEnum::TIER_2K, $this->account->provider_messaging_limit_tier);
+        $this->assertSame(2000, $this->account->broadcast_daily_limit);
+    }
+
+    #[Test]
+    public function test_stale_phone_webhook_does_not_overwrite_newer_polling_state(): void
+    {
+        Notification::fake();
+
+        $this->account->forceFill([
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'meta_access_token' => 'EAABTESTTOKEN',
+        ])->save();
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->with('/' . self::WABA_ID . '/phone_numbers', Mockery::type('array'), 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'id' => self::PHONE_ID,
+                            'display_phone_number' => self::PHONE_NUMBER,
+                            'verified_name' => 'Polled Name',
+                            'status' => 'CONNECTED',
+                            'quality_score' => 'RED',
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = new MetaWabaService(new MetaContext($this->gym->id), $apiMock);
+        $result = $service->syncWabaPhoneNumbers($this->gym->id, self::WABA_ID, 'EAABTESTTOKEN');
+        $this->assertTrue($result['success']);
+
+        $this->phone->refresh();
+        $this->assertSame('Polled Name', $this->phone->friendly_name);
+        $this->assertSame(WhatsAppPhoneNumberQualityRatingEnum::RED, $this->phone->quality_rating);
+        $this->assertNotNull($this->phone->friendly_name_synced_at);
+        $this->assertNotNull($this->phone->quality_rating_synced_at);
+
+        $staleTime = now()->subHour()->getTimestamp();
+
+        $this->postSignedPayload($this->envelope(
+            'phone_number_quality_update',
+            ['display_phone_number' => self::PHONE_NUMBER, 'quality_rating' => 'GREEN'],
+            $staleTime,
+        ))->assertOk();
+
+        $this->postSignedPayload($this->envelope(
+            'phone_number_name_update',
+            [
+                'display_phone_number' => self::PHONE_NUMBER,
+                'decision' => 'APPROVED',
+                'requested_verified_name' => 'Old Name',
+            ],
+            $staleTime,
+        ))->assertOk();
+
+        $this->phone->refresh();
+        $this->assertSame('Polled Name', $this->phone->friendly_name);
+        $this->assertSame(WhatsAppPhoneNumberQualityRatingEnum::RED, $this->phone->quality_rating);
     }
 
     #[Test]
@@ -392,7 +605,7 @@ final class WhatsAppAccountStateWebhookTest extends TestCase
         Queue::assertNothingPushed();
 
         $this->account->refresh();
-        $this->assertNull($this->account->meta_state_synced_at);
+        $this->assertNull($this->account->status_synced_at);
     }
 
     #[Test]

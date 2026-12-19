@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Services\WhatsApp\MetaAccountStateIngestion;
+use App\ValueObjects\WhatsApp\MetaAccountStateChange;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +26,7 @@ class ProcessMetaAccountStateWebhook implements ShouldQueue
     public int $timeout = 60;
 
     /**
-     * @param  list<array{kind: string, waba_id: string, time: int, value: string, identifier: string}>  $changes
+     * @param  list<MetaAccountStateChange>  $changes
      */
     public function __construct(
         public array $changes,

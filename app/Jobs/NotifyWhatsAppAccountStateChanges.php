@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\WhatsAppAccountStateChangedNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The single notifier reached from both the WhatsApp account and phone number
@@ -29,6 +30,19 @@ class NotifyWhatsAppAccountStateChanges implements ShouldQueue
         public int $gymId,
         public array $changes,
     ) {}
+
+    /**
+     * Queue the shared notifier only after the surrounding transaction commits,
+     * so a rolled-back save never notifies.
+     *
+     * @param  list<array{label: string, previous: string, current: string}>  $changes
+     */
+    public static function dispatchAfterCommit(int $gymId, array $changes): void
+    {
+        DB::afterCommit(static function () use ($gymId, $changes): void {
+            self::dispatch($gymId, $changes);
+        });
+    }
 
     public function handle(): void
     {

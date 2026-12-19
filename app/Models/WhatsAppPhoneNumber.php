@@ -33,7 +33,8 @@ use Illuminate\Support\Carbon;
  * @property numeric $number_cost
  * @property WhatsAppPhoneNumberStatusEnum $status
  * @property WhatsAppPhoneNumberQualityRatingEnum|null $quality_rating
- * @property Carbon|null $meta_state_synced_at
+ * @property Carbon|null $friendly_name_synced_at
+ * @property Carbon|null $quality_rating_synced_at
  * @property WhatsAppPhoneNumberTypesEnum $type
  * @property Carbon|null $purchased_at
  * @property Carbon|null $created_at
@@ -84,7 +85,8 @@ class WhatsAppPhoneNumber extends Model
         'number_cost',
         'status',
         'quality_rating',
-        'meta_state_synced_at',
+        'friendly_name_synced_at',
+        'quality_rating_synced_at',
         'type',
         'purchased_at',
         'last_number_cost_charged_at',
@@ -99,7 +101,8 @@ class WhatsAppPhoneNumber extends Model
             'last_number_cost_charged_at' => 'datetime',
             'status' => WhatsAppPhoneNumberStatusEnum::class,
             'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::class,
-            'meta_state_synced_at' => 'datetime',
+            'friendly_name_synced_at' => 'datetime',
+            'quality_rating_synced_at' => 'datetime',
             'type' => WhatsAppPhoneNumberTypesEnum::class,
         ];
     }

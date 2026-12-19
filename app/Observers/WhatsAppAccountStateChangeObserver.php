@@ -7,7 +7,6 @@ namespace App\Observers;
 use App\Jobs\NotifyWhatsAppAccountStateChanges;
 use App\Models\WhatsAppAccount;
 use App\Services\WhatsApp\WhatsAppStateChangeDiff;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Dispatches the shared state-change notifier when a persisted WhatsApp account
@@ -25,10 +24,6 @@ class WhatsAppAccountStateChangeObserver
             return;
         }
 
-        $gymId = $whatsAppAccount->gym_id;
-
-        DB::afterCommit(static function () use ($gymId, $changes): void {
-            NotifyWhatsAppAccountStateChanges::dispatch($gymId, $changes);
-        });
+        NotifyWhatsAppAccountStateChanges::dispatchAfterCommit($whatsAppAccount->gym_id, $changes);
     }
 }

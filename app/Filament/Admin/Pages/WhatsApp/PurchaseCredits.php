@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Pages\WhatsApp;
 
+use App\Actions\WhatsAppAccount\RejectSelfManagedWelcomeCreditsAction;
 use App\Enums\DefaultRole;
 use App\Filament\BasePages\BasePage;
 use App\Models\Gym;
@@ -311,13 +312,7 @@ class PurchaseCredits extends BasePage implements HasActions
 
     public function claimWelcomeCredits(): void
     {
-        if ($this->isSelfManaged()) {
-            Notification::make()
-                ->title('Welcome Credits Unavailable')
-                ->body('Welcome credits are only available when WhatsApp billing is paid through the app.')
-                ->warning()
-                ->send();
-
+        if (resolve(RejectSelfManagedWelcomeCreditsAction::class)($this->whatsappAccount)) {
             return;
         }
 
