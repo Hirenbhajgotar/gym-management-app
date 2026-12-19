@@ -7,8 +7,10 @@ namespace App\Models;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppBillingModeEnum;
+use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Observers\WhatsAppAccountObserver;
+use App\Observers\WhatsAppAccountStateChangeObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,6 +49,10 @@ use Illuminate\Support\Facades\Crypt;
  * @property int|null $broadcast_daily_limit
  * @property int|null $broadcast_cooldown_minutes
  * @property string|null $broadcast_limit_source
+ * @property WhatsAppMessagingLimitTierEnum|null $provider_messaging_limit_tier
+ * @property Carbon|null $status_synced_at
+ * @property Carbon|null $verification_status_synced_at
+ * @property Carbon|null $provider_messaging_limit_tier_synced_at
  * @property Carbon|null $verified_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -93,7 +99,7 @@ use Illuminate\Support\Facades\Crypt;
  *
  * @mixin \Eloquent
  */
-#[ObservedBy([WhatsAppAccountObserver::class])]
+#[ObservedBy([WhatsAppAccountObserver::class, WhatsAppAccountStateChangeObserver::class])]
 class WhatsAppAccount extends Model
 {
     use HasFactory;
@@ -126,6 +132,10 @@ class WhatsAppAccount extends Model
         'broadcast_daily_limit',
         'broadcast_cooldown_minutes',
         'broadcast_limit_source',
+        'provider_messaging_limit_tier',
+        'status_synced_at',
+        'verification_status_synced_at',
+        'provider_messaging_limit_tier_synced_at',
     ];
 
     protected $hidden = [
@@ -144,6 +154,10 @@ class WhatsAppAccount extends Model
             'billing_mode' => WhatsAppBillingModeEnum::class,
             'broadcast_daily_limit' => 'integer',
             'broadcast_cooldown_minutes' => 'integer',
+            'provider_messaging_limit_tier' => WhatsAppMessagingLimitTierEnum::class,
+            'status_synced_at' => 'datetime',
+            'verification_status_synced_at' => 'datetime',
+            'provider_messaging_limit_tier_synced_at' => 'datetime',
             'waba_status_synced_at' => 'datetime',
             'default_templates_imported_at' => 'datetime',
         ];

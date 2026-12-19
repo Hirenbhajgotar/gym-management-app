@@ -144,6 +144,16 @@ class WhatsAppBillingService
 
     public function addWelcomeCredits(int $gymId): void
     {
+        $account = WhatsAppAccount::query()->where('gym_id', $gymId)->first();
+
+        if ($account !== null && $account->isSelfManaged()) {
+            Log::info('Welcome credits skipped for gym not billed through the app', [
+                'gym_id' => $gymId,
+            ]);
+
+            return;
+        }
+
         $lockKey = "billing:welcome:{$gymId}";
 
         try {

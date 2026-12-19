@@ -6,6 +6,7 @@ namespace Tests\Feature\Services;
 
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
+use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
@@ -115,6 +116,8 @@ class MetaWabaServiceTest extends TestCase
             'waba_phone_number_id' => $phoneNumberId,
             'phone_number' => '+918469290865',
             'phone_number_sid' => null,
+            'friendly_name' => 'FitZone Gym',
+            'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::GREEN->value,
             'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE->value,
             'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS->value,
         ]);
@@ -1329,6 +1332,72 @@ class MetaWabaServiceTest extends TestCase
             'status' => WhatsAppAccountStatusEnum::ACTIVE->value,
             'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED->value,
         ]);
+    }
+
+    #[Test]
+    public function it_syncs_phone_name_and_quality_rating_from_meta(): void
+    {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+
+        $wabaId = '1057724660050086';
+        $accessToken = 'EAABTESTTOKEN';
+        $phoneNumberId = '1163624323508414';
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gymId,
+            'waba_id' => $wabaId,
+            'meta_access_token' => $accessToken,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+        ]);
+
+        $phone = WhatsAppPhoneNumber::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => '+918469290865',
+            'country_code' => 'IN',
+            'friendly_name' => 'Old Sender Name',
+            'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::GREEN,
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ]);
+
+        $context = new MetaContext($gymId);
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$wabaId}/phone_numbers", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'id' => $phoneNumberId,
+                            'display_phone_number' => '+91 84692 90865',
+                            'verified_name' => 'Polled Sender Name',
+                            'status' => 'CONNECTED',
+                            'quality_score' => 'RED',
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = new MetaWabaService($context, $apiMock);
+        $result = $service->syncWabaPhoneNumbers($gymId, $wabaId, $accessToken);
+
+        $this->assertTrue($result['success']);
+
+        $phone->refresh();
+        $this->assertSame('Polled Sender Name', $phone->friendly_name);
+        $this->assertSame(WhatsAppPhoneNumberQualityRatingEnum::RED, $phone->quality_rating);
+        $this->assertNotNull($phone->friendly_name_synced_at);
+        $this->assertNotNull($phone->quality_rating_synced_at);
     }
 
     #[Test]

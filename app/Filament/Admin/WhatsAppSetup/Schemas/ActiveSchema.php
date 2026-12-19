@@ -30,6 +30,14 @@ class ActiveSchema
                             ->label('Billing Mode')
                             ->content(fn () => $page->whatsappAccount?->billing_mode?->getLabel() ?? 'N/A')
                             ->visible(fn () => $page->whatsappAccount?->provider_type === WhatsAppProviderTypeEnum::WABA),
+                        Placeholder::make('provider_messaging_limit_tier')
+                            ->label('Provider Messaging Limit')
+                            ->content(fn () => $page->whatsappAccount?->provider_messaging_limit_tier?->getLabel() ?? 'N/A')
+                            ->visible(fn () => $page->whatsappAccount?->provider_messaging_limit_tier !== null),
+                        Placeholder::make('quality_rating')
+                            ->label('Quality Rating')
+                            ->content(fn () => $page->phoneNumber?->quality_rating?->getLabel() ?? 'N/A')
+                            ->visible(fn () => $page->phoneNumber?->quality_rating !== null),
                     ]),
                 ]),
         ];

@@ -173,9 +173,13 @@ class WhatsAppAccountResource extends BaseResource
                             ->badge(),
                         TextEntry::make('verification_status')
                             ->badge(),
+                        TextEntry::make('provider_messaging_limit_tier')
+                            ->label('Provider Messaging Limit')
+                            ->badge()
+                            ->default('—'),
                         TextEntry::make('verified_at')
                             ->dateTime()
-                            ->default('—'),
+                            ->placeholder('—'),
                         TextEntry::make('created_at')
                             ->dateTime(),
                     ])->columns(3),
@@ -183,15 +187,33 @@ class WhatsAppAccountResource extends BaseResource
                 Section::make('Phone Numbers')
                     ->schema([
                         RepeatableEntry::make('phoneNumber')
+                            ->state(function (WhatsAppAccount $record): array {
+                                $phone = $record->phoneNumber;
+
+                                if ($phone === null) {
+                                    return [];
+                                }
+
+                                return [[
+                                    'phone_number' => $phone->phone_number,
+                                    'friendly_name' => $phone->friendly_name,
+                                    'status' => $phone->status,
+                                    'quality_rating' => $phone->quality_rating,
+                                ]];
+                            })
                             ->schema([
                                 TextEntry::make('phone_number')
                                     ->label('Number'),
-                                TextEntry::make('display_name')
+                                TextEntry::make('friendly_name')
                                     ->label('Display Name')
                                     ->default('—'),
                                 TextEntry::make('status')
                                     ->badge(),
-                            ])->columns(3),
+                                TextEntry::make('quality_rating')
+                                    ->label('Quality Rating')
+                                    ->badge()
+                                    ->default('—'),
+                            ])->columns(4),
                     ]),
 
                 Section::make('Templates')

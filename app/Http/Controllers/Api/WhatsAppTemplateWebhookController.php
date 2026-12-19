@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessMetaAccountStateWebhook;
 use App\Jobs\ProcessMetaDeliveryStatusWebhook;
 use App\Jobs\ProcessMetaTemplateWebhook;
 use App\Services\WhatsApp\MetaWebhookPayload;
@@ -66,9 +67,9 @@ class WhatsAppTemplateWebhookController extends Controller
      * Meta sends POST with X-Hub-Signature-256 header for authentication. The
      * payload may contain `message_template_status_update` events with template
      * status changes (APPROVED, REJECTED, PENDING, etc.), `messages` delivery
-     * status callbacks, or both. Template events are queued to
-     * ProcessMetaTemplateWebhook; delivery statuses are queued to the shared
-     * ProcessMetaDeliveryStatusWebhook so both branches can run independently.
+     * status callbacks, Meta account/phone-number state changes, or any mix of
+     * them. Each recognised branch queues its own job so one cannot swallow
+     * another, and the provider receives a fast acknowledgement.
      */
     public function handleTemplateStatusWebhook(Request $request): JsonResponse
     {
@@ -171,6 +172,12 @@ class WhatsAppTemplateWebhookController extends Controller
                     // Dispatch job for async processing
                     dispatch(new ProcessMetaTemplateWebhook($wabaId, $metaTemplateId, $event, $reason, $previousEvent));
                 }
+            }
+
+            $stateChanges = MetaWebhookPayload::extractAccountStateChanges($data);
+
+            if ($stateChanges !== []) {
+                ProcessMetaAccountStateWebhook::dispatch($stateChanges);
             }
 
             if (MetaWebhookPayload::hasDeliveryStatusChanges($data)) {

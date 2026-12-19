@@ -59,23 +59,46 @@ enum WhatsAppAccountVerificationStatusEnum: string implements HasColor, HasIcon,
     }
 
     /**
+     * Meta WABA verification statuses this enum can interpret.
+     *
+     * @var array<string, self>
+     */
+    private const META_VERIFICATION_STATUS_MAP = [
+        'VERIFIED' => self::VERIFIED,
+        'APPROVED' => self::VERIFIED,
+        'NOT_VERIFIED' => self::NOT_VERIFIED,
+        'UNVERIFIED' => self::NOT_VERIFIED,
+        'DISCARDED' => self::NOT_VERIFIED,
+        'IN_REVIEW' => self::IN_REVIEW,
+        'PENDING' => self::IN_REVIEW,
+        'REJECTED' => self::REJECTED,
+        'REVOKED' => self::REJECTED,
+        'FAILED' => self::FAILED,
+        'EXPIRED' => self::EXPIRED,
+    ];
+
+    /**
+     * Whether Meta's verification status is one this enum recognises as actionable.
+     */
+    public static function isRecognisedMetaStatus(?string $status): bool
+    {
+        $normalised = strtoupper(trim((string) $status));
+
+        return $normalised !== '' && array_key_exists($normalised, self::META_VERIFICATION_STATUS_MAP);
+    }
+
+    /**
      * Map Meta WABA verification status to WhatsAppAccountVerificationStatusEnum.
      */
     public static function fromMetaVerificationStatus(?string $status): self
     {
-        if ($status === null || $status === '' || strtoupper($status) === 'NONE') {
+        $normalised = strtoupper(trim((string) $status));
+
+        if ($normalised === '' || $normalised === 'NONE') {
             return self::NOT_VERIFIED;
         }
 
-        return match (strtoupper($status)) {
-            'VERIFIED' => self::VERIFIED,
-            'NOT_VERIFIED', 'UNVERIFIED' => self::NOT_VERIFIED,
-            'IN_REVIEW', 'PENDING' => self::IN_REVIEW,
-            'REJECTED' => self::REJECTED,
-            'FAILED' => self::FAILED,
-            'EXPIRED' => self::EXPIRED,
-            default => self::logAndFallback($status),
-        };
+        return self::META_VERIFICATION_STATUS_MAP[$normalised] ?? self::logAndFallback($status);
     }
 
     private static function logAndFallback(?string $status): self

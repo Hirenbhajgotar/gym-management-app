@@ -10,6 +10,7 @@ use App\Http\Controllers\ReportExportDownloadController;
 use App\Http\Controllers\SharedReportController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\WhatsApp\EmbeddedSignupController;
+use App\Http\Controllers\WhatsAppStateNotificationController;
 use App\Livewire\Frontend\BlogDetail;
 use App\Livewire\Frontend\BlogListing;
 use App\Livewire\Frontend\CmsPageController;
@@ -56,6 +57,10 @@ Route::get('/thank-you', function () {
 //     ->name('dashboard');
 
 Route::get('business-register', GymOwnerRegister::class)->name('gym.register');
+
+Route::get('whatsapp/state-notifications', WhatsAppStateNotificationController::class)
+    ->middleware('auth')
+    ->name('whatsapp.state-notifications');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/clear-cache', function () {
