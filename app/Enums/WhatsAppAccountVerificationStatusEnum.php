@@ -68,10 +68,10 @@ enum WhatsAppAccountVerificationStatusEnum: string implements HasColor, HasIcon,
         }
 
         return match (strtoupper($status)) {
-            'VERIFIED' => self::VERIFIED,
-            'NOT_VERIFIED', 'UNVERIFIED' => self::NOT_VERIFIED,
+            'VERIFIED', 'APPROVED' => self::VERIFIED,
+            'NOT_VERIFIED', 'UNVERIFIED', 'DISCARDED' => self::NOT_VERIFIED,
             'IN_REVIEW', 'PENDING' => self::IN_REVIEW,
-            'REJECTED' => self::REJECTED,
+            'REJECTED', 'REVOKED' => self::REJECTED,
             'FAILED' => self::FAILED,
             'EXPIRED' => self::EXPIRED,
             default => self::logAndFallback($status),

@@ -32,6 +32,10 @@ _Avoid_: rest status, out-punch
 A person engaged by a gym in the role of manager, receptionist, or trainer. A person holding more than one of these roles at the same gym is still one staff member with one attendance history. Owners and administrators are not staff members.
 _Avoid_: employee, personnel
 
+**Active gym user**:
+A user with an active link to a gym, eligible for that gym's notifications.
+_Avoid_: member, tenant user, gym member
+
 **Worked hours**:
 The sum of a staff member's completed attendance sessions on a day. An open session contributes tentatively until it is closed, and break punches do not add to worked hours.
 _Avoid_: hours logged, time clock
@@ -47,6 +51,38 @@ _Avoid_: device admin role, super user
 **Provider message id**:
 The identifier a WhatsApp provider assigns to an accepted message, used to match later delivery reports to that send. It is a Meta message id or a Twilio message SID, depending on the provider.
 _Avoid_: Twilio SID, message SID, external id
+
+**WhatsApp account**:
+A gym's WhatsApp sending identity and the account state the gym manages: its provider, verification and account standing. Meta's external equivalent is a WABA.
+_Avoid_: messaging account, provider account
+
+**WABA**:
+Meta's WhatsApp Business Account, the external account that owns a business's phone numbers and message templates.
+_Avoid_: WhatsApp account, business account, messaging account
+
+**WABA verification**:
+Meta's verdict on the business behind a WABA. It is separate from the review verdict that decides whether the account may operate.
+_Avoid_: verification, verified status, business verification
+
+**Account review verdict**:
+Meta's decision whether a WABA may operate. An approved account can still be business-unverified.
+_Avoid_: verification, approval, account status
+
+**Quality rating**:
+Meta's assessment of a phone number's messaging quality, which governs how much that number may send.
+_Avoid_: quality score, rating update
+
+**Provider messaging limit**:
+Meta's rolling 24-hour budget of unique recipients a WABA may message. It is a recipient budget, not a count of broadcasts.
+_Avoid_: broadcast daily limit, messaging cap, messaging quota
+
+**Local broadcast allowance**:
+The number of broadcasts a gym may send today under its own daily gate, distinct from the provider messaging limit.
+_Avoid_: broadcast daily limit, messaging limit
+
+**Welcome credits**:
+The 50 credits granted at setup to a gym whose WhatsApp sends are billed by Fluxfitness. A gym that bills Meta directly receives none.
+_Avoid_: free credits, signup credits
 
 **WhatsApp usage log**:
 The gym-scoped record of each WhatsApp send attempt, whether the provider accepted or rejected it.

@@ -177,7 +177,14 @@ trait HasSetupState
         }
 
         if ($this->whatsappAccount->isActive() && $this->phoneNumber) {
-            $this->viewState = 'active';
+            if ($this->whatsappAccount->provider_type !== WhatsAppProviderTypeEnum::WABA || $this->hasCompletedWabaSetup()) {
+                $this->viewState = 'active';
+
+                return;
+            }
+
+            $this->viewState = 'setup';
+            $this->setupStep = $this->determineSetupStep();
 
             return;
         }
@@ -190,6 +197,35 @@ trait HasSetupState
         }
 
         $this->viewState = 'error';
+    }
+
+    private function hasCompletedWabaSetup(): bool
+    {
+        if (! $this->whatsappAccount?->isActive() || $this->phoneNumber === null) {
+            return false;
+        }
+
+        if (blank($this->whatsappAccount->waba_id)) {
+            return false;
+        }
+
+        if ($this->accountStatus !== WhatsAppAccountStatusEnum::ACTIVE) {
+            return false;
+        }
+
+        if ($this->verificationStatus === WhatsAppAccountVerificationStatusEnum::PENDING) {
+            return false;
+        }
+
+        if (! $this->whatsappAccount->hasBillingMode()) {
+            return false;
+        }
+
+        if (! $this->isExistWhatsAppTemplates) {
+            return false;
+        }
+
+        return $this->whatsappAccount->isSelfManaged() || $this->welcomeCreditsClaimed;
     }
 
     public function determineSetupStep(): int
@@ -242,8 +278,10 @@ trait HasSetupState
 
         $this->templatesCreated = true;
 
-        // Both: Welcome credits step
-        if (! $this->welcomeCreditsClaimed) {
+        $welcomeCreditsRequired = $provider !== WhatsAppProviderTypeEnum::WABA
+            || ! $this->whatsappAccount?->isSelfManaged();
+
+        if ($welcomeCreditsRequired && ! $this->welcomeCreditsClaimed) {
             return $provider === WhatsAppProviderTypeEnum::WABA ? SetupWizardSchema::WABA_WELCOME_CREDITS_STEP : SetupWizardSchema::TWILIO_WELCOME_CREDITS_STEP; // WelcomeCreditsStep
         }
 
@@ -309,7 +347,9 @@ trait HasSetupState
             }
             // Step 5: Welcome Credits
             if ($step === SetupWizardSchema::WABA_WELCOME_CREDITS_STEP) {
-                return $this->phoneNumber !== null && $this->templatesCreated;
+                return ! $this->whatsappAccount->isSelfManaged()
+                    && $this->phoneNumber !== null
+                    && $this->templatesCreated;
             }
         }
 

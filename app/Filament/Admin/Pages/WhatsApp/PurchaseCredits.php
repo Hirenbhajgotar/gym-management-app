@@ -311,6 +311,16 @@ class PurchaseCredits extends BasePage implements HasActions
 
     public function claimWelcomeCredits(): void
     {
+        if ($this->isSelfManaged()) {
+            Notification::make()
+                ->title('Welcome Credits Unavailable')
+                ->body('Welcome credits are only available when WhatsApp billing is paid through the app.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         try {
             $whatsAppBillingService = new WhatsAppBillingService(new RazorpayService());
 
@@ -356,7 +366,7 @@ class PurchaseCredits extends BasePage implements HasActions
 
     public function canClaimWelcomeCredits(): bool
     {
-        return ! $this->hasClaimedWelcomeCredits();
+        return ! $this->isSelfManaged() && ! $this->hasClaimedWelcomeCredits();
     }
 
     protected function getGymId(): int

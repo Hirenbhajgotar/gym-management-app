@@ -102,7 +102,7 @@ enum WhatsAppAccountStatusEnum: string implements HasColor, HasIcon, HasLabel
         return match (strtoupper($status)) {
             'APPROVED', 'ACTIVE' => self::ACTIVE,
             'REJECTED' => self::REJECTED,
-            'PENDING', 'IN_REVIEW' => self::PENDING,
+            'PENDING', 'IN_REVIEW', 'DEFERRED' => self::PENDING,
             'DISABLED' => self::RESTRICTED,
             'SUSPENDED' => self::SUSPENDED,
             'BLOCKED' => self::BLOCKED,
