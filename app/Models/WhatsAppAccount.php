@@ -10,6 +10,7 @@ use App\Enums\WhatsAppBillingModeEnum;
 use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Observers\WhatsAppAccountObserver;
+use App\Observers\WhatsAppAccountStateChangeObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -96,7 +97,7 @@ use Illuminate\Support\Facades\Crypt;
  *
  * @mixin \Eloquent
  */
-#[ObservedBy([WhatsAppAccountObserver::class])]
+#[ObservedBy([WhatsAppAccountObserver::class, WhatsAppAccountStateChangeObserver::class])]
 class WhatsAppAccount extends Model
 {
     use HasFactory;
