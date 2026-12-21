@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Pages\WhatsApp;
 
+use App\Actions\WhatsAppAccount\RejectSelfManagedWelcomeCreditsAction;
 use App\Enums\DefaultRole;
 use App\Filament\BasePages\BasePage;
 use App\Models\Gym;
@@ -311,6 +312,10 @@ class PurchaseCredits extends BasePage implements HasActions
 
     public function claimWelcomeCredits(): void
     {
+        if (resolve(RejectSelfManagedWelcomeCreditsAction::class)($this->whatsappAccount)) {
+            return;
+        }
+
         try {
             $whatsAppBillingService = new WhatsAppBillingService(new RazorpayService());
 
@@ -356,7 +361,7 @@ class PurchaseCredits extends BasePage implements HasActions
 
     public function canClaimWelcomeCredits(): bool
     {
-        return ! $this->hasClaimedWelcomeCredits();
+        return ! $this->isSelfManaged() && ! $this->hasClaimedWelcomeCredits();
     }
 
     protected function getGymId(): int

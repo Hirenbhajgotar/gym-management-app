@@ -84,11 +84,15 @@ class SyncWabaStatus implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        $syncedAt = now();
+
         $account->update([
             'waba_name' => $data['name'] ?? $account->waba_name,
             'status' => WhatsAppAccountStatusEnum::fromMetaReviewStatus($reviewStatus),
             'verification_status' => WhatsAppAccountVerificationStatusEnum::fromMetaVerificationStatus($verificationStatus),
-            'waba_status_synced_at' => now(),
+            'status_synced_at' => $syncedAt,
+            'verification_status_synced_at' => $syncedAt,
+            'waba_status_synced_at' => $syncedAt,
         ]);
 
         if (method_exists($provider, 'syncWabaPhoneNumbers')) {

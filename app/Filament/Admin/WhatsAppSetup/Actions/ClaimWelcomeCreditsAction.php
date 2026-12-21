@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\WhatsAppSetup\Actions;
 
+use App\Actions\WhatsAppAccount\RejectSelfManagedWelcomeCreditsAction;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Models\WhatsAppMessageCredit;
@@ -27,6 +28,10 @@ class ClaimWelcomeCreditsAction
 
     public function __invoke(): void
     {
+        if (resolve(RejectSelfManagedWelcomeCreditsAction::class)($this->page->whatsappAccount)) {
+            return;
+        }
+
         $gymId = $this->page->getGymId();
         $rateLimiterKey = $this->rateLimiterKey($gymId);
 

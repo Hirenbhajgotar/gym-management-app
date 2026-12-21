@@ -91,24 +91,45 @@ enum WhatsAppAccountStatusEnum: string implements HasColor, HasIcon, HasLabel
     }
 
     /**
+     * Meta WABA review statuses this enum can interpret.
+     *
+     * @var array<string, self>
+     */
+    private const META_REVIEW_STATUS_MAP = [
+        'APPROVED' => self::ACTIVE,
+        'ACTIVE' => self::ACTIVE,
+        'REJECTED' => self::REJECTED,
+        'PENDING' => self::PENDING,
+        'IN_REVIEW' => self::PENDING,
+        'DEFERRED' => self::PENDING,
+        'DISABLED' => self::RESTRICTED,
+        'SUSPENDED' => self::SUSPENDED,
+        'BLOCKED' => self::BLOCKED,
+        'BANNED' => self::BANNED,
+    ];
+
+    /**
+     * Whether Meta's review status is one this enum recognises as actionable.
+     */
+    public static function isRecognisedMetaStatus(?string $status): bool
+    {
+        $normalised = strtoupper(trim((string) $status));
+
+        return $normalised !== '' && array_key_exists($normalised, self::META_REVIEW_STATUS_MAP);
+    }
+
+    /**
      * Map Meta WABA review status to WhatsAppAccountStatusEnum.
      */
     public static function fromMetaReviewStatus(?string $status): self
     {
-        if ($status === null || $status === '' || strtoupper($status) === 'NONE') {
+        $normalised = strtoupper(trim((string) $status));
+
+        if ($normalised === '' || $normalised === 'NONE') {
             return self::PENDING;
         }
 
-        return match (strtoupper($status)) {
-            'APPROVED', 'ACTIVE' => self::ACTIVE,
-            'REJECTED' => self::REJECTED,
-            'PENDING', 'IN_REVIEW' => self::PENDING,
-            'DISABLED' => self::RESTRICTED,
-            'SUSPENDED' => self::SUSPENDED,
-            'BLOCKED' => self::BLOCKED,
-            'BANNED' => self::BANNED,
-            default => self::logAndFallback($status),
-        };
+        return self::META_REVIEW_STATUS_MAP[$normalised] ?? self::logAndFallback($status);
     }
 
     private static function logAndFallback(?string $status): self

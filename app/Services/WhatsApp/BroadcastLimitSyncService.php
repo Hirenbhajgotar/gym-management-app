@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\WhatsApp;
 
+use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Models\WhatsAppAccount;
 use App\Services\Meta\MetaApiClient;
 use App\Services\Meta\MetaContext;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
@@ -84,11 +86,13 @@ final class BroadcastLimitSyncService
         $untieredTier = strtoupper(config()->string('services.whatsapp.messaging_limit.untiered_tier', 'UNTIERED'));
         $unlimitedTier = strtoupper(config()->string('services.whatsapp.messaging_limit.unlimited_tier', 'TIER_UNLIMITED'));
 
+        $syncedAt = now();
+
         if ($tier === $untieredTier) {
-            $account->update([
+            $account->update(array_merge([
                 'broadcast_daily_limit' => null,
                 'broadcast_limit_source' => BroadcastLimitResolver::SOURCE_MANUAL,
-            ]);
+            ], $this->providerTierAttributes($tier, $syncedAt)));
 
             return [
                 'success' => true,
@@ -120,10 +124,10 @@ final class BroadcastLimitSyncService
             $unlimited = false;
         }
 
-        $account->update([
+        $account->update(array_merge([
             'broadcast_daily_limit' => $allowance,
             'broadcast_limit_source' => BroadcastLimitResolver::SOURCE_META,
-        ]);
+        ], $this->providerTierAttributes($tier, $syncedAt)));
 
         return [
             'success' => true,
@@ -132,6 +136,26 @@ final class BroadcastLimitSyncService
             'allowance' => $allowance,
             'unlimited' => $unlimited,
             'untiered' => false,
+        ];
+    }
+
+    /**
+     * Persist Meta's provider tier as its own fact, with the ordering timestamp
+     * the webhook path also writes. The local allowance attributes are separate.
+     *
+     * @return array<string, mixed>
+     */
+    private function providerTierAttributes(string $tier, Carbon $syncedAt): array
+    {
+        $providerTier = WhatsAppMessagingLimitTierEnum::fromMetaValue($tier);
+
+        if ($providerTier === null) {
+            return [];
+        }
+
+        return [
+            'provider_messaging_limit_tier' => $providerTier,
+            'provider_messaging_limit_tier_synced_at' => $syncedAt,
         ];
     }
 
