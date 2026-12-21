@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@100..900&family=Inter:wght@100..900&display=swap');
+/* Fonts are loaded by the frontend layout (Bricolage Grotesque / Figtree). */
 /* Automatic source detection is disabled because the project root contains
    multi-GB generated files (graphify-out/) that Tailwind would otherwise scan,
    which OOM-killed `npm run build` on the production server. Add an @source
@@ -403,17 +403,9 @@ select:focus[data-flux-control] {
     animation: pulse-glow 3s ease-in-out infinite;
 }
 
-/* Feature Cards */
-.feature-card {
-    background: rgba(31, 41, 55, 0.5);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(107, 114, 128, 0.3);
-}
-
 /* Solution Cards */
 .solution-card {
-    opacity: 0;
-    animation: slide-up 0.8s ease-out forwards;
+    animation: slide-up 0.8s ease-out;
 }
 
 /* Smooth Scrolling & Reduced Motion */
@@ -429,7 +421,15 @@ select:focus[data-flux-control] {
     .animate-fade-in,
     .animate-float,
     .animate-pulse,
-    .solution-card {
+    .solution-card,
+    .feature-rail__track,
+    .marquee__track,
+    .sheen,
+    .live-dot,
+    .stamp-in,
+    .reveal,
+    .parallax-layer,
+    .journey-parallax {
         animation: none !important;
         opacity: 1 !important;
         transform: none !important;
@@ -437,94 +437,93 @@ select:focus[data-flux-control] {
 }
 
 @theme {
-    /* FluxFitness Frontend - Kinetic Pulse Theme  */
-    /* Override Filament colors for frontend with Electric Lime theme */
+    /* FluxFitness front-end — Lime on ivory. Light ground, forest ink, one
+       electric-lime accent. No dark theme and no gradients anywhere. */
 
-    /* Surface Colors - Deep Charcoal */
-    --color-surface-dim: #0e0e0e;
-    --color-background: #0e0e0e;
-    --color-surface: #0e0e0e;
-    --color-surface-bright: #2c2c2c;
-    --color-surface-container: #1a1919;
-    --color-surface-container-high: #201f1f;
-    --color-surface-container-highest: #262626;
-    --color-surface-container-low: #131313;
-    --color-surface-container-lowest: #000000;
+    /* Surfaces — warm ivory to clean paper */
+    --color-surface-dim: #e3e6da;
+    --color-background: #fbfaf6;
+    --color-surface: #ffffff;
+    --color-surface-bright: #ffffff;
+    --color-surface-container: #f4f6ed;
+    --color-surface-container-high: #eaeddf;
+    --color-surface-container-highest: #dfe4d1;
+    --color-surface-container-low: #f7f8f2;
+    --color-surface-container-lowest: #fbfaf6;
 
-    /* On Surface Colors */
-    --color-on-surface: #ffffff;
-    --color-on-surface-variant: #adaaaa;
-    --color-on-background: #ffffff;
+    /* Ink */
+    --color-on-surface: #161a12;
+    --color-on-surface-variant: #5c6354;
+    --color-on-background: #161a12;
 
-    /* Primary - Electric Lime */
-    /* --color-primary: #ccff00; */
-    --color-primary: #f3ffca;
-    --color-primary-container: #cafd00;
-    --color-on-primary: #516700;
-    --color-on-primary-container: #4a5e00;
-    --color-primary-dim: #beee00;
-    --color-primary-fixed: #cafd00;
-    --color-primary-fixed-dim: #beee00;
-    --color-on-primary-fixed: #3a4a00;
-    --color-on-primary-fixed-variant: #526900;
+    /* Primary = forest; primary-container = lime (the accent) */
+    --color-primary: #16351f;
+    --color-primary-container: #c7f035;
+    --color-on-primary: #ffffff;
+    --color-on-primary-container: #161a12;
+    --color-primary-dim: #2c5233;
+    --color-primary-fixed: #c7f035;
+    --color-primary-fixed-dim: #afd926;
+    --color-on-primary-fixed: #161a12;
+    --color-on-primary-fixed-variant: #161a12;
 
-    /* Other semantic colors (preserve from Filament) */
-    --color-success: #22c55e;
-    --color-success-container: #166534;
+    /* Semantic states tuned to the light ground */
+    --color-success: #236b3c;
+    --color-success-container: #dbeedd;
     --color-on-success: #ffffff;
-    --color-on-success-container: #d1fae5;
+    --color-on-success-container: #103321;
 
-    --color-warning: #eab308;
-    --color-warning-container: #713f12;
+    --color-warning: #8a6500;
+    --color-warning-container: #f4e7ba;
     --color-on-warning: #ffffff;
-    --color-on-warning-container: #fef9c3;
+    --color-on-warning-container: #3d2e00;
 
-    --color-danger: #ef4444;
-    --color-danger-container: #7f1d1d;
+    --color-danger: #b02e18;
+    --color-danger-container: #f4d9d2;
     --color-on-danger: #ffffff;
-    --color-on-danger-container: #fee2e2;
+    --color-on-danger-container: #4a1008;
 
-    --color-info: #0ea5e9;
-    --color-info-container: #0c4a6e;
+    --color-info: #2a5c78;
+    --color-info-container: #d9e6ec;
     --color-on-info: #ffffff;
-    --color-on-info-container: #e0f2fe;
+    --color-on-info-container: #12303f;
 
-    --color-error: #ff7351;
-    --color-error-container: #b92902;
-    --color-on-error: #450900;
-    --color-on-error-container: #ffd2c8;
+    --color-error: #b02e18;
+    --color-error-container: #f4d9d2;
+    --color-on-error: #4a1008;
+    --color-on-error-container: #4a1008;
 
-    --color-outline: #767575;
-    --color-outline-variant: #484847;
+    /* Hairlines and reversals */
+    --color-outline: #e3e6da;
+    --color-outline-variant: #edf0e6;
+    --color-inverse-surface: #16351f;
+    --color-inverse-on-surface: #fbfaf6;
+    --color-inverse-primary: #c7f035;
 
-    --color-inverse-surface: #fcf9f8;
-    --color-inverse-on-surface: #565555;
-    --color-inverse-primary: #516700;
+    --color-tertiary: #5c6354;
+    --color-tertiary-container: #eaeddf;
+    --color-tertiary-dim: #5c6354;
+    --color-tertiary-fixed: #eaeddf;
+    --color-tertiary-fixed-dim: #dfe4d1;
+    --color-on-tertiary: #ffffff;
+    --color-on-tertiary-container: #161a12;
+    --color-on-tertiary-fixed: #161a12;
+    --color-on-tertiary-fixed-variant: #161a12;
 
-    --color-tertiary: #ffeea5;
-    --color-tertiary-container: #fce047;
-    --color-tertiary-dim: #edd13a;
-    --color-tertiary-fixed: #fce047;
-    --color-tertiary-fixed-dim: #edd13a;
-    --color-on-tertiary: #665800;
-    --color-on-tertiary-container: #5d5000;
-    --color-on-tertiary-fixed: #483d00;
-    --color-on-tertiary-fixed-variant: #685900;
-
-    --color-secondary: #ece856;
-    --color-secondary-container: #636100;
-    --color-secondary-dim: #ddda49;
-    --color-secondary-fixed: #ece856;
-    --color-secondary-fixed-dim: #ddda49;
-    --color-on-secondary: #565400;
-    --color-on-secondary-container: #fffca4;
-    --color-on-secondary-fixed: #434100;
-    --color-on-secondary-fixed-variant: #605e00;
+    --color-secondary: #16351f;
+    --color-secondary-container: #eaeddf;
+    --color-secondary-dim: #16351f;
+    --color-secondary-fixed: #eaeddf;
+    --color-secondary-fixed-dim: #dfe4d1;
+    --color-on-secondary: #ffffff;
+    --color-on-secondary-container: #161a12;
+    --color-on-secondary-fixed: #161a12;
+    --color-on-secondary-fixed-variant: #161a12;
 
     /* Typography */
-    --font-headline: "Lexend", sans-serif;
-    --font-body: "Inter", sans-serif;
-    --font-label: "Inter", sans-serif;
+    --font-headline: "Bricolage Grotesque", "Arial Black", sans-serif;
+    --font-body: "Figtree", ui-sans-serif, system-ui, sans-serif;
+    --font-label: "Figtree", ui-sans-serif, system-ui, sans-serif;
 
 }
 
@@ -536,28 +535,225 @@ select:focus[data-flux-control] {
     font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
+/* Lime on ivory: soft paper cards and forest plates — no gradients. */
+.paper-card,
+.glass-card,
+.feature-card,
+.news-card {
+    background: #ffffff;
+    border: 1px solid var(--color-outline);
+    border-radius: 24px;
+    box-shadow: 0 12px 34px -24px rgba(22, 53, 31, 0.32);
+}
+
+.paper-card.paper-hover:hover,
+.paper-card.is-open,
+.news-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 18px 40px -24px rgba(22, 53, 31, 0.42);
+}
+
+.ink-plate {
+    background: #16351f;
+    color: #fbfaf6;
+    border-radius: 28px;
+}
+
+.rule-double {
+    border-top: 2px solid var(--color-outline);
+    border-bottom: 1px solid var(--color-outline);
+}
+
+.rule-heavy {
+    border-top: 2px solid var(--color-primary);
+}
+
+.coupon {
+    border: 2px dashed var(--color-primary);
+    border-radius: 20px;
+}
+
+.stamp {
+    border: 2px solid var(--color-primary);
+    color: var(--color-primary);
+    border-radius: 50%;
+    transform: rotate(-9deg);
+}
+
 .kinetic-pulse-hover:hover {
-    box-shadow: inset 0 0 20px rgba(202, 253, 0, 0.1);
+    background: var(--color-surface-container);
 }
 
 .editorial-overlap {
     margin-top: -4rem;
 }
 
-/* Auth Page Decorative Styles */
+/* A flat lime wash (deliberately not a gradient) used behind the hero. */
+.lime-wash {
+    background: #eef6d2;
+}
+
 .noise-overlay {
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-    opacity: 0.03;
+    opacity: 0.022;
     pointer-events: none;
 }
 
 .kinetic-gradient {
-    background: radial-gradient(circle at 20% 30%, rgba(144, 171, 255, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 80% 70%, rgba(197, 255, 201, 0.1) 0%, transparent 50%);
+    background: #eef6d2;
 }
 
-.glass-card {
-    background: rgba(25, 37, 64, 0.4);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+/* Auth Page Decorative Styles */
+
+/* --- One motion grammar ------------------------------------------------ */
+@keyframes rail-slide {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes marquee-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes sheen-pass {
+    0% { transform: translateX(-130%) skewX(-14deg); }
+    55%, 100% { transform: translateX(320%) skewX(-14deg); }
+}
+
+@keyframes live-breathe {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(199, 240, 53, 0.75); }
+    50% { box-shadow: 0 0 0 7px rgba(199, 240, 53, 0); }
+}
+
+@keyframes stamp-in {
+    from { opacity: 0; transform: rotate(-24deg) scale(1.6); }
+    to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+
+.stamp-in {
+    animation: stamp-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Content is visible by default; hiding only happens once JS confirms it can
+   put things back (IntersectionObserver in the page's pushed script). */
+html.js .reveal:not(.is-visible) {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+}
+
+.reveal {
+    transition:
+        opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+        transform 0.75s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+}
+
+.feature-rail__track {
+    animation: rail-slide 46s linear infinite;
+    will-change: transform;
+}
+
+.feature-rail:hover .feature-rail__track,
+.feature-rail:focus-within .feature-rail__track {
+    animation-play-state: paused;
+}
+
+.feature-ticket {
+    background: #ffffff;
+    border: 1px solid var(--color-outline);
+    border-radius: 22px;
+    box-shadow: 0 14px 34px -22px rgba(22, 53, 31, 0.35);
+}
+
+/* The arced rail: three gentle rotations give the tickets their printed-fan feel. */
+.feature-rail__track .feature-ticket:nth-child(3n + 1) { transform: rotate(-4deg) translateY(10px); }
+.feature-rail__track .feature-ticket:nth-child(3n + 2) { transform: rotate(0deg) translateY(-8px); }
+.feature-rail__track .feature-ticket:nth-child(3n + 3) { transform: rotate(4deg) translateY(10px); }
+
+.marquee__track {
+    animation: marquee-drift 34s linear infinite;
+    will-change: transform;
+}
+
+.sheen {
+    animation: sheen-pass 4.5s ease-in-out infinite;
+}
+
+.live-dot {
+    animation: live-breathe 2.4s ease-out infinite;
+}
+
+.parallax-layer {
+    transform: translate3d(0, var(--parallax-y, 0px), 0);
+    will-change: transform;
+}
+
+/* Per-card scroll parallax for the member journey cards. JS writes each
+   card's -1..1 progress to --journey-progress on scroll. */
+.journey-parallax {
+    transform: translate3d(0, calc(var(--journey-progress, 0) * var(--parallax-depth, 24px)), 0);
+    will-change: transform;
+}
+
+.scroll-card {
+    transition:
+        border-color 0.35s ease,
+        box-shadow 0.35s ease;
+}
+
+.scroll-card.is-active {
+    border-color: var(--color-primary);
+    box-shadow: 0 22px 50px -28px rgba(22, 53, 31, 0.45);
+}
+
+.compare-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    z-index: 20;
+}
+
+.compare-range:focus-visible + .compare-handle {
+    outline: 2px solid var(--color-primary-container);
+    outline-offset: 4px;
+}
+
+.tabular-nums,
+[data-numeric] {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Browser surfaces that otherwise ship with somebody else's defaults */
+::selection {
+    background: var(--color-primary-container);
+    color: var(--color-on-primary-fixed);
+}
+
+input,
+textarea {
+    caret-color: var(--color-primary);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+
+/* Fixed navbar clearance for in-page anchors */
+section[id] {
+    scroll-margin-top: 5.5rem;
+}
+
+* {
+    scrollbar-color: var(--color-outline) transparent;
+    scrollbar-width: thin;
+}
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
 }

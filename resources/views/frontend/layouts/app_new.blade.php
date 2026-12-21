@@ -132,10 +132,10 @@
     }
     </script>
 
-    <!-- Add required Google Fonts for the Kinetic Electric Lime design -->
+    <!-- Lime on ivory: Bricolage Grotesque display, Figtree body/UI -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Lexend:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
 
     @stack('meta')
@@ -150,16 +150,9 @@
     @fluxAppearance
 </head>
 
-<body class="bg-surface text-on-surface font-body selection:bg-primary selection:text-on-primary antialiased relative overflow-x-hidden min-h-screen">
-    <!-- Noise Texture Overlay -->
+<body class="bg-[#FBFAF6] text-on-surface font-body selection:bg-primary-container selection:text-on-primary-container antialiased relative overflow-x-hidden min-h-screen">
+    <!-- Faint paper grain; no glows, no orbs -->
     <div class="fixed inset-0 noise-overlay z-0"></div>
-
-    <!-- Ambient Glowing Backdrop Orbs -->
-    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div class="absolute top-[-10%] right-[-10%] w-[320px] sm:w-[700px] h-[320px] sm:h-[700px] bg-primary-container/10 blur-[100px] sm:blur-[140px] rounded-full animate-pulse"></div>
-        <div class="absolute top-[40%] left-[-15%] w-[300px] sm:w-[600px] h-[300px] sm:h-[600px] bg-primary/5 blur-[100px] sm:blur-[150px] rounded-full animate-float"></div>
-        <div class="absolute bottom-[-10%] right-[10%] w-[300px] sm:w-[650px] h-[300px] sm:h-[650px] bg-primary-container/8 blur-[100px] sm:blur-[160px] rounded-full"></div>
-    </div>
 
     <!-- Navigation -->
     @include('frontend.layouts.navbar')
@@ -172,6 +165,7 @@
     <!-- Footer -->
     @include('frontend.layouts.footer')
 
+    @stack('scripts')
     @fluxScripts
 </body>
 
