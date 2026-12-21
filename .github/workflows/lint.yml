@@ -51,7 +51,7 @@ jobs:
             fi
           done
 
-      - name: Reject inline comments in changed application files
+      - name: Reject banned inline comments and Filament utilities in changed files
         run: |
           base='${{ github.event.pull_request.base.sha }}'
           if [ -z "$base" ]; then
@@ -61,6 +61,7 @@ jobs:
             base=$(git rev-parse HEAD~1)
           fi
           php scripts/check-inline-comments.php --base="$base"
+          php scripts/check-filament-styling.php --base="$base"
 
       - name: Run PHPStan (Biometrics DTOs)
         run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress --memory-limit=1024M
