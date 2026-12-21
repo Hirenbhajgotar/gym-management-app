@@ -15,6 +15,7 @@ class WelcomeCreditsStep
     public static function make($page): Step
     {
         return Step::make('Welcome Credits')
+            ->visible(fn () => ! $page->whatsappAccount?->isSelfManaged())
             ->schema([
                 Placeholder::make('')->content(fn () => new HtmlString(view('filament.admin.whatsapp-setup.welcome-credits')->render())),
                 Actions::make([

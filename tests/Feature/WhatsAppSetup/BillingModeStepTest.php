@@ -12,16 +12,15 @@ use App\Models\User;
 use App\Models\WhatsAppAccount;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Wizard\Step;
-use Filament\Support\Exceptions\Halt;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\WhatsAppSetupPageStub;
 use Tests\WhatsAppSetupTestCase;
 use Throwable;
 
 /**
- * BillingModeStep tests: WABA-only visibility, billing-mode persistence
- * through the after-validation hook, and the Halt guard when no WhatsApp
- * account exists for the gym yet.
+ * BillingModeStep tests: WABA-only visibility and billing-mode persistence
+ * through the after-validation hook, including creating the gym's account
+ * when none exists yet.
  */
 class BillingModeStepTest extends WhatsAppSetupTestCase
 {
@@ -99,13 +98,16 @@ class BillingModeStepTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
-    public function it_halts_when_no_whatsapp_account_exists(): void
+    public function it_creates_an_account_when_none_exists(): void
     {
         $step = $this->makeStep(data: ['billing_mode' => WhatsAppBillingModeEnum::SELF_MANAGED->value]);
 
-        $this->expectException(Halt::class);
-
         $step->callAfterValidation();
+
+        $this->assertDatabaseHas('whatsapp_accounts', [
+            'gym_id' => $this->gym->id,
+            'billing_mode' => WhatsAppBillingModeEnum::SELF_MANAGED->value,
+        ]);
     }
 
     #[Test]

@@ -38,9 +38,16 @@ TEST_DB_NO_RESET=1 composer test:isolated -- tests/Feature/Path/ToTest.php # for
 
 # Local quality gate: Pint, PHPStan configs and guardrail scripts
 composer check
+
+# Fast focused gate over changed PHP files only (use while iterating)
+composer check:changed
 ```
 
 On the primary checkout, run PHPUnit through `docker-compose exec -T app …`. The host PHP loads `.env`'s `DB_HOST=db`, which resolves only inside the Docker network, so a host `composer test*` fails with `getaddrinfo for db failed`. Worktrees are the exception and run `composer test:isolated` on the host (see `docs/agents/worktrees.md`).
+
+`composer check` runs repository-wide Pint and PHPStan; on a slow host it can take many minutes. `composer check:changed` runs Pint on every changed PHP file and the import PHPStan config on changed application files only; it is enough for iteration, but `composer check` remains the gate before review or commit.
+
+Boost's `database-schema`, `database-query` and `tinker` tools are launched inside the app container by `opencode.json` (`docker-compose exec -T app php artisan boost:mcp`), so they resolve `DB_HOST=db` correctly. If MCP is unavailable, use `docker-compose exec -T app php artisan tinker --execute="..."` for inspection; starting `php artisan boost:mcp` on the host fails with `getaddrinfo for db failed`.
 
 `tests/Feature/PageScanSmokeTest.php` renders QR pages through `lara-zeus/qr`, which needs `imagick`. The app container installs it and the Windows host does not, so the scan must run in the app container; it fails fast with that instruction on the host. Use `PAGE_SCAN_FILTER` with a label, URL or panel substring (comma-separated for several) for a focused subset; the unfiltered full scan remains the final gate after the last change to page-rendering code. Do not rerun the full scan when later edits touch only tests, docs, config or non-rendering PHP — the green scan after the last page-code change still stands.
 
@@ -51,6 +58,8 @@ docker-compose exec -T app php artisan test --compact --filter=draft_templates_a
 ```
 
 Keep the normal focused batch after it.
+
+`tests/Feature/Filament/WhatsAppSetupTest.php` is a skipped legacy suite (removed wizard methods and old step constants); `tests/Feature/Filament/WhatsAppSetupFlowTest.php` retests the current wizard through public bridges, and `tests/Feature/WhatsAppSetup/SetupReadinessTest.php` covers the billing/credits readiness rules. Run these as separate batches against `gym_app_test` — running several DB-heavy test files concurrently causes MySQL `1205 Lock wait timeout` failures.
 
 After PHP or Blade edits in the dev environment, run `bash scripts/opcache-reset.sh` to clear compiled views, rebuild Filament's cache, reset OPcache (`opcache.validate_timestamps=0` in `docker/php/opcache.ini`) and wait for the app to become ready.
 

@@ -15,6 +15,8 @@ When `graphify-out/graph.json` exists, run `graphify query "<question>"` before 
 
 Dirty graphify files are expected after hooks or incremental updates and are not a reason to skip a query. Skip only when the task is about stale or incorrect graph output, or when the user explicitly says not to use it.
 
+Keep the installed skill in sync with the package: `graphify install --platform agents`. The installed graphify git hooks print rebuild notices on commit and branch switches; prefix those git commands with `GRAPHIFY_SKIP_HOOK=1` when the change is docs/config only. The repo's own pre-commit hook already skips its `graphify update` call when no PHP files are staged.
+
 ## In worktrees
 
 Worktrees do not copy `graphify-out/`. Read files directly and do not run `graphify query`.

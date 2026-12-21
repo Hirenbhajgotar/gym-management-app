@@ -18,10 +18,10 @@ use Tests\WhatsAppSetupTestCase;
 class SchemasTest extends WhatsAppSetupTestCase
 {
     #[Test]
-    public function waba_account_step_and_twilio_account_step_share_index_2(): void
+    public function waba_billing_mode_step_and_twilio_account_step_share_index_2(): void
     {
-        // Both providers reach their "account" step at wizard index 2.
-        $this->assertSame(2, SetupWizardSchema::WABA_ACCOUNT_STEP);
+        // WABA chooses billing before connecting the account; Twilio connects at index 2.
+        $this->assertSame(2, SetupWizardSchema::WABA_BILLING_MODE_STEP);
         $this->assertSame(2, SetupWizardSchema::TWILIO_ACCOUNT_STEP);
     }
 
@@ -33,7 +33,8 @@ class SchemasTest extends WhatsAppSetupTestCase
         $this->assertSame(4, SetupWizardSchema::TWILIO_TEMPLATES_STEP);
         $this->assertSame(5, SetupWizardSchema::TWILIO_WELCOME_CREDITS_STEP);
 
-        $this->assertSame(3, SetupWizardSchema::WABA_BILLING_MODE_STEP);
+        $this->assertSame(2, SetupWizardSchema::WABA_BILLING_MODE_STEP);
+        $this->assertSame(3, SetupWizardSchema::WABA_ACCOUNT_STEP);
         $this->assertSame(4, SetupWizardSchema::WABA_TEMPLATES_STEP);
         $this->assertSame(5, SetupWizardSchema::WABA_WELCOME_CREDITS_STEP);
     }

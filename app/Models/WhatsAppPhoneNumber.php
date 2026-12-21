@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Helpers\PhoneNumber;
+use App\Observers\WhatsAppPhoneNumberStateChangeObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -29,6 +32,9 @@ use Illuminate\Support\Carbon;
  * @property numeric $monthly_cost
  * @property numeric $number_cost
  * @property WhatsAppPhoneNumberStatusEnum $status
+ * @property WhatsAppPhoneNumberQualityRatingEnum|null $quality_rating
+ * @property Carbon|null $friendly_name_synced_at
+ * @property Carbon|null $quality_rating_synced_at
  * @property WhatsAppPhoneNumberTypesEnum $type
  * @property Carbon|null $purchased_at
  * @property Carbon|null $created_at
@@ -58,6 +64,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
+#[ObservedBy([WhatsAppPhoneNumberStateChangeObserver::class])]
 class WhatsAppPhoneNumber extends Model
 {
     use HasFactory;
@@ -77,6 +84,9 @@ class WhatsAppPhoneNumber extends Model
         'monthly_cost',
         'number_cost',
         'status',
+        'quality_rating',
+        'friendly_name_synced_at',
+        'quality_rating_synced_at',
         'type',
         'purchased_at',
         'last_number_cost_charged_at',
@@ -90,6 +100,9 @@ class WhatsAppPhoneNumber extends Model
             'purchased_at' => 'datetime',
             'last_number_cost_charged_at' => 'datetime',
             'status' => WhatsAppPhoneNumberStatusEnum::class,
+            'quality_rating' => WhatsAppPhoneNumberQualityRatingEnum::class,
+            'friendly_name_synced_at' => 'datetime',
+            'quality_rating_synced_at' => 'datetime',
             'type' => WhatsAppPhoneNumberTypesEnum::class,
         ];
     }

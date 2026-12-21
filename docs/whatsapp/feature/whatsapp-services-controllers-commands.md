@@ -296,7 +296,7 @@ Reports broadcast recipients that carry a provider message id and have no usage-
 **File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
 **Signature:** `whatsapp:webhook-health {--url=} {--check}`
 
-Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app and names the `messages` field that must be subscribed. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app and reports whether the operator has recorded the `messages` delivery-status field as subscribed via `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED`. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
 
 ---
 

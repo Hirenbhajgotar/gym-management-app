@@ -39,6 +39,10 @@ jobs:
         tests/Feature/WhatsAppBroadcastRateLimiterTest.php
         tests/Feature/WhatsAppBroadcastOrchestratorTest.php
         tests/Feature/WhatsAppBroadcastValidationTest.php
+        tests/Feature/WhatsAppSetup/SchemasTest.php
+        tests/Feature/WhatsAppSetup/BillingModeStepTest.php
+        tests/Feature/WhatsAppSetup/SetupReadinessTest.php
+        tests/Feature/Filament/WhatsAppSetupFlowTest.php
 
     services:
       mysql:

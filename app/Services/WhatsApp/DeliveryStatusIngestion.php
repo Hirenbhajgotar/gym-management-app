@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\WhatsApp;
 
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Enums\WhatsAppDeliveryAuditOutcomeEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Helpers\WhatsAppSanitizer;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppUsageLog;
 use Carbon\CarbonInterface;
@@ -86,6 +88,8 @@ final class DeliveryStatusIngestion
                 continue;
             }
 
+            $gymId = $this->resolveGymIdForWaba($entry['id'] ?? null);
+
             $changes = $entry['changes'] ?? [];
 
             if (! is_array($changes)) {
@@ -114,7 +118,7 @@ final class DeliveryStatusIngestion
                         continue;
                     }
 
-                    if ($this->applyMetaStatus($status)) {
+                    if ($this->applyMetaStatus($status, $gymId)) {
                         $applied++;
                     }
                 }
@@ -172,10 +176,15 @@ final class DeliveryStatusIngestion
      *
      * Both writes commit in one transaction so the recipient and ledger copies
      * cannot diverge, and the realtime publish is requested only after commit.
+     * Each accepted status emits one structured audit entry carrying the gym,
+     * the masked provider message id, the status and the applied/unchanged/
+     * unmatched outcome; it never includes the raw payload, phone numbers,
+     * secrets or an unmasked message id.
      *
      * @param  string  $providerStatus  Raw provider status (sent, delivered, read, failed, undelivered)
      * @param  CarbonInterface|null  $occurredAt  Provider event time, or null to use now()
      * @param  string|null  $failureReason  Sanitised failure reason for the failure statuses
+     * @param  int|null  $gymId  Tenant from the signed callback, used when no row carries the message id
      * @return bool True when at least one persisted row was updated
      */
     public function applyStatus(
@@ -183,6 +192,7 @@ final class DeliveryStatusIngestion
         string $providerStatus,
         ?CarbonInterface $occurredAt = null,
         ?string $failureReason = null,
+        ?int $gymId = null,
     ): bool {
         $status = DeliveryStatus::fromProviderStatus($providerStatus);
 
@@ -204,6 +214,19 @@ final class DeliveryStatusIngestion
         ]);
 
         [$recipientResult, $usageLogResult] = $results;
+
+        $outcome = match (true) {
+            $recipientResult === null && $usageLogResult === null => WhatsAppDeliveryAuditOutcomeEnum::UNMATCHED,
+            $recipientResult === true || $usageLogResult === true => WhatsAppDeliveryAuditOutcomeEnum::APPLIED,
+            default => WhatsAppDeliveryAuditOutcomeEnum::UNCHANGED,
+        };
+
+        Log::info('WhatsApp delivery status audit', [
+            'gym_id' => $this->resolveGymIdFromMessage($providerMessageId) ?? $gymId,
+            'message_id' => WhatsAppSanitizer::maskMessageId($providerMessageId),
+            'status' => $status->value,
+            'outcome' => $outcome->value,
+        ]);
 
         if ($recipientResult === null && $usageLogResult === null) {
             Log::warning('WhatsApp delivery status: unknown provider message id', [
@@ -240,7 +263,7 @@ final class DeliveryStatusIngestion
     /**
      * @param  array<mixed, mixed>  $status
      */
-    private function applyMetaStatus(array $status): bool
+    private function applyMetaStatus(array $status, ?int $gymId = null): bool
     {
         $messageId = $status['id'] ?? null;
         $providerStatus = $status['status'] ?? null;
@@ -261,6 +284,7 @@ final class DeliveryStatusIngestion
                 $normalisedStatus,
                 $status['errors'] ?? null,
             ),
+            gymId: $gymId,
         );
     }
 
@@ -453,6 +477,46 @@ final class DeliveryStatusIngestion
         }
 
         return now();
+    }
+
+    /**
+     * The gym that owns a provider message id, when a recipient or usage log
+     * carries it. Delivery callbacks have no tenant context of their own, so
+     * this is the authoritative source for matched callbacks (ADR-0022).
+     */
+    private function resolveGymIdFromMessage(string $providerMessageId): ?int
+    {
+        $gymId = WhatsAppUsageLog::query()
+            ->where('twilio_message_sid', $providerMessageId)
+            ->value('gym_id');
+
+        if (is_numeric($gymId)) {
+            return (int) $gymId;
+        }
+
+        $recipientGymId = WhatsAppBroadcastRecipient::query()
+            ->where('twilio_message_sid', $providerMessageId)
+            ->with('broadcast:id,gym_id')
+            ->first()?->broadcast?->gym_id;
+
+        return is_numeric($recipientGymId) ? (int) $recipientGymId : null;
+    }
+
+    /**
+     * The gym behind a signed Meta envelope's WABA id. Used only for callbacks
+     * whose provider message id cannot be matched to a persisted row.
+     */
+    private function resolveGymIdForWaba(mixed $wabaId): ?int
+    {
+        if (! is_string($wabaId) || trim($wabaId) === '') {
+            return null;
+        }
+
+        $gymId = WhatsAppAccount::query()
+            ->where('waba_id', $wabaId)
+            ->value('gym_id');
+
+        return is_numeric($gymId) ? (int) $gymId : null;
     }
 
     private function extractFailureReason(?DeliveryStatus $status, mixed $errors): ?string
