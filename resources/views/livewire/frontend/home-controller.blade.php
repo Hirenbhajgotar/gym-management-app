@@ -38,7 +38,7 @@
         // Static festoon offsets for the CSS-only garland. Each cycle of eight
         // cards owns a smooth cubic string with rounded joins; string, clips and
         // cards translate together on the compositor with zero per-frame JS.
-        $garlandOffsets = function (int $width, float $scale): array {
+        $garlandOffsets = function (int $width, float $scale, int $duration): array {
             $cardWidth = $width === 2304 ? 264 : 230;
             $gap = $width === 2304 ? 24 : 20;
             $solve = function (float $x): float {
@@ -56,7 +56,7 @@
             };
             $offsets = [];
             for ($i = 0; $i < 8; $i++) {
-                $centre = $gap + $i * ($cardWidth + $gap) + $cardWidth / 2;
+                $centre = $i * ($cardWidth + $gap) + $cardWidth / 2;
                 $u = $centre / $width;
                 $mirrored = $u > 0.5;
                 $t = $solve($mirrored ? 1 - $u : $u);
@@ -66,12 +66,13 @@
                 $offsets[] = [
                     'y' => round($scale * (8 + 100 * $yn), 1),
                     'rot' => round($rotation, 2),
+                    'delay' => round(-(2 - $centre / $width) * $duration, 3),
                 ];
             }
             return $offsets;
         };
-        $garlandDesktop = $garlandOffsets(2304, 1.0);
-        $garlandMobile = $garlandOffsets(2000, 96 / 140);
+        $garlandDesktop = $garlandOffsets(2304, 1.0, 23);
+        $garlandMobile = $garlandOffsets(2000, 96 / 140, 23);
         $comparisonRows = [
             ['manual' => 'Aditya Sharma · ₹1,999 due', 'manualIcon' => 'pending', 'flux' => 'Aditya Sharma · renewed', 'fluxIcon' => 'check_circle'],
             ['manual' => 'Register checked twice · no payment', 'manualIcon' => 'sync_problem', 'flux' => '₹1,999 via UPI · GST invoice sent', 'fluxIcon' => 'done_all'],
@@ -107,34 +108,28 @@
                 </a>
             </div>
 
-            {{-- Hanging garland: two identical halves for a seamless -50% loop --}}
+            {{-- Hanging garland: fixed repeating string, cards ride its curve as the track loops --}}
             <div class="garland relative mt-12 sm:mt-16 w-screen max-w-none left-1/2 -translate-x-1/2" role="region" aria-label="FluxFitness modules">
+                <div class="garland__string" aria-hidden="true"></div>
                 <div class="garland__track flex w-max">
-                    @foreach (range(1, 2) as $run)
-                        <div class="garland__half" @if ($run === 2) aria-hidden="true" @endif>
-                            @foreach (range(1, 2) as $cycle)
-                                <div class="garland__cycle" @if ($cycle === 2) aria-hidden="true" @endif>
-                                    <svg class="garland__string" viewBox="0 0 2304 140" preserveAspectRatio="none" aria-hidden="true">
-                                        <path d="M 0 8 C 768 8, 768 108, 1152 108 C 1536 108, 1536 8, 2304 8" fill="none" stroke="currentColor" stroke-width="2" class="text-primary/35" vector-effect="non-scaling-stroke" />
-                                    </svg>
-                                    @foreach ($railFeatures as $index => $feature)
-                                        <div class="garland-card__arc" style="--arc-y:{{ $garlandDesktop[$index]['y'] }}px;--arc-y-sm:{{ $garlandMobile[$index]['y'] }}px;--arc-rot:{{ $garlandDesktop[$index]['rot'] }}deg;--arc-rot-sm:{{ $garlandMobile[$index]['rot'] }}deg;">
-                                            <article class="garland-card px-5 pt-6 pb-4 text-left flex flex-col">
-                                                <span class="garland-card__clip" aria-hidden="true"></span>
-                                                <div class="flex-1 flex items-center justify-center rounded-2xl bg-surface-container py-4 mb-4">
-                                                    <span class="w-14 h-14 rounded-full bg-primary-container/35 text-primary flex items-center justify-center">
-                                                        <span class="material-symbols-outlined text-3xl" aria-hidden="true">{{ $feature['icon'] }}</span>
-                                                    </span>
-                                                </div>
-                                                <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface">{{ $feature['title'] }}</h3>
-                                                <p class="mt-0.5 text-xs text-on-surface-variant">{{ $feature['sub'] }}</p>
-                                                <div class="mt-3 pt-2.5 border-t border-outline flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant">
-                                                    <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">star</span>
-                                                    <span class="truncate">{{ $feature['tag'] }}</span>
-                                                </div>
-                                            </article>
+                    @foreach (range(1, 3) as $cycle)
+                        <div class="garland__cycle" @if ($cycle > 1) aria-hidden="true" @endif>
+                            @foreach ($railFeatures as $index => $feature)
+                                <div class="garland-card__arc" style="--arc-y:{{ $garlandDesktop[$index]['y'] }}px;--arc-y-sm:{{ $garlandMobile[$index]['y'] }}px;--arc-rot:{{ $garlandDesktop[$index]['rot'] }}deg;--arc-rot-sm:{{ $garlandMobile[$index]['rot'] }}deg;--arc-delay:{{ $garlandDesktop[$index]['delay'] }}s;--arc-delay-sm:{{ $garlandMobile[$index]['delay'] }}s;">
+                                    <article class="garland-card px-5 pt-6 pb-4 text-left flex flex-col">
+                                        <span class="garland-card__clip" aria-hidden="true"></span>
+                                        <div class="flex-1 flex items-center justify-center rounded-2xl bg-surface-container py-4 mb-4">
+                                            <span class="w-14 h-14 rounded-full bg-primary-container/35 text-primary flex items-center justify-center">
+                                                <span class="material-symbols-outlined text-3xl" aria-hidden="true">{{ $feature['icon'] }}</span>
+                                            </span>
                                         </div>
-                                    @endforeach
+                                        <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface">{{ $feature['title'] }}</h3>
+                                        <p class="mt-0.5 text-xs text-on-surface-variant">{{ $feature['sub'] }}</p>
+                                        <div class="mt-3 pt-2.5 border-t border-outline flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant">
+                                            <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">star</span>
+                                            <span class="truncate">{{ $feature['tag'] }}</span>
+                                        </div>
+                                    </article>
                                 </div>
                             @endforeach
                         </div>
@@ -145,7 +140,7 @@
     </section>
 
     {{-- 4 · Feature showcase — live module bento, all modules visible at once --}}
-    <section id="features" class="py-16 sm:py-24 bg-background">
+    <section id="features" class="py-16 sm:py-24 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal">
                 <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Every moving part, handled.</h2>
@@ -931,6 +926,20 @@
                 root.classList.add('js');
                 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+                // Keep the fixed garland string centred on the rail while the
+                // card curve animation uses the matching phase offset.
+                const garland = document.querySelector('.garland');
+                if (garland) {
+                    const updateGarlandShift = () => {
+                        const cycleWidth = window.matchMedia('(min-width: 640px)').matches ? 2304 : 2000;
+                        const garlandWidth = garland.getBoundingClientRect().width || 1;
+                        const shift = ((cycleWidth - garlandWidth) / (2 * cycleWidth)) * 23;
+                        garland.style.setProperty('--garland-center-shift', `${shift.toFixed(3)}s`);
+                    };
+                    updateGarlandShift();
+                    window.addEventListener('resize', updateGarlandShift, { passive: true });
+                }
+
                 const reveals = document.querySelectorAll('.reveal');
                 if (reduce || !('IntersectionObserver' in window)) {
                     reveals.forEach((el) => el.classList.add('is-visible'));
@@ -942,6 +951,17 @@
                     });
                 }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
                 reveals.forEach((el) => observer.observe(el));
+
+                // Pause the garland rail while it is off screen so the hero
+                // loop stops compositing for the rest of the page.
+                if (garland) {
+                    const garlandObserver = new IntersectionObserver((entries) => {
+                        entries.forEach((entry) => {
+                            garland.classList.toggle('is-offscreen', !entry.isIntersecting);
+                        });
+                    }, { rootMargin: '120px 0px' });
+                    garlandObserver.observe(garland);
+                }
 
                 // Scroll parallax for the member journey scenes: each card's
                 // distance from the viewport centre maps to -1..1.

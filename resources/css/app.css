@@ -610,13 +610,51 @@ select:focus[data-flux-control] {
 }
 
 /* --- Hanging garland hero slider --------------------------------------- */
-/* Pure-compositor CSS slider: each cycle of eight cards owns its sagging
-   string (viewBox 0 0 2304 140, cubic festoon with horizontal joins). Static
-   --arc-y / --arc-rot offsets keep clips on the wire while string, clips
-   and cards translate together as one layer — no per-frame JS or layout. */
+/* The string is a fixed repeating backdrop and the track slides behind it.
+   Each card's arc animation is phase-shifted by its inline index delay, so
+   while the track moves left, cards ride the festoon curve, rising and
+   falling and rotating with the wire — all on the compositor.
+   Three cycles share a -33.33% desktop loop; under 640px the third cycle is
+   hidden and two cycles loop at -50%, cutting the composited layer by 50%. */
 @keyframes rail-slide {
     from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(var(--garland-shift, -33.333333%), 0, 0); }
+}
+
+@keyframes garland-ride {
+    0% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 8px), 0) rotate(0deg); }
+    3.125% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 8.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * -0.5deg)); }
+    6.25% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 9.28px), 0) rotate(calc(var(--garland-rot-scale, 1) * -1.07deg)); }
+    9.375% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 11.02px), 0) rotate(calc(var(--garland-rot-scale, 1) * -1.72deg)); }
+    12.5% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 13.65px), 0) rotate(calc(var(--garland-rot-scale, 1) * -2.48deg)); }
+    15.625% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 17.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * -3.37deg)); }
+    18.75% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 22.19px), 0) rotate(calc(var(--garland-rot-scale, 1) * -4.41deg)); }
+    21.875% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 28.5px), 0) rotate(calc(var(--garland-rot-scale, 1) * -5.63deg)); }
+    25% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 36.48px), 0) rotate(calc(var(--garland-rot-scale, 1) * -7.03deg)); }
+    28.125% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 46.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * -8.53deg)); }
+    31.25% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 58px), 0) rotate(calc(var(--garland-rot-scale, 1) * -9.85deg)); }
+    34.375% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 71px), 0) rotate(calc(var(--garland-rot-scale, 1) * -10.43deg)); }
+    37.5% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 83.91px), 0) rotate(calc(var(--garland-rot-scale, 1) * -9.63deg)); }
+    40.625% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 94.83px), 0) rotate(calc(var(--garland-rot-scale, 1) * -7.45deg)); }
+    43.75% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 102.5px), 0) rotate(calc(var(--garland-rot-scale, 1) * -4.69deg)); }
+    46.875% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 106.73px), 0) rotate(calc(var(--garland-rot-scale, 1) * -2.11deg)); }
+    50% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 108px), 0) rotate(0deg); }
+    53.125% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 106.73px), 0) rotate(calc(var(--garland-rot-scale, 1) * 2.11deg)); }
+    56.25% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 102.5px), 0) rotate(calc(var(--garland-rot-scale, 1) * 4.69deg)); }
+    59.375% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 94.83px), 0) rotate(calc(var(--garland-rot-scale, 1) * 7.45deg)); }
+    62.5% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 83.91px), 0) rotate(calc(var(--garland-rot-scale, 1) * 9.63deg)); }
+    65.625% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 71px), 0) rotate(calc(var(--garland-rot-scale, 1) * 10.43deg)); }
+    68.75% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 58px), 0) rotate(calc(var(--garland-rot-scale, 1) * 9.85deg)); }
+    71.875% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 46.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * 8.53deg)); }
+    75% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 36.48px), 0) rotate(calc(var(--garland-rot-scale, 1) * 7.03deg)); }
+    78.125% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 28.5px), 0) rotate(calc(var(--garland-rot-scale, 1) * 5.63deg)); }
+    81.25% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 22.19px), 0) rotate(calc(var(--garland-rot-scale, 1) * 4.41deg)); }
+    84.375% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 17.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * 3.37deg)); }
+    87.5% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 13.65px), 0) rotate(calc(var(--garland-rot-scale, 1) * 2.48deg)); }
+    90.625% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 11.02px), 0) rotate(calc(var(--garland-rot-scale, 1) * 1.72deg)); }
+    93.75% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 9.28px), 0) rotate(calc(var(--garland-rot-scale, 1) * 1.07deg)); }
+    96.875% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 8.31px), 0) rotate(calc(var(--garland-rot-scale, 1) * 0.5deg)); }
+    100% { transform: translate3d(0, calc(var(--garland-y-scale, 1) * 8px), 0) rotate(0deg); }
 }
 
 .garland {
@@ -626,23 +664,41 @@ select:focus[data-flux-control] {
 }
 
 .garland__track {
+    --garland-shift: -33.333333%;
     position: relative;
     z-index: 2;
     display: flex;
     width: max-content;
-    animation: rail-slide 46s linear infinite;
-    will-change: transform;
+    animation: rail-slide 23s linear infinite;
 }
 
-.garland:hover .garland__track,
-.garland:focus-within .garland__track {
+.garland:focus-within .garland__track,
+.garland:focus-within .garland-card__arc,
+.garland.is-offscreen .garland__track,
+.garland.is-offscreen .garland-card__arc {
     animation-play-state: paused;
 }
 
-.garland__half,
+@media (hover: hover) {
+    .garland:hover .garland__track,
+    .garland:hover .garland-card__arc {
+        animation-play-state: paused;
+    }
+}
+
 .garland__cycle {
     display: flex;
     flex-shrink: 0;
+}
+
+@media (max-width: 639px) {
+    .garland__cycle:nth-child(3) {
+        display: none;
+    }
+
+    .garland__track {
+        --garland-shift: -50%;
+    }
 }
 
 .garland__cycle {
@@ -659,14 +715,26 @@ select:focus[data-flux-control] {
     height: 96px;
     pointer-events: none;
     z-index: 1;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2304' height='140' viewBox='0 0 2304 140'%3E%3Cpath d='M 0 8 C 768 8, 768 108, 1152 108 C 1536 108, 1536 8, 2304 8' fill='none' stroke='%2316351f' stroke-opacity='0.35' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: left top;
+    background-size: 2000px 96px;
+}
+
+html.js .garland__string {
+    background-position: center top;
 }
 
 .garland-card__arc {
+    --garland-y-scale: 0.685714;
+    --garland-rot-scale: 0.789943;
     position: relative;
     z-index: 2;
     flex-shrink: 0;
     transform: translate3d(0, var(--arc-y-sm, 0px), 0) rotate(var(--arc-rot-sm, 0deg));
     transform-origin: 50% 8px;
+    animation: garland-ride 23s linear infinite;
+    animation-delay: calc(var(--arc-delay-sm, 0s) + var(--garland-center-shift, 0s));
 }
 
 .garland-card {
@@ -704,6 +772,12 @@ select:focus[data-flux-control] {
     background: var(--color-primary);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .garland-card__arc {
+        animation-play-state: paused !important;
+    }
+}
+
 @media (min-width: 640px) {
     .garland {
         height: 340px;
@@ -711,6 +785,7 @@ select:focus[data-flux-control] {
 
     .garland__string {
         height: 140px;
+        background-size: 2304px 140px;
     }
 
     .garland__cycle {
@@ -724,7 +799,10 @@ select:focus[data-flux-control] {
     }
 
     .garland-card__arc {
+        --garland-y-scale: 1;
+        --garland-rot-scale: 1;
         transform: translate3d(0, var(--arc-y, 0px), 0) rotate(var(--arc-rot, 0deg));
+        animation-delay: calc(var(--arc-delay, 0s) + var(--garland-center-shift, 0s));
     }
 }
 
