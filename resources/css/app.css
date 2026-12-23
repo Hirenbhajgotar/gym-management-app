@@ -443,6 +443,10 @@ select:focus[data-flux-control] {
     /* Surfaces — warm ivory to clean paper */
     --color-surface-dim: #e3e6da;
     --color-background: #fbfaf6;
+    --color-lime-wash: #eef6d2;
+    --color-manual-surface: #fcefe7;
+    --color-manual-ink: #7a3a24;
+    --color-manual-border: #ddb6a4;
     --color-surface: #ffffff;
     --color-surface-bright: #ffffff;
     --color-surface-container: #f4f6ed;
