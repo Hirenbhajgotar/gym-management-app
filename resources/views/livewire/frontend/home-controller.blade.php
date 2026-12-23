@@ -2,23 +2,31 @@
     @livewire('toast')
 
     @php
-        $capabilities = [
-            'Automated WhatsApp Reminders', 'Biometric & QR Attendance', '1-Click Invoicing & GST',
-            'Social Media Lead CRM', 'Multi-Branch Central Sync', 'Role-Based Staff Access',
-        ];
         $railFeatures = [
-            ['icon' => 'mark_chat_read', 'title' => 'WhatsApp Dues', 'sub' => 'Auto reminders · UPI links'],
-            ['icon' => 'fingerprint', 'title' => 'Biometric Gate', 'sub' => 'Contactless check-ins'],
-            ['icon' => 'filter_alt', 'title' => 'Lead CRM', 'sub' => 'Meta & Instagram sync'],
-            ['icon' => 'receipt_long', 'title' => 'GST Billing', 'sub' => 'One-click invoices'],
-            ['icon' => 'store', 'title' => 'Multi-Branch', 'sub' => 'One owner view'],
-            ['icon' => 'badge', 'title' => 'Staff Roles', 'sub' => 'Scoped team access'],
+            ['icon' => 'mark_chat_read', 'title' => 'WhatsApp Dues', 'sub' => 'Auto reminders · UPI links', 'tag' => 'Renewals on autopilot'],
+            ['icon' => 'fingerprint', 'title' => 'Biometric Gate', 'sub' => 'Contactless check-ins', 'tag' => 'Active members only'],
+            ['icon' => 'filter_alt', 'title' => 'Lead CRM', 'sub' => 'Meta & Instagram sync', 'tag' => 'Every ad click replied'],
+            ['icon' => 'receipt_long', 'title' => 'GST Billing', 'sub' => 'One-click invoices', 'tag' => 'UPI & GST receipts'],
+            ['icon' => 'store', 'title' => 'Multi-Branch', 'sub' => 'One owner view', 'tag' => 'Central sync'],
+            ['icon' => 'badge', 'title' => 'Staff Roles', 'sub' => 'Scoped team access', 'tag' => 'Phone number masking'],
+            ['icon' => 'account_balance_wallet', 'title' => 'Expense & Budget', 'sub' => 'Track every spend', 'tag' => 'Budget control'],
+            ['icon' => 'query_stats', 'title' => 'AI Churn Signals', 'sub' => 'Risk & reporting', 'tag' => 'Act before expiry'],
         ];
         $journeySteps = [
             ['n' => 1, 'title' => 'Lead capture', 'sub' => 'Meta & WhatsApp sync', 'short' => 'Lead'],
             ['n' => 2, 'title' => 'Trial at the gate', 'sub' => 'QR & biometric check-in', 'short' => 'Gate'],
             ['n' => 3, 'title' => 'Due reminders', 'sub' => '3-day pre-expiry alert', 'short' => 'Dues'],
             ['n' => 4, 'title' => 'UPI & GST invoice', 'sub' => 'Renewal & tax bill', 'short' => 'Invoice'],
+        ];
+        $extraFeatures = [
+            ['icon' => 'admin_panel_settings', 'title' => 'Role-based access control', 'body' => 'Owner, manager, receptionist and trainer portals with scoped permissions, phone number masking and login audit trails.'],
+            ['icon' => 'account_balance_wallet', 'title' => 'Expense & budget management', 'body' => 'Log rent, salaries, maintenance and marketing spend, then set monthly or quarterly budget caps with alerts as you approach them.'],
+            ['icon' => 'card_membership', 'title' => 'Membership plans', 'body' => 'Configure plan tiers, durations and freeze rules with automatic expiry extension and access synced to membership status.'],
+            ['icon' => 'receipt_long', 'title' => 'Invoicing & payments', 'body' => 'Collect via UPI, cards and Razorpay, record partial payments and generate GST PDF invoices without retyping member details.'],
+            ['icon' => 'domain', 'title' => 'Multi-branch', 'body' => 'Switch between branches from one owner view, compare collections and attendance, and configure cross-branch roaming passes.'],
+            ['icon' => 'monitor_heart', 'title' => 'Member management & health tracking', 'body' => 'Keep contact and medical history alongside body measurements and progress charts on one member profile.'],
+            ['icon' => 'query_stats', 'title' => 'Analytics', 'body' => 'Follow gym health score, collections, expiries and attendance density by plan and branch, then export to PDF or Excel.'],
+            ['icon' => 'insights', 'title' => 'AI churn prediction & reporting', 'body' => 'Spot at-risk members from dropping visits, overdue payments and nearing expiry — with scheduled and shareable reports.'],
         ];
         $capabilityRows = [
             ['id' => 'attendance-tracking', 'title' => 'Biometric & QR attendance', 'body' => 'Fingerprint, face and rotating QR check-ins write straight to the member record, with peak-hour counts and inactivity alerts.'],
@@ -27,6 +35,43 @@
             ['id' => 'multi-location', 'title' => 'Multi-branch control', 'body' => 'Switch between branches from one owner view and compare collections and attendance across locations.'],
             ['id' => 'analytics', 'title' => 'Financial reports', 'body' => 'Track collections, expiries and retention by plan and branch, then export to Excel or PDF.'],
         ];
+        // Static festoon offsets for the CSS-only garland. Each cycle of eight
+        // cards owns a smooth cubic string with rounded joins; string, clips and
+        // cards translate together on the compositor with zero per-frame JS.
+        $garlandOffsets = function (int $width, float $scale): array {
+            $cardWidth = $width === 2304 ? 264 : 230;
+            $gap = $width === 2304 ? 24 : 20;
+            $solve = function (float $x): float {
+                $lo = 0.0;
+                $hi = 1.0;
+                for ($i = 0; $i < 24; $i++) {
+                    $t = ($lo + $hi) / 2;
+                    if ($t - $t ** 2 + 0.5 * $t ** 3 < $x) {
+                        $lo = $t;
+                    } else {
+                        $hi = $t;
+                    }
+                }
+                return ($lo + $hi) / 2;
+            };
+            $offsets = [];
+            for ($i = 0; $i < 8; $i++) {
+                $centre = $gap + $i * ($cardWidth + $gap) + $cardWidth / 2;
+                $u = $centre / $width;
+                $mirrored = $u > 0.5;
+                $t = $solve($mirrored ? 1 - $u : $u);
+                $yn = 3 * $t ** 2 - 2 * $t ** 3;
+                $slope = (6 * $t * (1 - $t)) / max(0.0001, 1 - 2 * $t + 1.5 * $t ** 2);
+                $rotation = rad2deg(atan($slope * (100 * $scale) / $width)) * ($mirrored ? -1 : 1);
+                $offsets[] = [
+                    'y' => round($scale * (8 + 100 * $yn), 1),
+                    'rot' => round($rotation, 2),
+                ];
+            }
+            return $offsets;
+        };
+        $garlandDesktop = $garlandOffsets(2304, 1.0);
+        $garlandMobile = $garlandOffsets(2000, 96 / 140);
         $comparisonRows = [
             ['manual' => 'Aditya Sharma · ₹1,999 due', 'manualIcon' => 'pending', 'flux' => 'Aditya Sharma · renewed', 'fluxIcon' => 'check_circle'],
             ['manual' => 'Register checked twice · no payment', 'manualIcon' => 'sync_problem', 'flux' => '₹1,999 via UPI · GST invoice sent', 'fluxIcon' => 'done_all'],
@@ -35,8 +80,8 @@
         ];
     @endphp
 
-    {{-- 1 · Hero — auto-sliding arced feature rail --}}
-    <section id="home" class="relative pt-28 sm:pt-32 pb-14 sm:pb-16 overflow-hidden lime-wash">
+    {{-- 1 · Hero — hanging garland auto-sliding feature slider --}}
+    <section id="home" class="relative pt-28 sm:pt-32 pb-14 sm:pb-16 overflow-hidden lime-wash dot-grid">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl relative z-10 text-center">
             <h1 class="font-headline font-extrabold text-[2.75rem] sm:text-6xl lg:text-[5.75rem] leading-[0.95] tracking-[-0.05em] text-on-surface text-balance">
                 Run your gym<br class="hidden sm:block" /> <span class="text-primary">without the chasing.</span>
@@ -62,239 +107,45 @@
                 </a>
             </div>
 
-            {{-- Arced rail: duplicated once for a continuous -50% marquee --}}
-            <div class="feature-rail relative mt-16 sm:mt-20 w-screen max-w-none left-1/2 -translate-x-1/2 overflow-hidden" aria-label="FluxFitness modules">
-                <div class="feature-rail__track flex gap-4 sm:gap-5 w-max px-4 sm:px-6">
+            {{-- Hanging garland: two identical halves for a seamless -50% loop --}}
+            <div class="garland relative mt-12 sm:mt-16 w-screen max-w-none left-1/2 -translate-x-1/2" role="region" aria-label="FluxFitness modules">
+                <div class="garland__track flex w-max">
                     @foreach (range(1, 2) as $run)
-                        @foreach ($railFeatures as $feature)
-                            <div class="feature-ticket w-[190px] sm:w-[244px] p-5 sm:p-6 flex-shrink-0 text-left">
-                                <span class="w-11 h-11 rounded-2xl bg-primary-container/30 text-primary flex items-center justify-center mb-5">
-                                    <span class="material-symbols-outlined text-2xl" aria-hidden="true">{{ $feature['icon'] }}</span>
-                                </span>
-                                <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface">{{ $feature['title'] }}</h3>
-                                <p class="mt-1 text-xs text-on-surface-variant">{{ $feature['sub'] }}</p>
-                                <span class="mt-5 block w-9 h-1 rounded-full bg-primary-container" aria-hidden="true"></span>
-                            </div>
-                        @endforeach
+                        <div class="garland__half" @if ($run === 2) aria-hidden="true" @endif>
+                            @foreach (range(1, 2) as $cycle)
+                                <div class="garland__cycle" @if ($cycle === 2) aria-hidden="true" @endif>
+                                    <svg class="garland__string" viewBox="0 0 2304 140" preserveAspectRatio="none" aria-hidden="true">
+                                        <path d="M 0 8 C 768 8, 768 108, 1152 108 C 1536 108, 1536 8, 2304 8" fill="none" stroke="currentColor" stroke-width="2" class="text-primary/35" vector-effect="non-scaling-stroke" />
+                                    </svg>
+                                    @foreach ($railFeatures as $index => $feature)
+                                        <div class="garland-card__arc" style="--arc-y:{{ $garlandDesktop[$index]['y'] }}px;--arc-y-sm:{{ $garlandMobile[$index]['y'] }}px;--arc-rot:{{ $garlandDesktop[$index]['rot'] }}deg;--arc-rot-sm:{{ $garlandMobile[$index]['rot'] }}deg;">
+                                            <article class="garland-card px-5 pt-6 pb-4 text-left flex flex-col">
+                                                <span class="garland-card__clip" aria-hidden="true"></span>
+                                                <div class="flex-1 flex items-center justify-center rounded-2xl bg-surface-container py-4 mb-4">
+                                                    <span class="w-14 h-14 rounded-full bg-primary-container/35 text-primary flex items-center justify-center">
+                                                        <span class="material-symbols-outlined text-3xl" aria-hidden="true">{{ $feature['icon'] }}</span>
+                                                    </span>
+                                                </div>
+                                                <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface">{{ $feature['title'] }}</h3>
+                                                <p class="mt-0.5 text-xs text-on-surface-variant">{{ $feature['sub'] }}</p>
+                                                <div class="mt-3 pt-2.5 border-t border-outline flex items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant">
+                                                    <span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">star</span>
+                                                    <span class="truncate">{{ $feature['tag'] }}</span>
+                                                </div>
+                                            </article>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        </div>
                     @endforeach
                 </div>
             </div>
         </div>
     </section>
 
-    {{-- 2 · Capability marquee --}}
-    <section class="border-y border-outline bg-white py-3.5 overflow-hidden" aria-label="Platform capabilities">
-        <div class="marquee__track flex gap-10 w-max px-6">
-            @foreach (range(1, 2) as $run)
-                @foreach ($capabilities as $capability)
-                    <span class="inline-flex items-center gap-3 text-xs sm:text-sm font-semibold uppercase tracking-[0.12em] text-on-surface-variant whitespace-nowrap">
-                        <span class="w-2 h-2 rounded-full bg-primary-container" aria-hidden="true"></span>{{ $capability }}
-                    </span>
-                @endforeach
-            @endforeach
-        </div>
-    </section>
-
-    {{-- 3 · Second hero — live operations command --}}
-    <section class="py-16 sm:py-24 bg-background">
-        <div class="container mx-auto px-4 sm:px-6 max-w-7xl grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            <div class="lg:col-span-5 space-y-6 reveal">
-                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">
-                    See the whole gym. <span class="text-primary">Live.</span>
-                </h2>
-                <p class="text-on-surface-variant text-sm sm:text-base leading-relaxed max-w-[54ch]">
-                    Collections, floor capacity, gate check-ins and renewals sit in one view — no spreadsheets or end-of-day reconciliation. The figures in this preview are illustrative sample data.
-                </p>
-
-                <div class="paper-card p-5 sm:p-6" x-data="{ tip: 0 }" x-init="setInterval(() => { if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) tip = (tip + 1) % 4 }, 4200)">
-                    <div class="flex items-center justify-between gap-3 pb-3 border-b border-outline">
-                        <span class="font-headline font-bold text-sm text-on-surface">Next best action</span>
-                        <span class="text-xs font-semibold text-on-surface-variant">From the sample day</span>
-                    </div>
-                    <div class="relative mt-3 min-h-[72px]">
-                        <div x-show="tip === 0" x-cloak class="flex gap-3 text-sm text-on-surface-variant leading-relaxed"><span class="material-symbols-outlined text-primary flex-shrink-0" aria-hidden="true">event_note</span><span>3 memberships expire today — WhatsApp renewal reminders are ready to send.</span></div>
-                        <div x-show="tip === 1" x-cloak class="flex gap-3 text-sm text-on-surface-variant leading-relaxed"><span class="material-symbols-outlined text-primary flex-shrink-0" aria-hidden="true">how_to_reg</span><span>Gate #1 is synced; today's check-ins are already in the attendance log.</span></div>
-                        <div x-show="tip === 2" x-cloak class="flex gap-3 text-sm text-on-surface-variant leading-relaxed"><span class="material-symbols-outlined text-primary flex-shrink-0" aria-hidden="true">receipt_long</span><span>Aditya renewed via UPI — the GST invoice went out on WhatsApp.</span></div>
-                        <div x-show="tip === 3" x-cloak class="flex gap-3 text-sm text-on-surface-variant leading-relaxed"><span class="material-symbols-outlined text-primary flex-shrink-0" aria-hidden="true">chat</span><span>A new Instagram lead landed — a free trial pass is ready to send.</span></div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap gap-3">
-                    <button wire:click="startFreeTrial" wire:loading.attr="disabled" wire:target="startFreeTrial" class="cursor-pointer inline-flex items-center gap-2 bg-primary text-white px-6 py-3.5 rounded-full font-headline font-bold text-sm hover:bg-primary-dim transition-colors disabled:opacity-70">
-                        Start free trial <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
-                    </button>
-                    <a href="{{ route('request-demo') }}" class="inline-flex items-center gap-2 px-6 py-3.5 bg-white border border-outline text-primary rounded-full font-headline font-bold text-sm hover:border-primary transition-colors">Book a demo</a>
-                </div>
-            </div>
-
-            <div class="lg:col-span-7 reveal" style="--reveal-delay:120ms;">
-                <div class="rounded-[26px] border border-outline bg-white shadow-[0_30px_60px_-36px_rgba(22,53,31,0.45)] overflow-hidden">
-                    {{-- App window chrome --}}
-                    <div class="flex items-center gap-2 px-3.5 py-2 bg-surface-container border-b border-outline">
-                        <span class="flex gap-1.5 flex-shrink-0" aria-hidden="true">
-                            <span class="w-2 h-2 rounded-full bg-[#D9A79A]"></span>
-                            <span class="w-2 h-2 rounded-full bg-[#E3D59B]"></span>
-                            <span class="w-2 h-2 rounded-full bg-[#B5D3A6]"></span>
-                        </span>
-                        <span class="mx-auto flex items-center justify-center gap-1.5 rounded-full border border-outline bg-white px-3 py-1 text-[9px] sm:text-[10px] font-mono text-on-surface-variant min-w-0 w-full max-w-[260px]">
-                            <span class="material-symbols-outlined text-[12px] text-primary flex-shrink-0" aria-hidden="true">lock</span>
-                            <span class="truncate">app.fluxfitness.in/owner/dashboard</span>
-                        </span>
-                        <span class="hidden sm:inline text-[9px] font-mono font-bold text-primary flex-shrink-0">Sample data</span>
-                    </div>
-
-                    <div class="flex items-stretch bg-surface-container-low">
-                        {{-- Sidebar --}}
-                        <aside class="hidden md:flex w-36 flex-shrink-0 bg-primary text-white/70 flex-col p-2.5" aria-label="Dashboard navigation preview">
-                            <div class="flex items-center gap-1.5 px-1.5 py-2 mb-1.5">
-                                <span class="w-5 h-5 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">fitness_center</span></span>
-                                <span class="font-headline font-extrabold text-[11px] text-white truncate">FluxFitness</span>
-                            </div>
-                            <div class="space-y-0.5 text-[10px] font-semibold">
-                                <div class="flex items-center gap-2 rounded-lg bg-primary-container text-on-primary-container px-2 py-1.5 font-bold"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">dashboard</span> Dashboard</div>
-                                <div class="flex items-center gap-2 rounded-lg px-2 py-1.5"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">group</span> Members</div>
-                                <div class="flex items-center gap-2 rounded-lg px-2 py-1.5"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">payments</span> Payments</div>
-                                <div class="flex items-center gap-2 rounded-lg px-2 py-1.5"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">fingerprint</span> Attendance</div>
-                                <div class="flex items-center gap-2 rounded-lg px-2 py-1.5"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">filter_alt</span> Leads</div>
-                                <div class="flex items-center gap-2 rounded-lg px-2 py-1.5"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">query_stats</span> Reports</div>
-                            </div>
-                            <div class="mt-auto pt-2 border-t border-white/15 flex items-center gap-1.5 px-1">
-                                <span class="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0">IO</span>
-                                <span class="text-[9px] text-white/60 truncate">IronCore · Kothrud</span>
-                            </div>
-                        </aside>
-
-                        {{-- Main dashboard canvas --}}
-                        <div class="flex-1 min-w-0 p-3 sm:p-3.5 space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="font-headline font-extrabold text-sm sm:text-base text-on-surface leading-tight truncate">Owner dashboard</div>
-                                    <div class="text-[9px] sm:text-[10px] text-on-surface-variant truncate">IronCore Fitness · Kothrud branch</div>
-                                </div>
-                                <div class="flex items-center gap-1.5 flex-shrink-0">
-                                    <span class="hidden sm:inline-flex items-center gap-1 rounded-full bg-white border border-outline px-2.5 py-1 text-[9px] font-semibold text-on-surface-variant"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">calendar_today</span> Today</span>
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-container px-2.5 py-1 text-[9px] font-bold text-on-primary-container"><span class="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true"></span> Live</span>
-                                </div>
-                            </div>
-
-                            {{-- KPI cards --}}
-                            <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                <div class="bg-white border border-outline rounded-xl p-2.5 sm:p-3">
-                                    <div class="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">Monthly collection</div>
-                                    <div class="mt-1.5 flex items-baseline gap-1.5 flex-wrap">
-                                        <span class="font-headline font-bold text-lg sm:text-xl text-on-surface tabular-nums">₹4,82,500</span>
-                                    </div>
-                                    <div class="mt-0.5 text-[9px] text-on-surface-variant">Sample figure · this month</div>
-                                </div>
-                                <div class="bg-white border border-outline rounded-xl p-2.5 sm:p-3">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">Floor density</span>
-                                        <span class="text-[9px] font-mono font-bold text-primary tabular-nums">68/80</span>
-                                    </div>
-                                    <div class="mt-1.5 font-headline font-bold text-lg sm:text-xl text-on-surface tabular-nums">85% <span class="text-xs font-bold text-on-surface-variant">capacity</span></div>
-                                    <div class="mt-2 h-1.5 rounded-full bg-outline overflow-hidden"><div class="h-full w-[85%] rounded-full bg-primary-container"></div></div>
-                                </div>
-                                <div class="col-span-2 md:col-span-1 bg-white border border-outline rounded-xl p-2.5 sm:p-3">
-                                    <div class="flex items-center justify-between gap-1">
-                                        <span class="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">Renewals due</span>
-                                        <span class="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">schedule_send</span>
-                                    </div>
-                                    <div class="mt-1.5 font-headline font-bold text-lg sm:text-xl text-on-surface tabular-nums">3 <span class="text-xs font-bold text-on-surface-variant">today</span></div>
-                                    <div class="mt-0.5 text-[9px] text-on-surface-variant">WhatsApp reminders queued for 6:00 PM</div>
-                                </div>
-                            </div>
-
-                            {{-- Chart + live check-ins --}}
-                            <div class="grid sm:grid-cols-5 gap-2">
-                                <div class="sm:col-span-3 bg-white border border-outline rounded-xl p-3">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div>
-                                            <div class="text-[10px] font-bold text-on-surface">Collections</div>
-                                            <div class="text-[9px] text-on-surface-variant">Last 6 months</div>
-                                        </div>
-                                        <span class="rounded-full bg-surface-container px-2 py-0.5 text-[9px] font-semibold text-on-surface-variant flex-shrink-0">₹ in lakhs</span>
-                                    </div>
-                                    <div class="mt-2.5 flex items-end gap-2 h-[104px]" aria-hidden="true">
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container/45" style="height: 46%"></div><span class="text-[9px] font-semibold text-on-surface-variant">Jul</span></div>
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container/45" style="height: 54%"></div><span class="text-[9px] font-semibold text-on-surface-variant">Aug</span></div>
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container/45" style="height: 50%"></div><span class="text-[9px] font-semibold text-on-surface-variant">Sep</span></div>
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container/45" style="height: 63%"></div><span class="text-[9px] font-semibold text-on-surface-variant">Oct</span></div>
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container/45" style="height: 72%"></div><span class="text-[9px] font-semibold text-on-surface-variant">Nov</span></div>
-                                        <div class="flex-1 flex flex-col items-center justify-end gap-1 h-full"><div class="w-full max-w-[30px] rounded-t-md bg-primary-container" style="height: 86%"></div><span class="text-[9px] font-bold text-on-surface">Dec</span></div>
-                                    </div>
-                                </div>
-                                <div class="sm:col-span-2 bg-white border border-outline rounded-xl p-3 flex flex-col">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold text-on-surface">Today's check-ins</span>
-                                        <span class="text-[10px] font-bold text-primary flex-shrink-0">Gate #1</span>
-                                    </div>
-                                    <div class="mt-2 space-y-1.5">
-                                        <div class="flex items-center justify-between gap-2 rounded-lg border border-error-container bg-error-container px-2 py-1.5">
-                                            <span class="text-[9px] font-bold text-error truncate">Gate held · expired pass</span>
-                                            <span class="font-mono text-[9px] text-error flex-shrink-0">06:45</span>
-                                        </div>
-                                        <div class="flex items-center gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2 py-1.5">
-                                            <span class="w-6 h-6 rounded-full bg-primary-container/50 text-on-primary-container text-[9px] font-bold flex items-center justify-center flex-shrink-0">AS</span>
-                                            <div class="min-w-0 flex-1"><div class="text-[10px] font-bold text-on-surface truncate">Aditya Sharma</div><div class="text-[10px] text-on-surface-variant truncate">Annual · access granted</div></div>
-                                            <span class="font-mono text-[9px] text-on-surface-variant flex-shrink-0">06:42</span>
-                                        </div>
-                                        <div class="flex items-center gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2 py-1.5">
-                                            <span class="w-6 h-6 rounded-full bg-primary/10 text-primary text-[9px] font-bold flex items-center justify-center flex-shrink-0">QR</span>
-                                            <div class="min-w-0 flex-1"><div class="text-[10px] font-bold text-on-surface truncate">Trial visitor</div><div class="text-[10px] text-on-surface-variant truncate">1-day QR pass</div></div>
-                                            <span class="font-mono text-[9px] text-on-surface-variant flex-shrink-0">06:41</span>
-                                        </div>
-                                    </div>
-                                    <div class="mt-auto pt-2 border-t border-outline flex items-center justify-between gap-2 text-[10px]">
-                                        <span class="text-on-surface-variant truncate">Turnstile #1</span>
-                                        <span class="font-bold text-primary flex-shrink-0">Gate log synced</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {{-- Payments + reminders --}}
-                            <div class="grid sm:grid-cols-5 gap-2">
-                                <div class="sm:col-span-3 bg-white border border-outline rounded-xl p-3">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold text-on-surface">Recent payments</span>
-                                        <span class="text-[10px] font-semibold text-primary flex-shrink-0">GST invoice auto-sent</span>
-                                    </div>
-                                    <div class="mt-2 space-y-1.5">
-                                        <div class="flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2.5 py-2">
-                                            <div class="min-w-0"><div class="text-[10px] font-bold text-on-surface truncate">Aditya Sharma · Annual</div><div class="text-[10px] text-on-surface-variant truncate">UPI · 6:40 AM</div></div>
-                                            <div class="text-right flex-shrink-0"><div class="font-mono text-[10px] font-bold text-on-surface tabular-nums">₹1,999</div><div class="text-[9px] font-bold text-primary">GST sent</div></div>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2.5 py-2">
-                                            <div class="min-w-0"><div class="text-[10px] font-bold text-on-surface truncate">Monthly member</div><div class="text-[10px] text-on-surface-variant truncate">UPI · 6:12 AM</div></div>
-                                            <div class="text-right flex-shrink-0"><div class="font-mono text-[10px] font-bold text-on-surface tabular-nums">₹1,999</div><div class="text-[9px] font-bold text-primary">GST sent</div></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="sm:col-span-2 bg-white border border-outline rounded-xl p-3">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold text-on-surface">Due reminders</span>
-                                        <span class="text-[10px] font-mono font-bold text-primary flex-shrink-0">6:00 PM</span>
-                                    </div>
-                                    <div class="mt-2 space-y-1.5">
-                                        <div class="flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2 py-1.5">
-                                            <div class="min-w-0"><div class="text-[9px] font-bold text-on-surface truncate">Pooja Nair</div><div class="text-[9px] text-on-surface-variant truncate">Expires in 3 days</div></div>
-                                            <span class="rounded-full bg-primary-container px-1.5 py-0.5 text-[9px] font-bold text-on-primary-container flex-shrink-0">Queued</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-2 rounded-lg border border-outline bg-surface-container-lowest px-2 py-1.5">
-                                            <div class="min-w-0"><div class="text-[9px] font-bold text-on-surface truncate">Monthly member</div><div class="text-[9px] text-on-surface-variant truncate">Expires Sunday</div></div>
-                                            <span class="rounded-full bg-primary-container px-1.5 py-0.5 text-[9px] font-bold text-on-primary-container flex-shrink-0">Queued</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
     {{-- 4 · Feature showcase — live module bento, all modules visible at once --}}
-    <section id="features" class="py-16 sm:py-24 bg-lime-wash">
+    <section id="features" class="py-16 sm:py-24 bg-background">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal">
                 <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Every moving part, handled.</h2>
@@ -311,11 +162,11 @@
                                 <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">Dues collected without the phone calls</h3>
                             </div>
                             <p class="text-sm text-on-surface-variant leading-relaxed">WhatsApp reminders go out before expiry with a UPI payment link, so renewals land before members reach the desk.</p>
-                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant">Renewal + GST receipt on WhatsApp</span>
+                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Renewal + GST receipt on WhatsApp</span>
                         </div>
                         <div class="sm:col-span-6">
-                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 space-y-3">
-                                <div class="flex items-center gap-1.5 text-[11px] font-bold text-on-surface">
+                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
+                                <div class="flex items-center gap-1.5 pb-2 border-b border-outline text-[11px] font-bold text-on-surface">
                                     <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">chat</span> WhatsApp · sample thread
                                 </div>
                                 <div class="bg-surface-container rounded-xl rounded-tl-md p-3 text-xs text-on-surface leading-relaxed">"Hi Pooja! Your membership at IronCore Fitness expires in <strong>3 days</strong>. Renew with UPI to keep your access."</div>
@@ -333,11 +184,11 @@
                         <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">The door only opens for active members</h3>
                     </div>
                     <p class="mt-4 text-sm text-on-surface-variant leading-relaxed">Fingerprint, face and dynamic QR check-ins replace the register book. Expired members are held at the gate and prompted to renew instead of arguing at the front desk.</p>
-                    <span class="mt-4 self-start inline-flex px-3 py-1.5 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant">Contactless check-in</span>
+                    <span class="mt-4 self-start inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Contactless check-in</span>
 
                     <div class="mt-6 lg:mt-auto lg:pt-6">
-                        <div class="rounded-2xl bg-surface-container-low border border-outline p-4 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
+                        <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
+                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-outline">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface">Floor density · sample</span>
                                 <span class="text-[10px] font-bold text-primary flex-shrink-0">Gate #1</span>
                             </div>
@@ -370,10 +221,10 @@
                                 <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">Every ad click gets a reply</h3>
                             </div>
                             <p class="text-sm text-on-surface-variant leading-relaxed">Leads from Instagram and Facebook ads land in your CRM and get a free trial pass on WhatsApp, with the trial booked before the desk follows up.</p>
-                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant">Auto trial pass on WhatsApp</span>
+                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Auto trial pass on WhatsApp</span>
                         </div>
                         <div class="sm:col-span-6">
-                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 space-y-3">
+                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
                                 <div class="flex justify-between gap-2 pb-2 border-b border-outline"><span class="text-[11px] font-bold uppercase tracking-wider text-on-surface">Meta lead pipeline</span><span class="text-[10px] font-bold text-primary flex-shrink-0">Sample campaign</span></div>
                                 <div class="space-y-1">
                                     <div class="flex justify-between gap-2 text-xs font-bold text-on-surface"><span class="truncate">Aditya Sharma</span><span class="text-primary flex-shrink-0">New Instagram lead</span></div>
@@ -388,7 +239,84 @@
         </div>
     </section>
 
-    {{-- 6 · Solutions — manual vs Flux comparison, journey, calculator --}}
+    {{-- 5 · Dedicated feature grid — eight labelled capability tickets --}}
+    <section id="extra-features" class="py-16 sm:py-24 bg-white">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="grid lg:grid-cols-12 gap-4 lg:gap-10 items-end reveal">
+                <h2 class="lg:col-span-7 font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Everything your gym runs on.</h2>
+                <p class="lg:col-span-5 lg:pb-1 text-on-surface-variant text-sm sm:text-base leading-relaxed">From the front desk to the owner's desk — eight core capabilities working off one member record.</p>
+            </div>
+            <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                @foreach ($extraFeatures as $index => $item)
+                    <article class="paper-card p-5 sm:p-6 flex flex-col reveal" style="--reveal-delay:{{ ($index % 4) * 60 }}ms;">
+                        <div class="flex items-center gap-3">
+                            <span class="w-10 h-10 rounded-xl bg-primary-container/35 text-primary flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $item['icon'] }}</span></span>
+                            <h3 class="font-headline font-bold text-base sm:text-lg leading-[1.15] text-on-surface text-balance">{{ $item['title'] }}</h3>
+                        </div>
+                        <p class="mt-4 pt-4 border-t border-outline text-sm text-on-surface-variant leading-relaxed">{{ $item['body'] }}</p>
+                    </article>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    {{-- 6 · Why choose us — numbered reasons in one ruled editorial plate --}}
+    <section id="why-choose-us" class="py-16 sm:py-24 bg-background">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="max-w-3xl reveal">
+                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Why choose FluxFitness.</h2>
+                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Built for the way Indian gyms actually run — less chasing at the desk, more control for the owner.</p>
+            </div>
+            <div class="mt-10 paper-card px-6 sm:px-10 py-1 sm:py-2 reveal" style="--reveal-delay:80ms;">
+                <div class="grid sm:grid-cols-2 sm:gap-x-12">
+                    @foreach ([
+                        ['n' => '01', 'title' => 'One system, one member record', 'body' => 'Leads, check-ins, payments and health measurements stay tied to the same profile — no re-entering the same contact in three tools.'],
+                        ['n' => '02', 'title' => 'Automated, not chased by hand', 'body' => 'T-7, T-3 and T-1 WhatsApp reminders with UPI links and GST receipts handle renewals before the front desk has to call.'],
+                        ['n' => '03', 'title' => 'Built for Indian gym workflows', 'body' => 'Razorpay and UPI collections, GST invoicing, biometric consent and Meta, IndiaMART and JustDial leads work together out of the box.'],
+                        ['n' => '04', 'title' => 'Control that scales with branches', 'body' => 'Role-scoped portals, phone number masking and audit trails give owners oversight across every location without sharing every password.'],
+                    ] as $index => $reason)
+                        <article class="py-6 sm:py-8 border-t border-outline first:border-t-0 sm:border-t-0 @if ($index >= 2) sm:border-t sm:border-outline @endif @if ($index % 2 === 1) sm:pl-10 sm:border-l sm:border-outline @endif">
+                            <div class="flex items-start gap-4 sm:gap-5">
+                                <span class="font-headline font-extrabold text-2xl sm:text-3xl leading-none text-primary border-b-[3px] border-primary-container pb-1 flex-shrink-0 tabular-nums">{{ $reason['n'] }}</span>
+                                <div>
+                                    <h3 class="font-headline font-bold text-lg sm:text-xl leading-[1.15] text-on-surface">{{ $reason['title'] }}</h3>
+                                    <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed">{{ $reason['body'] }}</p>
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- 7 · Boost revenue & efficiency — visitor-specified outcomes --}}
+    <section id="boost-revenue" class="py-16 sm:py-24 bg-white">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="max-w-3xl reveal">
+                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Boost revenue &amp; efficiency with smart gym management system</h2>
+                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Six everyday wins when your members, staff, billing and branches run on one platform.</p>
+            </div>
+            <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                @foreach ([
+                    ['icon' => 'dashboard', 'title' => 'Everything in one place', 'body' => 'Leads, members, attendance, payments and reports live on the same record instead of scattered across registers and sheets.'],
+                    ['icon' => 'groups', 'title' => 'Better control over staff & trainers', 'body' => 'Give each role the workflows they need, with scoped assignments, masked phone numbers and login audit trails.'],
+                    ['icon' => 'favorite', 'title' => 'Happier, more engaged members', 'body' => 'WhatsApp updates, self-service renewals and progress tracking keep members informed without a trip to the desk.'],
+                    ['icon' => 'domain_add', 'title' => 'Ready to grow when you are', 'body' => 'Add branches and cross-branch roaming passes under one owner view as your gym grows into a chain.'],
+                    ['icon' => 'support_agent', 'title' => 'Support that actually helps', 'body' => 'Reach our team on WhatsApp or phone, Monday to Saturday, in Hindi and English — no IVR loops.'],
+                    ['icon' => 'monitoring', 'title' => 'Clear view of your revenue', 'body' => 'See collections, expenses, budget thresholds and scheduled reports together, by plan and by branch.'],
+                ] as $index => $benefit)
+                    <article class="paper-card benefit-card p-6 reveal" style="--reveal-delay:{{ ($index % 3) * 60 }}ms;">
+                        <span class="w-11 h-11 rounded-2xl bg-primary-container/35 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-2xl" aria-hidden="true">{{ $benefit['icon'] }}</span></span>
+                        <h3 class="mt-5 font-headline font-bold text-lg leading-[1.15] text-on-surface text-balance">{{ $benefit['title'] }}</h3>
+                        <p class="mt-2 text-sm text-on-surface-variant leading-relaxed">{{ $benefit['body'] }}</p>
+                    </article>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    {{-- 8 · Solutions — manual vs Flux comparison, journey, calculator --}}
     <section id="solutions" class="py-16 sm:py-24 bg-background">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl space-y-14 sm:space-y-20">
             <div class="max-w-3xl reveal">
@@ -726,7 +654,7 @@
         </div>
     </section>
 
-    {{-- 7 · Core modules — one member record, ruled capability directory --}}
+    {{-- 9 · Core modules — one member record, ruled capability directory --}}
     <section id="core-features" class="py-16 sm:py-24 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal">
@@ -756,7 +684,7 @@
         </div>
     </section>
 
-    {{-- 8 · Pricing --}}
+    {{-- 10 · Pricing --}}
     <section id="pricing" class="py-16 sm:py-24 bg-background">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal"><h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Simple, predictable rates.</h2><p class="mt-4 text-on-surface-variant text-sm sm:text-base">No hidden setup fees. No long-term lock-in. Cancel anytime.</p></div>
@@ -814,7 +742,7 @@
         </div>
     </section>
 
-    {{-- 9 · FAQ --}}
+    {{-- 11 · FAQ --}}
     <section id="faq" class="py-16 sm:py-24 bg-white"
         x-data="{
             activeAccordion: 1,
@@ -877,7 +805,7 @@
         </div>
     </section>
 
-    {{-- 10 · Contact --}}
+    {{-- 12 · Contact --}}
     <section id="contact" class="py-16 sm:py-24 bg-background"
         x-data="{ activeTab: 'whatsapp', selectedTopic: 'pricing', gymName: '', customMsg: '',
             get topicText() { switch (this.selectedTopic) { case 'pricing': return 'Plan Pricing & Special Offers'; case 'biometric': return 'Biometric Machine & Gate Setup'; case 'migration': return 'Free Excel Data Migration'; case 'multigym': return 'Multi-Branch Franchise Setup'; default: return 'General Gym Inquiry'; } },
@@ -936,7 +864,7 @@
         </div>
     </section>
 
-    {{-- 11 · Final CTA --}}
+    {{-- 13 · Final CTA --}}
     <section class="py-14 sm:py-20 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-5xl">
             <div class="ink-plate p-8 sm:p-14 text-center space-y-6">
@@ -1002,6 +930,7 @@
                 const root = document.documentElement;
                 root.classList.add('js');
                 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
                 const reveals = document.querySelectorAll('.reveal');
                 if (reduce || !('IntersectionObserver' in window)) {
                     reveals.forEach((el) => el.classList.add('is-visible'));

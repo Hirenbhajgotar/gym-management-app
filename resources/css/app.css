@@ -422,7 +422,7 @@ select:focus[data-flux-control] {
     .animate-float,
     .animate-pulse,
     .solution-card,
-    .feature-rail__track,
+    .garland__track,
     .marquee__track,
     .sheen,
     .live-dot,
@@ -557,6 +557,12 @@ select:focus[data-flux-control] {
     box-shadow: 0 18px 40px -24px rgba(22, 53, 31, 0.42);
 }
 
+/* Outcome benefit cards carry a lime top rule to distinguish the benefits
+   band from the capability tickets above it. */
+.benefit-card {
+    border-top: 2px solid var(--color-primary-container);
+}
+
 .ink-plate {
     background: #16351f;
     color: #fbfaf6;
@@ -597,24 +603,134 @@ select:focus[data-flux-control] {
     background: #eef6d2;
 }
 
-.noise-overlay {
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-    opacity: 0.022;
-    pointer-events: none;
+/* Dotted paper grain echoing the hanging-garland hero reference. */
+.dot-grid {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='2' cy='2' r='1' fill='%23161a12' fill-opacity='0.08'/%3E%3C/svg%3E");
+    background-size: 20px 20px;
 }
 
-.kinetic-gradient {
-    background: #eef6d2;
-}
-
-/* Auth Page Decorative Styles */
-
-/* --- One motion grammar ------------------------------------------------ */
+/* --- Hanging garland hero slider --------------------------------------- */
+/* Pure-compositor CSS slider: each cycle of eight cards owns its sagging
+   string (viewBox 0 0 2304 140, cubic festoon with horizontal joins). Static
+   --arc-y / --arc-rot offsets keep clips on the wire while string, clips
+   and cards translate together as one layer — no per-frame JS or layout. */
 @keyframes rail-slide {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(-50%, 0, 0); }
 }
 
+.garland {
+    position: relative;
+    height: 270px;
+    overflow: visible;
+}
+
+.garland__track {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: max-content;
+    animation: rail-slide 46s linear infinite;
+    will-change: transform;
+}
+
+.garland:hover .garland__track,
+.garland:focus-within .garland__track {
+    animation-play-state: paused;
+}
+
+.garland__half,
+.garland__cycle {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.garland__cycle {
+    position: relative;
+    gap: 20px;
+    padding-right: 20px;
+}
+
+.garland__string {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 96px;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.garland-card__arc {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    transform: translate3d(0, var(--arc-y-sm, 0px), 0) rotate(var(--arc-rot-sm, 0deg));
+    transform-origin: 50% 8px;
+}
+
+.garland-card {
+    position: relative;
+    width: 230px;
+    min-height: 196px;
+    background: #ffffff;
+    border: 1px solid var(--color-outline);
+    border-radius: 22px;
+    box-shadow: 0 14px 34px -22px rgba(22, 53, 31, 0.35);
+}
+
+.garland-card__clip {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--color-primary-container);
+    border: 1px solid var(--color-primary);
+    z-index: 3;
+}
+
+.garland-card__clip::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--color-primary);
+}
+
+@media (min-width: 640px) {
+    .garland {
+        height: 340px;
+    }
+
+    .garland__string {
+        height: 140px;
+    }
+
+    .garland__cycle {
+        gap: 24px;
+        padding-right: 24px;
+    }
+
+    .garland-card {
+        width: 264px;
+        min-height: 220px;
+    }
+
+    .garland-card__arc {
+        transform: translate3d(0, var(--arc-y, 0px), 0) rotate(var(--arc-rot, 0deg));
+    }
+}
+
+/* Auth Page Decorative Styles */
+
+/* --- One motion grammar ------------------------------------------------ */
 @keyframes marquee-drift {
     from { transform: translate3d(0, 0, 0); }
     to { transform: translate3d(-50%, 0, 0); }
@@ -651,28 +767,6 @@ html.js .reveal:not(.is-visible) {
         opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
         transform 0.75s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
 }
-
-.feature-rail__track {
-    animation: rail-slide 46s linear infinite;
-    will-change: transform;
-}
-
-.feature-rail:hover .feature-rail__track,
-.feature-rail:focus-within .feature-rail__track {
-    animation-play-state: paused;
-}
-
-.feature-ticket {
-    background: #ffffff;
-    border: 1px solid var(--color-outline);
-    border-radius: 22px;
-    box-shadow: 0 14px 34px -22px rgba(22, 53, 31, 0.35);
-}
-
-/* The arced rail: three gentle rotations give the tickets their printed-fan feel. */
-.feature-rail__track .feature-ticket:nth-child(3n + 1) { transform: rotate(-4deg) translateY(10px); }
-.feature-rail__track .feature-ticket:nth-child(3n + 2) { transform: rotate(0deg) translateY(-8px); }
-.feature-rail__track .feature-ticket:nth-child(3n + 3) { transform: rotate(4deg) translateY(10px); }
 
 .marquee__track {
     animation: marquee-drift 34s linear infinite;

@@ -110,17 +110,17 @@ components:
 A warm, light marketing surface for Indian gym owners: ivory paper ground, forest-green ink,
 soft white cards with hairline borders, and a single electric-lime accent that marks CTAs,
 active states and live signals. Contrast moments are deep-forest plates with lime text —
-never a dark theme. The page demonstrates the product live: an arced auto-sliding feature
-rail in the hero, a realistic "Live Ops Command" dashboard with rotating next-best-action
-suggestions, a static live-module bento, a scroll-driven member journey and a draggable
-manual-vs-Flux comparison — nothing is hidden behind a click to discover the product.
+never a dark theme. The page demonstrates the product live: a hanging garland hero slider,
+a static live-module bento, an eight-capability feature grid, a why-choose-us and outcome
+benefits pair, a scroll-driven member journey and a draggable manual-vs-Flux comparison —
+nothing is hidden behind a click to discover the product.
 
 **Key Characteristics:**
 - Light ground (`#FBFAF6` ivory / `#FFFFFF` paper) everywhere; no dark theme, no gradients.
 - Bricolage Grotesque display headings (tight, heavy), Figtree body and uppercase tracked labels.
 - Rounded language: pill buttons and nav, 22–28px cards/plates, 1px hairline borders.
 - Soft forest-tinted shadows for lift; forest plates for contrast; manual tints only for the "manual/old way" side and error states.
-- One motion grammar: scroll reveals, two ambient marquees, rotating next-action tip and per-card journey parallax — all reduced-motion safe.
+- One motion grammar: scroll reveals, hanging garland hero slider, capability marquee and per-card journey parallax — all reduced-motion safe.
 
 ## Colors
 
@@ -164,14 +164,14 @@ Warm neutrals with a committed lime accent and forest contrast.
 
 ## Layout
 
-Max-width 7xl (`80rem`) container with `px-4 sm:px-6`; fixed pill navbar with `scroll-margin-top: 5.5rem` on anchor sections. The hero is a centred headline with a full-bleed arced feature rail below it; the second hero splits copy and a light app-window dashboard mock on a 12-column grid; the feature showcase is a 12-column live-module bento on a lime-wash band; comparison, revenue calculator and pricing use two-column splays; the core capability directory pairs one paper card with a ruled list; everything collapses to one column at 390px with zero horizontal overflow. Sections use `py-16 sm:py-24` alternating ivory and white grounds.
+Max-width 7xl (`80rem`) container with `px-4 sm:px-6`; fixed pill navbar with `scroll-margin-top: 5.5rem` on anchor sections. The hero is a centred headline over a full-bleed dotted lime-wash ground with a hanging garland slider below it; the feature showcase is a 12-column live-module bento on a lime-wash band followed by an eight-capability grid, a why-choose-us grid and a six-benefit outcome grid; comparison, revenue calculator and pricing use two-column splays; the core capability directory pairs one paper card with a ruled list; everything collapses to one column at 390px with zero horizontal overflow. Sections use `py-16 sm:py-24` alternating ivory and white grounds.
 
 ## Elevation & Depth
 
 Soft, layered and forest-tinted. Paper cards and feature tickets carry a 1px hairline border plus a diffuse shadow (`0 12px 34px -24px rgba(22, 53, 31, 0.32)`) that deepens slightly on hover. The forest plate is flat. Parallax decor floats inside the member journey's scene panels on their own layers.
 
 ### Named Rules
-**The Forest Plate Rule.** Deep-forest plates (with ivory/lime text) are reserved for the featured pricing card and the closing CTA. Inside the product dashboard mock, forest anchors the app sidebar while the workspace stays light.
+**The Forest Plate Rule.** Deep-forest plates (with ivory/lime text) are reserved for the featured pricing card and the closing CTA; forest also anchors active navigation fills.
 
 ## Shapes
 
@@ -194,7 +194,7 @@ Pills (`9999px`) for buttons, nav links, chips and tags; 22px for feature ticket
 
 ### Forest Plates
 - **Background:** `#16351f`, ivory text, lime highlights, `white/15` inset borders, 28px radius.
-- **Use:** featured plan, final CTA, and the product dashboard mock's sidebar.
+- **Use:** featured plan and final CTA.
 
 ### Inputs
 - **Style:** white field, 1px hairline border, 16px radius.
@@ -204,11 +204,11 @@ Pills (`9999px`) for buttons, nav links, chips and tags; 22px for feature ticket
 ### Navigation
 Fixed rounded white pill bar floating over the page with a hairline border and soft shadow; forest wordmark, pill links, and a lime pill "Start free trial" CTA. Collapses to a clean mobile dropdown under `sm`.
 
-### Signature: Arced Feature Rail
-Full-bleed, continuously auto-sliding marquee of six white feature tickets, each tilted (−4°, 0°, +4°) and vertically offset to form a gentle fan under the hero. Duplicated for a seamless 46s loop; pauses on hover/focus; static and complete under reduced motion.
+### Signature: Hanging Garland Hero Slider
+Full-bleed dotted lime-wash ground with a thin sagging cubic festoon string (`M 0 8 C 768 8, 768 108, 1152 108 C 1536 108, 1536 8, 2304 8`, rounded joins between cycles). Each cycle of eight white feature tickets owns its string, so static `--arc-y` / `--arc-rot` offsets computed from the same curve keep lime clips on the wire while a pure-compositor 46s CSS `rail-slide` translates the duplicated track — zero per-frame JavaScript or layout reads. Titles, capability lines and a lime star descriptor echo the reference without invented star ratings. Two identical halves wrap seamlessly at `-50%`; hover pauses the animation, and reduced motion holds a static aligned arc.
 
-### Signature: Live Ops Command
-A realistic light product dashboard mock framed as an app window: browser chrome with the `app.fluxfitness.in/owner/dashboard` address and traffic dots, a forest sidebar (brand mark, Dashboard/Members/Payments/Attendance/Leads/Reports with a lime active item, branch footer), and a `surface-container-low` workspace. The workspace stacks a top bar (branch title, date chip, live pill), three KPI cards (monthly collection, floor density with bar, renewals due), a flat six-bar collections chart beside a live check-ins feed (granted rows, trial QR row, red gate-locked row, device status), and a recent-payments list beside queued due reminders. All flat colour, no gradients; tiny type (8.5–10px) for dashboard density. The accompanying white "Live suggestions" card rotates its next-best-action tip every 4.2s without clicks.
+### Signature: Capability & Outcome Grids
+Three adjacent sections use deliberately different structures so the page never reads as one repeated card grid. `#extra-features` presents all eight core capabilities (RBAC, expense & budget, membership plans, invoicing & payments, multi-branch, member management & health tracking, analytics, AI churn prediction & reporting) in a 4/2/1 grid of labelled tickets (icon and title inline above a hairline divider). `#why-choose-us` sets four numbered reasons in one ruled editorial paper plate on a lime-wash band, with forest numerals underlined in lime. `#boost-revenue` uses six outcome cards on white ground with a 2px lime top rule, separated from `#solutions`' ivory ground. All copy is grounded in verified `FEATURES.md` / `PRODUCT.md` capabilities without invented metrics or support guarantees.
 
 ### Signature: Live Module Bento (Feature showcase)
 The feature section ("Every moving part, handled.") sits on a flat lime-wash band and presents all three modules at once in an asymmetric 12-column bento — deliberately different from the journey below. A wide WhatsApp-dues card (7 cols) pairs outcome-first copy and chips with a chat-thread widget; a tall biometric-attendance card (5 cols, two rows) pairs copy with a live floor-density bar and gate rows; a wide Instagram-lead-CRM card (7 cols) pairs copy with a lead-pipeline widget. Nothing is hidden, tabbed, sticky or auto-cycled; on mobile the cards stack in a single column. Copy is framed as daily outcomes ("Dues collected without the phone calls", "The door only opens for active members", "Every ad click gets a reply") rather than repeating the journey's member-story steps.
@@ -225,7 +225,7 @@ All product previews — dashboard KPIs, chat threads, gate logs and calculator 
 ## Motion Grammar
 
 - **Reveal:** IntersectionObserver adds `.is-visible`; content is visible by default and only hidden once `html.js` confirms JS is running. Stagger via `--reveal-delay`.
-- **Autoplay:** hero feature rail (46s linear), capability marquee (34s linear) and live suggestions (4.2s) — no clicks needed to explore. The feature bento, journey and comparison never autoplay.
+- **Autoplay:** hanging garland hero slider (46s compositor-only CSS loop, hover pause), capability marquee (34s linear) — no clicks needed to explore. The feature bento, new grids, journey and comparison never autoplay.
 - **Scroll-driven:** the journey's sticky rail tracks the card at the viewport centre via IntersectionObserver; rail buttons scroll that card to centre. The feature bento is static content revealed once on scroll.
 - **Parallax:** one `requestAnimationFrame` scroll handler writes per-card `--journey-progress` on `[data-journey-card]`, which `.journey-parallax` layers multiply by their `--parallax-depth`.
 - **Reduced motion:** `prefers-reduced-motion: reduce` disables all continuous animations, reveals, parallax and auto-rotation while leaving every section visible.
