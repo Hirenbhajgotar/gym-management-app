@@ -1,68 +1,67 @@
 <!-- Gym QR Code Preview Modal -->
-<div x-show="showQrModal" 
+<div x-show="showQrModal"
     x-cloak
     role="dialog"
     aria-modal="true"
     aria-labelledby="qr-modal-title"
     class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
-    x-transition:enter="transition ease-out duration-300"
+    x-transition:enter="transition ease-out duration-200"
     x-transition:enter-start="opacity-0"
     x-transition:enter-end="opacity-100"
-    x-transition:leave="transition ease-in duration-200"
+    x-transition:leave="transition ease-in duration-150"
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0">
-    
-    <!-- Dark Blur Backdrop -->
-    <div class="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
-        @click="showQrModal = false"></div>
+
+    <!-- Forest Scrim Backdrop -->
+    <div class="fixed inset-0 bg-primary/45 backdrop-blur-[2px]"
+        @click="showQrModal = false" aria-hidden="true"></div>
 
     <!-- Modal Dialog Container -->
-    <div class="relative w-full max-w-md bg-[#0d1520] border border-white/15 rounded-3xl shadow-2xl overflow-hidden z-10 my-8 text-center"
+    <div class="relative w-full max-w-sm bg-white border border-outline rounded-[24px] shadow-[0_24px_60px_-24px_rgba(22,53,31,0.45)] overflow-hidden z-10 my-8 text-center"
         x-show="showQrModal"
-        x-transition:enter="transition ease-out duration-300 transform"
-        x-transition:enter-start="opacity-0 scale-95 translate-y-4"
+        x-transition:enter="transition ease-out duration-200 transform"
+        x-transition:enter-start="opacity-0 scale-95 translate-y-2"
         x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-        x-transition:leave="transition ease-in duration-200 transform"
+        x-transition:leave="transition ease-in duration-150 transform"
         x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-        x-transition:leave-end="opacity-0 scale-95 translate-y-4"
+        x-transition:leave-end="opacity-0 scale-95 translate-y-2"
         @click.stop>
-        
-        <!-- Modal Header -->
-        <div class="p-6 border-b border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <span class="material-symbols-outlined text-cyan-400 text-xl">qr_code_scanner</span>
-                <h3 id="qr-modal-title" class="font-headline font-bold text-lg text-white uppercase tracking-tight" x-text="(activeQrGym.name || 'Gym') + ' Attendance QR'"></h3>
+
+        <!-- Header -->
+        <div class="px-6 py-5 border-b border-outline flex items-start justify-between gap-3 text-left">
+            <div class="min-w-0">
+                <h3 id="qr-modal-title" class="font-headline font-bold text-base text-primary truncate" x-text="(activeQrGym.name || 'Gym') + ' QR'"></h3>
+                <p class="text-xs text-on-surface-variant truncate" x-show="activeQrGym.city" x-text="activeQrGym.city"></p>
             </div>
             <button @click="showQrModal = false" type="button"
-                class="p-2 rounded-xl text-gray-400 hover:text-white bg-surface-container-low hover:bg-surface-container-high border border-white/10 transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-lg">close</span>
+                aria-label="Close QR modal"
+                class="h-9 w-9 inline-flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="material-symbols-outlined text-lg" aria-hidden="true">close</span>
             </button>
         </div>
 
-        <!-- Modal Content (Vector QR Graphic & Direct Link) -->
-        <div class="p-6 sm:p-8 space-y-6">
-            <!-- Vector QR Container -->
-            <div class="bg-white p-6 rounded-2xl inline-block shadow-lg">
-                <div x-show="activeQrGym.qrSvg" x-html="activeQrGym.qrSvg" class="w-48 h-48 sm:w-56 sm:h-56 mx-auto flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>svg]:object-contain"></div>
-                <div x-show="!activeQrGym.qrSvg" class="w-48 h-48 sm:w-56 sm:h-56 mx-auto flex items-center justify-center text-gray-400 text-xs font-mono">
-                    Generating secure QR...
+        <!-- Content (single clean QR frame, zero nested boxes) -->
+        <div class="p-6 space-y-5">
+            <div class="mx-auto w-52 h-52 p-3 rounded-2xl border border-outline bg-white flex items-center justify-center">
+                <div x-show="activeQrGym.qrSvg" x-html="activeQrGym.qrSvg" class="w-full h-full flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>svg]:object-contain"></div>
+                <div x-show="!activeQrGym.qrSvg" class="text-on-surface-variant text-xs font-medium">
+                    Generating QR code…
                 </div>
             </div>
 
-            <div class="space-y-2">
-                <p class="text-xs text-gray-300 font-medium">Display this QR code at your front desk or turnstile gate for member check-ins.</p>
-            </div>
+            <p class="text-xs text-on-surface-variant leading-relaxed">
+                Display this code at your front desk or turnstile for member check-ins.
+            </p>
 
-            <!-- Copy Link & Close Actions -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2.5">
                 <button type="button"
                     @click="copyToClipboard(activeQrGym.checkinUrl, activeQrGym.id)"
-                    class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-cyan-400 to-emerald-400 text-black font-headline font-black text-xs rounded-xl shadow-md uppercase tracking-wider cursor-pointer">
-                    <span class="material-symbols-outlined text-base" x-text="copiedGymId === activeQrGym.id ? 'check_circle' : 'link'"></span>
-                    <span x-text="copiedGymId === activeQrGym.id ? 'Check-in Link Copied!' : 'Copy Check-in URL'"></span>
+                    class="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-semibold text-sm rounded-full cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                    <span class="material-symbols-outlined text-base" x-text="copiedGymId === activeQrGym.id ? 'check' : 'link'" aria-hidden="true"></span>
+                    <span x-text="copiedGymId === activeQrGym.id ? 'Copied' : 'Copy link'"></span>
                 </button>
                 <button @click="showQrModal = false" type="button"
-                    class="px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider text-gray-400 hover:text-white bg-surface-container-low hover:bg-surface-container-high border border-white/10 transition-colors cursor-pointer">
+                    class="px-4 py-2.5 rounded-full text-sm font-medium text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors cursor-pointer">
                     Done
                 </button>
             </div>

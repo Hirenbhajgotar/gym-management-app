@@ -1,33 +1,29 @@
-<!-- Gym Locations Card -->
-<div id="your-gyms" class="bg-[#0d1520]/90 border border-white/10 rounded-2xl p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-4">
-    <div class="flex items-center justify-between pb-3 border-b border-white/10">
-        <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-cyan-400 text-xl">fitness_center</span>
-            <h3 class="font-headline font-bold text-lg text-white uppercase tracking-tight">Your Gyms</h3>
-        </div>
-        <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-            {{ $this->totalGymsCount }} {{ \Illuminate\Support\Str::plural('Branch', $this->totalGymsCount) }}
+<!-- Gym Branches — Ruled List inside a single paper card (zero nested boxes) -->
+<section id="your-gyms" aria-labelledby="your-gyms-heading" class="space-y-4">
+    <div class="flex items-baseline justify-between gap-3">
+        <h2 id="your-gyms-heading" class="font-headline font-bold text-lg text-primary">Your gyms</h2>
+        <span class="text-xs font-medium text-on-surface-variant tabular-nums">
+            {{ $this->totalGymsCount }} {{ \Illuminate\Support\Str::plural('branch', $this->totalGymsCount) }}
         </span>
     </div>
 
     @if ($this->user->gyms->count() > 0)
-        <div class="space-y-4 pt-2">
+        <div class="paper-card divide-y divide-outline">
             @foreach ($this->user->gyms as $gym)
                 @php
                     $gymDashboardUrl = '#';
-                    $gymDashboardText = 'Dashboard';
-                    $isActive = (bool) ($gym->is_active && ($gym->pivot->active ?? true));
+                    $gymDashboardText = 'Open dashboard';
+                    $isActive = (bool) ($gym->pivot->active ?? true);
 
                     $pivotRole = $gym->pivot->role ?? null;
                     if ($this->user->hasRole('gym_owner') || $pivotRole === 'gym_owner') {
                         $gymDashboardUrl = route('filament.admin.pages.dashboard', ['tenant' => $gym->slug]);
-                        $gymDashboardText = 'Admin Dashboard';
+                        $gymDashboardText = 'Admin dashboard';
                     } elseif ($this->user->hasAnyRole(['manager', 'receptionist']) || in_array($pivotRole, ['manager', 'receptionist'], true)) {
                         $gymDashboardUrl = route('filament.staff.pages.dashboard', ['tenant' => $gym->slug]);
-                        $gymDashboardText = 'Staff Dashboard';
+                        $gymDashboardText = 'Staff dashboard';
                     } elseif ($gym->slug) {
                         $gymDashboardUrl = route('filament.admin.pages.dashboard', ['tenant' => $gym->slug]);
-                        $gymDashboardText = 'Dashboard';
                     }
 
                     $hasQrToken = filled($gym->qr_code_token);
@@ -36,75 +32,58 @@
                     $cityName = $gym->address->city->name ?? 'Location not set';
                 @endphp
 
-                <div wire:key="gym-{{ $gym->id }}" class="p-4 rounded-xl bg-surface-container-low/70 border border-white/10 hover:border-emerald-500/30 transition-all space-y-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-0.5">
-                            <h4 class="font-headline font-bold text-white text-base leading-tight">{{ $gym->name }}</h4>
-                            <div class="flex items-center gap-1.5 text-xs text-gray-400">
-                                <span class="material-symbols-outlined text-sm text-cyan-400">location_on</span>
-                                <span>{{ $cityName }}</span>
+                <div wire:key="gym-{{ $gym->id }}" class="p-5 sm:p-6 flex flex-col gap-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex items-center gap-2.5 flex-wrap">
+                                <h3 class="font-headline font-bold text-base text-primary">{{ $gym->name }}</h3>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-medium {{ $isActive ? 'bg-success-container text-on-success-container' : 'bg-surface-container-high text-on-surface-variant' }}">
+                                    {{ $isActive ? 'Active' : 'Inactive' }}
+                                </span>
                             </div>
+                            <p class="text-xs text-on-surface-variant flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                                <span class="inline-flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">location_on</span>
+                                    {{ $cityName }}
+                                </span>
+                                <span>{{ $gym->members_count ?? 0 }} members</span>
+                                <span>{{ $gym->users_count ?? 0 }} staff</span>
+                                <span>{{ $gym->biometric_devices_count ?? 0 }} gates</span>
+                            </p>
                         </div>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold font-mono {{ $isActive ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-gray-800 text-gray-400 border border-gray-700' }}">
-                            <span class="w-1.5 h-1.5 rounded-full {{ $isActive ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500' }}"></span>
-                            {{ $isActive ? 'ACTIVE' : 'INACTIVE' }}
-                        </span>
-                    </div>
-
-                    <!-- Branch Metrics Bar -->
-                    <div class="grid grid-cols-3 gap-2 pt-1 pb-1 text-center">
-                        <div class="bg-black/30 border border-white/5 rounded-lg py-1.5 px-2">
-                            <div class="text-[10px] font-bold font-mono uppercase text-gray-400">Members</div>
-                            <div class="text-sm font-headline font-bold text-cyan-300">{{ $gym->members_count ?? 0 }}</div>
-                        </div>
-                        <div class="bg-black/30 border border-white/5 rounded-lg py-1.5 px-2">
-                            <div class="text-[10px] font-bold font-mono uppercase text-gray-400">Staff</div>
-                            <div class="text-sm font-headline font-bold text-white">{{ $gym->users_count ?? 0 }}</div>
-                        </div>
-                        <div class="bg-black/30 border border-white/5 rounded-lg py-1.5 px-2">
-                            <div class="text-[10px] font-bold font-mono uppercase text-gray-400">Gates</div>
-                            <div class="text-sm font-headline font-bold text-emerald-400">{{ $gym->biometric_devices_count ?? 0 }}</div>
-                        </div>
-                    </div>
-
-                    <!-- Actions: QR Code / Copy / Launch Dashboard -->
-                    <div class="pt-2 border-t border-white/5 space-y-2">
-                        @if ($hasQrToken && $checkinUrl)
-                            <div class="grid grid-cols-2 gap-2">
-                                <!-- Copy Link -->
-                                <button type="button"
-                                    @click="copyToClipboard(@js($checkinUrl), {{ $gym->id }})"
-                                    class="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-surface-container-high/80 hover:bg-surface-container-highest border border-white/10 text-[11px] font-semibold text-gray-300 hover:text-cyan-300 transition-all cursor-pointer">
-                                    <span class="material-symbols-outlined text-sm" :class="copiedGymId === {{ $gym->id }} ? 'text-emerald-400' : 'text-cyan-400'" x-text="copiedGymId === {{ $gym->id }} ? 'check_circle' : 'link'"></span>
-                                    <span x-text="copiedGymId === {{ $gym->id }} ? 'Copied!' : 'Copy Link'"></span>
-                                </button>
-
-                                <!-- Preview QR Code -->
-                                <button type="button"
-                                    @click="activeQrGym = { id: {{ $gym->id }}, name: @js($gym->name), checkinUrl: @js($checkinUrl), city: @js($cityName), qrSvg: @js($qrSvg) }; showQrModal = true"
-                                    class="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-surface-container-high/80 hover:bg-surface-container-highest border border-white/10 text-[11px] font-semibold text-gray-300 hover:text-emerald-300 transition-all cursor-pointer">
-                                    <span class="material-symbols-outlined text-sm text-emerald-400">qr_code_2</span>
-                                    <span>View QR</span>
-                                </button>
-                            </div>
-                        @endif
 
                         @if ($gymDashboardUrl !== '#' && $this->user->status === \App\Enums\UserStatus::ACTIVE)
                             <a href="{{ $gymDashboardUrl }}"
-                                class="group/btn w-full inline-flex items-center justify-center gap-2 bg-[#22c55e] hover:bg-[#16a34a] text-black font-headline font-black text-xs px-4 py-2.5 rounded-lg shadow-lg active:scale-[0.98] transition-all uppercase tracking-wider">
-                                <span class="material-symbols-outlined text-base font-bold">dashboard</span>
-                                <span>Launch {{ $gymDashboardText }}</span>
-                                <span class="material-symbols-outlined text-sm group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
+                                class="inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-dim text-on-primary font-medium text-sm px-4 py-2 rounded-full transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                                <span>{{ $gymDashboardText }}</span>
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                             </a>
                         @endif
                     </div>
+
+                    @if ($hasQrToken && $checkinUrl)
+                        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-outline-variant text-xs font-medium">
+                            <button type="button"
+                                @click="copyToClipboard(@js($checkinUrl), {{ $gym->id }})"
+                                class="inline-flex items-center gap-1.5 text-primary hover:text-primary-dim cursor-pointer transition-colors focus-visible:outline-none focus-visible:underline">
+                                <span class="material-symbols-outlined text-base" x-text="copiedGymId === {{ $gym->id }} ? 'check_circle' : 'link'" aria-hidden="true"></span>
+                                <span x-text="copiedGymId === {{ $gym->id }} ? 'Link copied' : 'Copy check-in link'"></span>
+                            </button>
+
+                            <button type="button"
+                                @click="activeQrGym = { id: {{ $gym->id }}, name: @js($gym->name), checkinUrl: @js($checkinUrl), city: @js($cityName), qrSvg: @js($qrSvg) }; showQrModal = true"
+                                class="inline-flex items-center gap-1.5 text-primary hover:text-primary-dim cursor-pointer transition-colors focus-visible:outline-none focus-visible:underline">
+                                <span class="material-symbols-outlined text-base" aria-hidden="true">qr_code_2</span>
+                                <span>View attendance QR</span>
+                            </button>
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </div>
     @else
-        <div class="py-8 text-center space-y-2">
-            <span class="material-symbols-outlined text-gray-600 text-4xl">store</span>
-            <p class="text-xs text-gray-400 font-medium">No gym branches registered under this account.</p>
+        <div class="paper-card p-8 text-center">
+            <p class="text-sm text-on-surface-variant">No gym branches are registered under this account yet.</p>
         </div>
     @endif
-</div>
+</section>
