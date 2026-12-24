@@ -111,9 +111,10 @@ A warm, light marketing surface for Indian gym owners: ivory paper ground, fores
 soft white cards with hairline borders, and a single electric-lime accent that marks CTAs,
 active states and live signals. Contrast moments are deep-forest plates with lime text —
 never a dark theme. The page demonstrates the product live: a hanging garland hero slider,
-a static live-module bento, an eight-capability feature grid, a why-choose-us and outcome
-benefits pair, a scroll-driven member journey and a draggable manual-vs-Flux comparison —
-nothing is hidden behind a click to discover the product.
+one detailed feature section (a sample-day live-module bento followed by an eight-capability
+ruled ledger), a why-choose-us and outcome benefits pair, a scroll-driven member journey and
+a draggable manual-vs-Flux comparison — nothing is hidden behind a click to discover the
+product.
 
 **Key Characteristics:**
 - Light ground (`#FBFAF6` ivory / `#FFFFFF` paper) everywhere; no dark theme, no gradients.
@@ -134,7 +135,7 @@ Warm neutrals with a committed lime accent and forest contrast.
 ### Neutral
 - **Ivory** (`#fbfaf6`): page ground and alternate section bands.
 - **Paper** (`#ffffff`): cards, tickets, inputs.
-- **Lime Wash** (`#eef6d2`): flat tint behind the hero and the feature-module band (not a gradient).
+- **Lime Wash** (`#eef6d2`): flat tint behind the hero, the journey scene panels and the gate callout inside the feature section (not a gradient).
 - **Muted Ink** (`#5c6354`): secondary copy, placeholders, captions.
 - **Hairline** (`#e3e6da`) / **Hairline Soft** (`#edf0e6`): 1px borders, dividers, tracks.
 - **Surface Tint** (`#f4f6ed`): inset wells, chips, inactive tabs.
@@ -164,7 +165,7 @@ Warm neutrals with a committed lime accent and forest contrast.
 
 ## Layout
 
-Max-width 7xl (`80rem`) container with `px-4 sm:px-6`; fixed pill navbar with `scroll-margin-top: 5.5rem` on anchor sections. The hero is a centred headline over a full-bleed dotted lime-wash ground with a hanging garland slider below it; the feature showcase is a 12-column live-module bento on a lime-wash band followed by an eight-capability grid, a why-choose-us grid and a six-benefit outcome grid; comparison, revenue calculator and pricing use two-column splays; the core capability directory pairs one paper card with a ruled list; everything collapses to one column at 390px with zero horizontal overflow. Sections use `py-16 sm:py-24` alternating ivory and white grounds.
+Max-width 7xl (`80rem`) container with `px-4 sm:px-6`; fixed pill navbar with `scroll-margin-top: 5.5rem` on anchor sections. The hero is a centred headline over a full-bleed dotted lime-wash ground with a hanging garland slider below it; the feature section is a 12-column sample-day live-module bento on white ground followed by an eight-capability ruled ledger, a why-choose-us plate and a six-card outcome grid; comparison, revenue calculator and pricing use two-column splays; the core capability directory pairs one paper card with a ruled list; everything collapses to one column at 390px with zero horizontal overflow. Sections use `py-16 sm:py-24` alternating ivory and white grounds.
 
 ## Elevation & Depth
 
@@ -208,10 +209,10 @@ Fixed rounded white pill bar floating over the page with a hairline border and s
 Full-bleed dotted lime-wash ground with a thin sagging cubic festoon string (`M 0 8 C 768 8, 768 108, 1152 108 C 1536 108, 1536 8, 2304 8`, rounded joins between cycles). Each cycle of eight white feature tickets owns its string, so static `--arc-y` / `--arc-rot` offsets computed from the same curve keep lime clips on the wire while a pure-compositor 46s CSS `rail-slide` translates the duplicated track — zero per-frame JavaScript or layout reads. Titles, capability lines and a lime star descriptor echo the reference without invented star ratings. Two identical halves wrap seamlessly at `-50%`; hover pauses the animation, and reduced motion holds a static aligned arc.
 
 ### Signature: Capability & Outcome Grids
-Three adjacent sections use deliberately different structures so the page never reads as one repeated card grid. `#extra-features` presents all eight core capabilities (RBAC, expense & budget, membership plans, invoicing & payments, multi-branch, member management & health tracking, analytics, AI churn prediction & reporting) in a 4/2/1 grid of labelled tickets (icon and title inline above a hairline divider). `#why-choose-us` sets four numbered reasons in one ruled editorial paper plate on a lime-wash band, with forest numerals underlined in lime. `#boost-revenue` uses six outcome cards on white ground with a 2px lime top rule, separated from `#solutions`' ivory ground. All copy is grounded in verified `FEATURES.md` / `PRODUCT.md` capabilities without invented metrics or support guarantees.
+Three adjacent sections use deliberately different structures so the page never reads as one repeated card grid. `#extra-features` lives inside the single `#features` section as its second half: all eight core capabilities (RBAC, expense & budget, membership plans, invoicing & payments, multi-branch, member management & health tracking, analytics, AI churn prediction & reporting) in a two-column ruled ledger — icon, title, body and a concrete "tune" detail line per row on white ground, no card containers. `#why-choose-us` sets four numbered reasons in one ruled editorial paper plate on a lime-wash band, with forest numerals underlined in lime. `#boost-revenue` uses six outcome cards on white ground with a 2px lime top rule, separated from `#solutions`' ivory ground. All copy is grounded in verified `FEATURES.md` / `PRODUCT.md` capabilities without invented metrics or support guarantees.
 
-### Signature: Live Module Bento (Feature showcase)
-The feature section ("Every moving part, handled.") sits on a flat lime-wash band and presents all three modules at once in an asymmetric 12-column bento — deliberately different from the journey below. A wide WhatsApp-dues card (7 cols) pairs outcome-first copy and chips with a chat-thread widget; a tall biometric-attendance card (5 cols, two rows) pairs copy with a live floor-density bar and gate rows; a wide Instagram-lead-CRM card (7 cols) pairs copy with a lead-pipeline widget. Nothing is hidden, tabbed, sticky or auto-cycled; on mobile the cards stack in a single column. Copy is framed as daily outcomes ("Dues collected without the phone calls", "The door only opens for active members", "Every ad click gets a reply") rather than repeating the journey's member-story steps.
+### Signature: Feature Showcase — One Sample Tuesday (single detailed section)
+The single `#features` section ("Your gym is already running before you reach the desk.") replaces the former bento-plus-capability-grid pair. Its header frames one illustrative sample Tuesday at IronCore Fitness with the demo cast (Aditya taps an Instagram ad at 6:39, his trial QR opens Turnstile #1 at 6:42, Pooja renews from WhatsApp at 10:32) and carries an explicit "not a customer story" note. Below, time-stamped modules present all three core flows at once in an asymmetric 12-column bento on white ground: a wide Instagram-lead-CRM card (7 cols, 06:41 AM) with detailed bullets and a Meta pipeline widget; a tall biometric-gate card (5 cols, two rows, 06:42 AM) with bullets, a lime-wash 6:45 AM gate callout, floor-density bar and gate log; a wide WhatsApp-dues card (7 cols, 10:30 AM) with bullets and a three-step reminder → UPI → GST receipt thread. Below the bento, `#extra-features` continues the same section as a two-column ruled ledger of the eight remaining capabilities, each with a concrete mechanics line. Nothing is hidden, tabbed, sticky or auto-cycled; on mobile the bento stacks in a single column and the ledger in one ruled column.
 
 ### Signature: Scroll Journey (Member journey)
 The four-step member journey is a scroll-driven layout, never an auto-slider. A sticky left rail lists steps `01–04` and highlights the card that sits in the viewport centre (IntersectionObserver); below `lg` a compact sticky step bar replaces the rail. Cards stack in the right column so nothing is hidden behind a click; rail buttons act as jump shortcuts. Each card is a two-column split: a tinted scene panel (lime wash or surface tint) with flat decorative shapes moving at different `--parallax-depth` factors and a floating mock-UI card, and a text column with number chip, headline, body and check-list bullets. The active card gets a forest border and deeper shadow (`.scroll-card.is-active`).

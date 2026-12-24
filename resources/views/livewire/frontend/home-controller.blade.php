@@ -18,15 +18,150 @@
             ['n' => 3, 'title' => 'Due reminders', 'sub' => '3-day pre-expiry alert', 'short' => 'Dues'],
             ['n' => 4, 'title' => 'UPI & GST invoice', 'sub' => 'Renewal & tax bill', 'short' => 'Invoice'],
         ];
-        $extraFeatures = [
-            ['icon' => 'admin_panel_settings', 'title' => 'Role-based access control', 'body' => 'Owner, manager, receptionist and trainer portals with scoped permissions, phone number masking and login audit trails.'],
-            ['icon' => 'account_balance_wallet', 'title' => 'Expense & budget management', 'body' => 'Log rent, salaries, maintenance and marketing spend, then set monthly or quarterly budget caps with alerts as you approach them.'],
-            ['icon' => 'card_membership', 'title' => 'Membership plans', 'body' => 'Configure plan tiers, durations and freeze rules with automatic expiry extension and access synced to membership status.'],
-            ['icon' => 'receipt_long', 'title' => 'Invoicing & payments', 'body' => 'Collect via UPI, cards and Razorpay, record partial payments and generate GST PDF invoices without retyping member details.'],
-            ['icon' => 'domain', 'title' => 'Multi-branch', 'body' => 'Switch between branches from one owner view, compare collections and attendance, and configure cross-branch roaming passes.'],
-            ['icon' => 'monitor_heart', 'title' => 'Member management & health tracking', 'body' => 'Keep contact and medical history alongside body measurements and progress charts on one member profile.'],
-            ['icon' => 'query_stats', 'title' => 'Analytics', 'body' => 'Follow gym health score, collections, expiries and attendance density by plan and branch, then export to PDF or Excel.'],
-            ['icon' => 'insights', 'title' => 'AI churn prediction & reporting', 'body' => 'Spot at-risk members from dropping visits, overdue payments and nearing expiry — with scheduled and shareable reports.'],
+        $featureSteps = [
+            [
+                'num' => '01',
+                'key' => 'leads',
+                'label' => 'Acquisition',
+                'title' => 'Lead CRM & Multi-Channel Sync',
+                'summary' => 'Every inquiry from Meta, Instagram, IndiaMART, JustDial & WhatsApp lands automatically in one visual pipeline.',
+                'bullets' => [
+                    'Webhook sync across 6 marketing & portal channels',
+                    '7-stage Kanban pipeline from New to Converted',
+                    'Automated lead scoring & follow-up task alerts',
+                    'Channel-wise conversion ROI analytics',
+                ],
+            ],
+            [
+                'num' => '02',
+                'key' => 'access',
+                'label' => 'Hardware & Access',
+                'title' => 'Biometric & Rotating QR Gate Access',
+                'summary' => 'Control turnstiles in real time. Active memberships unlock instantly; expired, frozen, or archived members are stopped.',
+                'bullets' => [
+                    'Works with eSSL, ZKTeco, Hikvision & Realtime (ADMS + webhook)',
+                    'Rotating anti-proxy QR codes + optional GPS geofence check',
+                    'DPDP/GDPR consent capture & cryptographic erasure',
+                    'Live WebSocket floor occupancy counter',
+                ],
+            ],
+            [
+                'num' => '03',
+                'key' => 'whatsapp',
+                'label' => 'Retention',
+                'title' => 'WhatsApp Renewals & Broadcasts',
+                'summary' => 'Scheduled expiry reminders with one-tap Razorpay UPI links, auto GST PDF receipts, and segmented broadcasts.',
+                'bullets' => [
+                    'Official Meta Cloud API (WABA) & Twilio dual support',
+                    'Automated T-7, T-3 & T-1 reminders with UPI links',
+                    'Broadcast campaigns for expiring, inactive & VIP members',
+                    'Prepaid credit wallet with Sent / Delivered / Read logs',
+                ],
+            ],
+            [
+                'num' => '04',
+                'key' => 'billing',
+                'label' => 'Finance',
+                'title' => 'GST Invoicing & Split Payments',
+                'summary' => 'Collect online via Razorpay or record cash, POS, and partial installments with instant branded GST PDF invoices.',
+                'bullets' => [
+                    'UPI, cards, NetBanking & wallets via Razorpay',
+                    'Partial payments & installment plans with due alerts',
+                    'Branded downloadable & printable GST PDF tax bills',
+                    'Complete payment method reconciliation ledger',
+                ],
+            ],
+            [
+                'num' => '05',
+                'key' => 'plans',
+                'label' => 'Operations',
+                'title' => 'Membership Plans & Freeze Engine',
+                'summary' => 'Flexible plan tiers with peak/off-peak rules and automatic expiry extension whenever a member freezes their plan.',
+                'bullets' => [
+                    'Daily, monthly, quarterly, semi-annual & annual tiers',
+                    'Fixed-date or manual freezes with auto-extended expiry',
+                    'Gym-level min/max freeze caps to prevent leakage',
+                    'Admission fees, discount codes & PT add-ons',
+                ],
+            ],
+            [
+                'num' => '06',
+                'key' => 'members',
+                'label' => 'Member Health',
+                'title' => 'Member Profiles & Health Tracking',
+                'summary' => 'Keep contact details, medical history, notes, lifecycle status & body measurement progress charts on one profile.',
+                'bullets' => [
+                    'Track weight, body fat, chest, waist, hips & biceps',
+                    'Statuses: Active, Expiring, Expired, Frozen, Archived, Cancelled',
+                    'Timeline of communications, upgrades & trainer notes',
+                    'Fast bulk Excel/CSV import & permission-gated export',
+                ],
+            ],
+            [
+                'num' => '07',
+                'key' => 'roles',
+                'label' => 'Security',
+                'title' => 'Staff Roles & Phone Masking',
+                'summary' => 'Four dedicated portals with Spatie RBAC, member phone masking, bulk export locks & complete IP audit trails.',
+                'bullets' => [
+                    'Owner, Manager, Trainer & Receptionist portals',
+                    'Mask member phone numbers from trainers & desk staff',
+                    'Disable bulk Excel exports for non-owner roles',
+                    'Login & sensitive action audit trails',
+                ],
+            ],
+            [
+                'num' => '08',
+                'key' => 'expenses',
+                'label' => 'Finance',
+                'title' => 'Expense & Budget Management',
+                'summary' => 'Log rent, salaries, utilities, maintenance & marketing with monthly or quarterly caps and automatic warning alerts.',
+                'bullets' => [
+                    'Hierarchical dynamic expense categories',
+                    'Monthly & quarterly departmental budget caps',
+                    'Automated alerts before crossing budget limits',
+                    'Budgeted vs actual spend comparison reports',
+                ],
+            ],
+            [
+                'num' => '09',
+                'key' => 'branches',
+                'label' => 'Multi-Branch',
+                'title' => 'Multi-Branch Control',
+                'summary' => 'Manage multiple gym locations from one owner login with isolated data, comparisons & roaming passes.',
+                'bullets' => [
+                    'Seamless branch switching from unified credentials',
+                    'Compare collections, attendance & renewals side by side',
+                    'Cross-branch roaming passes for members',
+                    'Strict tenant data isolation per branch',
+                ],
+            ],
+            [
+                'num' => '10',
+                'key' => 'analytics',
+                'label' => 'Analytics',
+                'title' => 'Analytics & Custom Exports',
+                'summary' => 'Track Gym Health Score, renewal forecasts, attendance density & KPI goals with high-resolution PDF/Excel exports.',
+                'bullets' => [
+                    'Composite Gym Health Score across retention & growth',
+                    'Recurring revenue & renewal forecasting',
+                    'KPI goal tracking with progress gauges',
+                    'One-click PDF & Excel data exports',
+                ],
+            ],
+            [
+                'num' => '11',
+                'key' => 'churn',
+                'label' => 'Intelligence',
+                'title' => 'AI Churn Prediction & Reports',
+                'summary' => 'Spot at-risk members early from dropping visits and overdue dues — with scheduled email briefs & share links.',
+                'bullets' => [
+                    'AI & heuristic churn risk scoring from attendance drops',
+                    'Early alerts for overdue balances & nearing expiry',
+                    'Scheduled Daily, Weekly & Monthly email reports',
+                    'Password-protected, time-expiring shareable links',
+                ],
+            ],
         ];
         $capabilityRows = [
             ['id' => 'attendance-tracking', 'title' => 'Biometric & QR attendance', 'body' => 'Fingerprint, face and rotating QR check-ins write straight to the member record, with peak-hour counts and inactivity alerts.'],
@@ -139,116 +274,304 @@
         </div>
     </section>
 
-    {{-- 4 · Feature showcase — live module bento, all modules visible at once --}}
+    {{-- 4 · Feature showcase — Alternating Zig-Zag Split (single unified section) --}}
     <section id="features" class="py-16 sm:py-24 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
-            <div class="max-w-3xl reveal">
-                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Every moving part, handled.</h2>
-                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Three modules run the daily work on their own. All three are on screen at once — no tabs or toggles.</p>
+            <div class="text-center max-w-2xl mx-auto mb-16 sm:mb-24 reveal">
+                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.03] tracking-[-0.04em] text-on-surface text-balance">
+                    Every tool to run, automate, and scale your gym.
+                </h2>
+                <p class="mt-4 mx-auto max-w-[60ch] text-on-surface-variant text-sm sm:text-base leading-relaxed">
+                    Lead capture, biometric access, WhatsApp renewals, GST billing, and branch reporting — 11 connected modules built to work together across your gym.
+                </p>
             </div>
 
-            <div class="mt-10 grid lg:grid-cols-12 gap-4 sm:gap-5">
-                {{-- Module 1 · WhatsApp dues (wide) --}}
-                <article class="paper-card p-6 sm:p-8 lg:col-span-7 reveal">
-                    <div class="grid sm:grid-cols-12 gap-6 sm:gap-7 items-center">
-                        <div class="sm:col-span-6 space-y-4">
+            <div class="space-y-20 sm:space-y-28 lg:space-y-32">
+                @foreach ($featureSteps as $index => $step)
+                    @php
+                        $visualFirst = $index % 2 === 1;
+                        $stageBg = $visualFirst ? 'bg-surface-container' : 'bg-lime-wash/80';
+                    @endphp
+                    <article id="feature-{{ $step['key'] }}" aria-labelledby="feature-title-{{ $step['key'] }}"
+                        class="reveal scroll-mt-28 grid lg:grid-cols-12 gap-8 lg:gap-16 xl:gap-20 items-center">
+                        {{-- Detail Column --}}
+                        <div class="lg:col-span-6 {{ $visualFirst ? 'lg:order-2' : '' }}">
                             <div class="flex items-center gap-3">
-                                <span class="w-11 h-11 rounded-2xl bg-primary-container/40 text-primary flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-2xl" aria-hidden="true">mark_chat_read</span></span>
-                                <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">Dues collected without the phone calls</h3>
+                                <span class="font-headline font-extrabold text-xl sm:text-2xl text-primary border-b-[3px] border-primary-container pb-0.5 tabular-nums leading-none">{{ $step['num'] }}</span>
+                                <span class="text-xs font-bold uppercase tracking-[0.14em] text-on-surface-variant">{{ $step['label'] }}</span>
                             </div>
-                            <p class="text-sm text-on-surface-variant leading-relaxed">WhatsApp reminders go out before expiry with a UPI payment link, so renewals land before members reach the desk.</p>
-                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Renewal + GST receipt on WhatsApp</span>
+                            <h3 id="feature-title-{{ $step['key'] }}" class="mt-3 font-headline font-extrabold text-2xl sm:text-4xl tracking-[-0.03em] leading-[1.08] text-on-surface text-balance">{{ $step['title'] }}</h3>
+                            <p class="mt-3.5 max-w-[54ch] text-sm sm:text-base text-on-surface-variant leading-relaxed">{{ $step['summary'] }}</p>
+                            <ul class="mt-6 space-y-2.5">
+                                @foreach ($step['bullets'] as $bullet)
+                                    <li class="flex items-start gap-2.5 text-sm text-on-surface leading-snug">
+                                        <span class="material-symbols-outlined text-[18px] text-primary mt-0.5 flex-shrink-0" aria-hidden="true">check_circle</span>
+                                        <span>{{ $bullet }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
                         </div>
-                        <div class="sm:col-span-6">
-                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
-                                <div class="flex items-center gap-1.5 pb-2 border-b border-outline text-[11px] font-bold text-on-surface">
-                                    <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">chat</span> WhatsApp · sample thread
-                                </div>
-                                <div class="bg-surface-container rounded-xl rounded-tl-md p-3 text-xs text-on-surface leading-relaxed">"Hi Pooja! Your membership at IronCore Fitness expires in <strong>3 days</strong>. Renew with UPI to keep your access."</div>
-                                <div class="flex justify-between gap-2 text-[11px] px-1"><span class="text-on-surface-variant">Renewal · ₹1,999</span><span class="text-primary font-bold flex-shrink-0">Pay via UPI</span></div>
-                                <div class="flex items-center gap-2 text-[10px] text-on-surface-variant border-t border-outline pt-2.5"><span class="material-symbols-outlined text-sm text-primary" aria-hidden="true">done_all</span> Paid via UPI · GST invoice sent on WhatsApp</div>
-                            </div>
-                        </div>
-                    </div>
-                </article>
 
-                {{-- Module 2 · Biometric attendance (tall, right column across two rows) --}}
-                <article class="paper-card p-6 sm:p-8 lg:col-span-5 lg:row-span-2 reveal flex flex-col" style="--reveal-delay:80ms;">
-                    <div class="flex items-center gap-3">
-                        <span class="w-11 h-11 rounded-2xl bg-primary-container/40 text-primary flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-2xl" aria-hidden="true">fingerprint</span></span>
-                        <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">The door only opens for active members</h3>
-                    </div>
-                    <p class="mt-4 text-sm text-on-surface-variant leading-relaxed">Fingerprint, face and dynamic QR check-ins replace the register book. Expired members are held at the gate and prompted to renew instead of arguing at the front desk.</p>
-                    <span class="mt-4 self-start inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Contactless check-in</span>
+                        {{-- Visual Preview Column — tinted stage + single white UI surface --}}
+                        <div class="lg:col-span-6 {{ $visualFirst ? 'lg:order-1' : '' }}">
+                            <div class="rounded-[24px] {{ $stageBg }} border border-outline/70 p-5 sm:p-7 lg:p-8">
+                                @switch($step['key'])
+                                    @case('leads')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Meta &amp; Portal Lead Pipeline</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Sample preview</span>
+                                            </div>
+                                            <div class="grid grid-cols-3 gap-2.5 text-center">
+                                                <div class="rounded-2xl bg-surface-container-low border border-outline-variant p-3.5 sm:p-4">
+                                                    <div class="font-headline font-extrabold text-2xl sm:text-3xl text-on-surface tabular-nums">24</div>
+                                                    <div class="text-[11px] font-semibold text-on-surface-variant mt-1">New Leads</div>
+                                                </div>
+                                                <div class="rounded-2xl bg-lime-wash p-3.5 sm:p-4">
+                                                    <div class="font-headline font-extrabold text-2xl sm:text-3xl text-primary tabular-nums">11</div>
+                                                    <div class="text-[11px] font-semibold text-primary mt-1">Trial Booked</div>
+                                                </div>
+                                                <div class="rounded-2xl bg-primary text-white p-3.5 sm:p-4">
+                                                    <div class="font-headline font-extrabold text-2xl sm:text-3xl tabular-nums">8</div>
+                                                    <div class="text-[11px] font-semibold text-primary-container mt-1">Converted</div>
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                                <span class="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-[11px] font-semibold text-primary">Meta Ads</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-[11px] font-semibold text-primary">Instagram</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-[11px] font-semibold text-primary">IndiaMART</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-[11px] font-semibold text-primary">JustDial</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-[11px] font-semibold text-primary">WhatsApp</span>
+                                            </div>
+                                        </div>
+                                        @break
 
-                    <div class="mt-6 lg:mt-auto lg:pt-6">
-                        <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-outline">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface">Floor density · sample</span>
-                                <span class="text-[10px] font-bold text-primary flex-shrink-0">Gate #1</span>
-                            </div>
-                            <div class="flex justify-between gap-2 text-xs text-on-surface-variant"><span>Peak morning rush · 6:30–9:30 AM</span><span class="text-primary font-bold flex-shrink-0">85% full</span></div>
-                            <div class="h-2.5 rounded-full bg-outline overflow-hidden"><div class="h-full w-[85%] rounded-full bg-primary-container"></div></div>
-                            <div class="divide-y divide-outline border-t border-outline">
-                                <div class="flex items-center justify-between gap-2 py-2 text-[11px]">
-                                    <span class="font-bold text-error flex items-center gap-1.5 min-w-0"><span class="material-symbols-outlined text-base flex-shrink-0" aria-hidden="true">block</span> <span class="truncate">Gate held · expired pass</span></span>
-                                    <span class="font-mono text-[10px] text-error flex-shrink-0">06:45 AM</span>
-                                </div>
-                                <div class="flex items-center justify-between gap-2 py-2 text-[11px]">
-                                    <span class="font-bold text-primary flex items-center gap-1.5 min-w-0"><span class="material-symbols-outlined text-base flex-shrink-0" aria-hidden="true">how_to_reg</span> <span class="truncate">Access granted · Turnstile #1</span></span>
-                                    <span class="font-mono text-[10px] text-on-surface-variant flex-shrink-0">06:42 AM</span>
-                                </div>
-                                <div class="flex items-center justify-between gap-2 py-2 text-[11px]">
-                                    <span class="font-bold text-on-surface flex items-center gap-1.5 min-w-0"><span class="material-symbols-outlined text-base text-primary flex-shrink-0" aria-hidden="true">qr_code_2</span> <span class="truncate">Trial visitor · 1-day QR</span></span>
-                                    <span class="font-mono text-[10px] text-on-surface-variant flex-shrink-0">06:41 AM</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </article>
+                                    @case('access')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-3.5">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Turnstile Verification</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">ADMS · QR</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 rounded-xl bg-lime-wash p-3.5 text-xs font-bold text-primary">
+                                                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lg" aria-hidden="true">how_to_reg</span>Active Membership</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-primary text-primary-container text-[10px] tracking-wide shrink-0">UNLOCKED</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 rounded-xl bg-danger-container p-3.5 text-xs font-bold text-on-danger-container">
+                                                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-lg" aria-hidden="true">block</span>Expired / Frozen Plan</span>
+                                                <span class="px-2.5 py-1 rounded-full bg-danger text-white text-[10px] tracking-wide shrink-0">DOOR HELD</span>
+                                            </div>
+                                            <div class="pt-1.5">
+                                                <div class="flex justify-between text-xs font-medium text-on-surface-variant mb-1.5">
+                                                    <span>Sample Floor Occupancy</span>
+                                                    <span class="text-primary font-bold tabular-nums">68% full</span>
+                                                </div>
+                                                <div class="h-2.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-[68%] bg-primary rounded-full"></div></div>
+                                            </div>
+                                        </div>
+                                        @break
 
-                {{-- Module 3 · Instagram lead CRM (wide) --}}
-                <article class="paper-card p-6 sm:p-8 lg:col-span-7 reveal" style="--reveal-delay:160ms;">
-                    <div class="grid sm:grid-cols-12 gap-6 sm:gap-7 items-center">
-                        <div class="sm:col-span-6 space-y-4">
-                            <div class="flex items-center gap-3">
-                                <span class="w-11 h-11 rounded-2xl bg-primary-container/40 text-primary flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-2xl" aria-hidden="true">filter_alt</span></span>
-                                <h3 class="font-headline font-extrabold text-xl sm:text-2xl leading-[1.1] tracking-[-0.03em] text-on-surface">Every ad click gets a reply</h3>
-                            </div>
-                            <p class="text-sm text-on-surface-variant leading-relaxed">Leads from Instagram and Facebook ads land in your CRM and get a free trial pass on WhatsApp, with the trial booked before the desk follows up.</p>
-                            <span class="inline-flex px-3 py-1.5 rounded-full bg-surface-container border border-outline text-xs font-semibold text-on-surface-variant">Auto trial pass on WhatsApp</span>
-                        </div>
-                        <div class="sm:col-span-6">
-                            <div class="rounded-2xl bg-surface-container-low border border-outline p-4 sm:p-5 space-y-3">
-                                <div class="flex justify-between gap-2 pb-2 border-b border-outline"><span class="text-[11px] font-bold uppercase tracking-wider text-on-surface">Meta lead pipeline</span><span class="text-[10px] font-bold text-primary flex-shrink-0">Sample campaign</span></div>
-                                <div class="space-y-1">
-                                    <div class="flex justify-between gap-2 text-xs font-bold text-on-surface"><span class="truncate">Aditya Sharma</span><span class="text-primary flex-shrink-0">New Instagram lead</span></div>
-                                    <div class="text-[11px] text-on-surface-variant">Goal: strength training · trial QR sent on WhatsApp</div>
-                                </div>
-                                <div class="flex justify-between gap-2 items-center border-t border-outline pt-2.5 text-xs"><span class="text-on-surface-variant">Trial session scheduled today</span><span class="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container font-bold text-[10px] flex-shrink-0">High intent</span></div>
-                            </div>
-                        </div>
-                    </div>
-                </article>
-            </div>
-        </div>
-    </section>
+                                    @case('whatsapp')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Renewal Cadence</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Meta &amp; Twilio</span>
+                                            </div>
+                                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                                                <div class="rounded-xl bg-surface-container-low border border-outline-variant py-3.5 px-2">
+                                                    <div class="font-headline font-extrabold text-lg text-on-surface tabular-nums">T-7</div>
+                                                    <div class="text-[11px] text-on-surface-variant font-medium mt-0.5">Heads-up</div>
+                                                </div>
+                                                <div class="rounded-xl bg-surface-container-low border border-outline-variant py-3.5 px-2">
+                                                    <div class="font-headline font-extrabold text-lg text-on-surface tabular-nums">T-3</div>
+                                                    <div class="text-[11px] text-on-surface-variant font-medium mt-0.5">UPI Link</div>
+                                                </div>
+                                                <div class="rounded-xl bg-primary-container py-3.5 px-2">
+                                                    <div class="font-headline font-extrabold text-lg text-primary tabular-nums">T-1</div>
+                                                    <div class="text-[11px] text-primary font-bold mt-0.5">Final</div>
+                                                </div>
+                                                <div class="rounded-xl bg-primary py-3.5 px-2">
+                                                    <div class="font-headline font-extrabold text-lg text-white">Paid</div>
+                                                    <div class="text-[11px] text-primary-container font-semibold mt-0.5">GST PDF</div>
+                                                </div>
+                                            </div>
+                                            <div class="rounded-xl bg-surface-container-low border border-outline-variant px-4 py-3 text-xs text-on-surface flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                                                <span class="flex items-center gap-2 font-medium text-on-surface-variant">
+                                                    <span class="material-symbols-outlined text-base text-primary shrink-0" aria-hidden="true">done_all</span>
+                                                    <span>Pooja Nair · Renewal reminder · ₹1,999 UPI</span>
+                                                </span>
+                                                <span class="text-[11px] font-bold text-primary shrink-0">Sent · Delivered · Read</span>
+                                            </div>
+                                        </div>
+                                        @break
 
-    {{-- 5 · Dedicated feature grid — eight labelled capability tickets --}}
-    <section id="extra-features" class="py-16 sm:py-24 bg-white">
-        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
-            <div class="grid lg:grid-cols-12 gap-4 lg:gap-10 items-end reveal">
-                <h2 class="lg:col-span-7 font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Everything your gym runs on.</h2>
-                <p class="lg:col-span-5 lg:pb-1 text-on-surface-variant text-sm sm:text-base leading-relaxed">From the front desk to the owner's desk — eight core capabilities working off one member record.</p>
-            </div>
-            <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-                @foreach ($extraFeatures as $index => $item)
-                    <article class="paper-card p-5 sm:p-6 flex flex-col reveal" style="--reveal-delay:{{ ($index % 4) * 60 }}ms;">
-                        <div class="flex items-center gap-3">
-                            <span class="w-10 h-10 rounded-xl bg-primary-container/35 text-primary flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $item['icon'] }}</span></span>
-                            <h3 class="font-headline font-bold text-base sm:text-lg leading-[1.15] text-on-surface text-balance">{{ $item['title'] }}</h3>
+                                    @case('billing')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Sample GST Tax Invoice</span>
+                                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lime-wash text-primary shrink-0">PAID</span>
+                                            </div>
+                                            <div class="space-y-2.5 text-sm">
+                                                <div class="flex justify-between"><span class="text-on-surface-variant">Monthly Membership</span><span class="font-semibold text-on-surface tabular-nums">₹1,694</span></div>
+                                                <div class="flex justify-between"><span class="text-on-surface-variant">GST (18%)</span><span class="font-semibold text-on-surface tabular-nums">₹305</span></div>
+                                                <div class="flex justify-between pt-3 border-t border-outline-variant text-base"><span class="font-bold text-on-surface">Total Collected</span><span class="font-headline font-extrabold text-primary tabular-nums">₹1,999</span></div>
+                                            </div>
+                                            <div class="grid grid-cols-3 gap-2 text-center text-[11px] font-semibold text-primary">
+                                                <span class="py-2 rounded-xl bg-surface-container border border-outline-variant">Razorpay UPI</span>
+                                                <span class="py-2 rounded-xl bg-surface-container border border-outline-variant">Partial Pay</span>
+                                                <span class="py-2 rounded-xl bg-surface-container border border-outline-variant">GST PDF</span>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('plans')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-3">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Freeze &amp; Extension Engine</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Sample preview</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant">
+                                                <div>
+                                                    <div class="text-sm font-bold text-on-surface">Annual Pro Plan</div>
+                                                    <div class="text-xs text-on-surface-variant mt-0.5">Peak access · Max 30 freeze days</div>
+                                                </div>
+                                                <span class="px-2.5 py-1 rounded-full bg-primary text-primary-container text-[11px] font-bold shrink-0">Active</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-lime-wash">
+                                                <div>
+                                                    <div class="text-sm font-bold text-primary">Freeze applied: 10 days</div>
+                                                    <div class="text-xs text-primary mt-0.5">Expiry &amp; door access extended +10d</div>
+                                                </div>
+                                                <span class="w-10 h-10 rounded-full bg-white text-primary flex items-center justify-center shrink-0">
+                                                    <span class="material-symbols-outlined text-xl" aria-hidden="true">ac_unit</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('members')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Body Measurement Progress</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Sample · 6 metrics</span>
+                                            </div>
+                                            <div class="grid grid-cols-5 gap-3 items-end h-28 px-1" aria-hidden="true">
+                                                <div class="bg-surface-container rounded-t-xl h-[86%]"></div>
+                                                <div class="bg-surface-container-highest rounded-t-xl h-[74%]"></div>
+                                                <div class="bg-primary-container rounded-t-xl h-[62%]"></div>
+                                                <div class="bg-primary/75 rounded-t-xl h-[50%]"></div>
+                                                <div class="bg-primary rounded-t-xl h-[38%]"></div>
+                                            </div>
+                                            <div class="grid grid-cols-5 gap-3 text-center text-[11px] font-semibold text-on-surface-variant px-1 -mt-2 tabular-nums">
+                                                <span>M1</span><span>M2</span><span>M3</span><span>M4</span><span class="text-primary font-bold">M5</span>
+                                            </div>
+                                            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-outline-variant text-[11px] font-semibold text-on-surface-variant">
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Weight</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Body fat</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Chest</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Waist</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Hips</span>
+                                                <span class="px-2 py-0.5 rounded-md bg-surface-container">Biceps</span>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('roles')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-1">
+                                            <div class="flex items-center justify-between gap-2 pb-3 mb-1 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Role Access Matrix</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Spatie RBAC</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 py-2.5 text-sm"><span class="font-bold text-on-surface">Gym Owner</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-primary text-primary-container shrink-0">Full Control</span></div>
+                                            <div class="flex items-center justify-between gap-2 py-2.5 border-t border-outline-variant text-sm"><span class="font-bold text-on-surface">Manager</span><span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface-container text-primary shrink-0">Ops &amp; Leads</span></div>
+                                            <div class="flex items-center justify-between gap-2 py-2.5 border-t border-outline-variant text-sm"><span class="font-bold text-on-surface">Trainer</span><span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant shrink-0">Phone Masked</span></div>
+                                            <div class="flex items-center justify-between gap-2 py-2.5 border-t border-outline-variant text-sm"><span class="font-bold text-on-surface">Receptionist</span><span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant shrink-0">No Export</span></div>
+                                        </div>
+                                        @break
+
+                                    @case('expenses')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Monthly Budget Tracker</span>
+                                                <span class="text-[11px] font-bold text-on-warning-container bg-warning-container px-2.5 py-0.5 rounded-full tabular-nums shrink-0">Sample · 82% used</span>
+                                            </div>
+                                            <div class="space-y-3.5 text-xs">
+                                                <div>
+                                                    <div class="flex justify-between mb-1.5 font-semibold text-on-surface"><span>Salaries &amp; Rent</span><span class="font-bold tabular-nums">90%</span></div>
+                                                    <div class="h-2.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-[90%] rounded-full bg-primary"></div></div>
+                                                </div>
+                                                <div>
+                                                    <div class="flex justify-between mb-1.5 font-semibold text-on-surface"><span>Marketing Ads</span><span class="font-bold tabular-nums">74%</span></div>
+                                                    <div class="h-2.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-[74%] rounded-full bg-primary-container border border-primary/20"></div></div>
+                                                </div>
+                                                <div>
+                                                    <div class="flex justify-between mb-1.5 font-semibold text-on-surface"><span>Maintenance</span><span class="font-bold tabular-nums">42%</span></div>
+                                                    <div class="h-2.5 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-[42%] rounded-full bg-primary/55"></div></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('branches')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-2.5">
+                                            <div class="flex items-center justify-between gap-2 pb-3 mb-0.5 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Branch Switcher</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Sample · 3 locations</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-primary text-white text-sm font-bold">
+                                                <span class="flex items-center gap-2"><span class="material-symbols-outlined text-base text-primary-container" aria-hidden="true">store</span>Main Branch</span>
+                                                <span class="text-primary-container tabular-nums">₹4.2L</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-sm font-semibold">
+                                                <span class="text-on-surface">Westside Studio</span>
+                                                <span class="text-primary tabular-nums font-bold">₹2.8L</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-sm font-semibold">
+                                                <span class="text-on-surface">City Center</span>
+                                                <span class="text-primary tabular-nums font-bold">₹3.1L</span>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('analytics')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-4">
+                                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Gym Health Score</span>
+                                                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">Sample · PDF · Excel</span>
+                                            </div>
+                                            <div class="flex items-center gap-5 sm:gap-6 py-1">
+                                                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-[6px] border-primary bg-lime-wash flex items-center justify-center font-headline font-extrabold text-2xl sm:text-3xl text-primary flex-shrink-0 tabular-nums">88</div>
+                                                <div class="space-y-2.5 text-sm flex-1 min-w-0">
+                                                    <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Retention</span><span class="font-bold text-primary">Healthy</span></div>
+                                                    <div class="flex justify-between gap-2 border-t border-outline-variant pt-2"><span class="text-on-surface-variant">Renewals</span><span class="font-bold text-primary">Forecasted</span></div>
+                                                    <div class="flex justify-between gap-2 border-t border-outline-variant pt-2"><span class="text-on-surface-variant">Peak Load</span><span class="font-bold text-on-surface">Balanced</span></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        @break
+
+                                    @case('churn')
+                                        <div class="rounded-2xl bg-white border border-outline p-5 sm:p-6 shadow-[0_14px_32px_-22px_rgba(22,53,31,0.28)] space-y-2.5">
+                                            <div class="flex items-center justify-between gap-2 pb-3 mb-0.5 border-b border-outline-variant">
+                                                <span class="text-xs font-bold text-on-surface">Churn Risk Signals</span>
+                                                <span class="text-[11px] font-bold text-on-danger-container bg-danger-container px-2.5 py-0.5 rounded-full shrink-0">Action needed</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-sm">
+                                                <span class="font-semibold text-on-surface">14+ days absent</span>
+                                                <span class="text-[11px] font-bold text-on-danger-container bg-danger-container px-2.5 py-0.5 rounded-full shrink-0">High risk</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-sm">
+                                                <span class="font-semibold text-on-surface">Overdue balance</span>
+                                                <span class="text-[11px] font-bold text-on-warning-container bg-warning-container px-2.5 py-0.5 rounded-full shrink-0">Medium</span>
+                                            </div>
+                                            <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-lime-wash text-sm">
+                                                <span class="font-bold text-primary">Weekly owner brief</span>
+                                                <span class="text-[11px] font-bold text-primary shrink-0">Scheduled</span>
+                                            </div>
+                                        </div>
+                                        @break
+                                @endswitch
+                            </div>
                         </div>
-                        <p class="mt-4 pt-4 border-t border-outline text-sm text-on-surface-variant leading-relaxed">{{ $item['body'] }}</p>
                     </article>
                 @endforeach
             </div>
