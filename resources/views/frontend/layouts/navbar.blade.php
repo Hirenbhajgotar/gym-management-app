@@ -29,11 +29,10 @@
                     </a>
                 @endauth
                 @guest
-                    <a href="{{ route('login') }}" class="px-3 py-2 text-on-surface hover:text-primary text-sm font-semibold transition-colors">Log In</a>
-                    <a href="{{ route('gym.register') }}" class="px-5 py-2.5 bg-primary-container text-on-primary-container font-headline font-bold text-sm rounded-full hover:bg-primary-fixed-dim active:scale-[0.98] transition-all uppercase tracking-wide flex items-center gap-2">
-                        <span>Free Trial</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                    <a href="{{ route('login') }}" class="px-3 py-2 text-on-surface hover:text-primary text-sm font-semibold transition-colors whitespace-nowrap">Log In</a>
+                    <a href="{{ route('request-demo') }}" class="px-5 py-2.5 bg-primary-container text-on-primary-container font-headline font-bold text-sm rounded-full hover:bg-primary-fixed-dim active:scale-[0.98] transition-all whitespace-nowrap flex items-center gap-1.5 shadow-[0_6px_18px_-10px_rgba(22,53,31,0.4)] hover:shadow-[0_8px_22px_-10px_rgba(22,53,31,0.5)]">
+                        <span>Book a Demo</span><span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                     </a>
-                    <a href="{{ route('request-demo') }}" class="px-4 py-2.5 bg-white text-primary border border-outline rounded-full font-headline font-semibold text-sm hover:border-primary transition-all">Demo</a>
                 @endguest
             </div>
 
@@ -71,9 +70,10 @@
                     <a href="{{ route('profile') }}" class="block w-full text-center px-4 py-3 bg-white text-primary border border-outline rounded-full font-semibold">Profile</a>
                 @endauth
                 @guest
-                    <a href="{{ route('login') }}" class="block w-full text-center px-4 py-3 bg-white text-on-surface border border-outline rounded-full font-semibold">Log In</a>
-                    <a href="{{ route('gym.register') }}" class="block w-full text-center px-6 py-3.5 bg-primary-container text-on-primary-container font-headline font-bold text-base rounded-full uppercase tracking-wide">Start Free Trial</a>
-                    <a href="{{ route('request-demo') }}" class="block w-full text-center px-6 py-3 bg-white text-primary border border-outline rounded-full font-semibold">Request a Demo</a>
+                    <a href="{{ route('login') }}" class="block w-full text-center px-4 py-3 bg-white text-on-surface border border-outline rounded-full font-semibold hover:border-primary transition-colors">Log In</a>
+                    <a href="{{ route('request-demo') }}" class="flex w-full items-center justify-center gap-1.5 px-6 py-3.5 bg-primary-container text-on-primary-container font-headline font-bold text-base rounded-full hover:bg-primary-fixed-dim active:scale-[0.98] transition-all shadow-[0_6px_18px_-10px_rgba(22,53,31,0.4)]">
+                        <span>Book a Demo</span><span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+                    </a>
                 @endguest
             </div>
         </div>
