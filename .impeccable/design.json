@@ -1,33 +1,41 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T12:10:00Z",
+  "generatedAt": "2026-12-24T08:22:00Z",
   "title": "Design System: FluxFitness",
   "extensions": {
     "colorMeta": {
-      "newsprint": { "role": "neutral", "displayName": "Warm Newsprint", "canonical": "#f2eee2", "tonalRamp": ["#2e2b25", "#47433a", "#625d51", "#817b6c", "#a8a092", "#d2cab9", "#e6dfcd", "#f2eee2"] },
-      "paper-white": { "role": "neutral", "displayName": "Paper White", "canonical": "#faf7ed", "tonalRamp": ["#35352f", "#525249", "#707067", "#8f8f86", "#afafa7", "#d1d1cb", "#eae8df", "#faf7ed"] },
-      "ink": { "role": "primary", "displayName": "Printer Ink", "canonical": "#141414", "tonalRamp": ["#000000", "#0a0a0a", "#141414", "#2b2b2b", "#484848", "#6e6e6e", "#a3a3a3", "#dcdcdc"] },
-      "reverse-ink": { "role": "primary", "displayName": "Reverse Ink", "canonical": "#1b1b19", "tonalRamp": ["#050505", "#0e0e0d", "#1b1b19", "#31312c", "#4d4d46", "#74746b", "#a6a69d", "#dcdcd7"] },
-      "vermilion": { "role": "primary", "displayName": "Printer Vermilion", "canonical": "#d33a1e", "tonalRamp": ["#481109", "#6c1a0e", "#952613", "#b52e16", "#d33a1e", "#e0664a", "#eea38f", "#f8d8ce"] },
-      "high-vis": { "role": "neutral", "displayName": "Highlighter Yellow", "canonical": "#f2c400", "tonalRamp": ["#4c3c00", "#705800", "#947600", "#b89500", "#f2c400", "#f5d24d", "#f8e394", "#fcf4d4"] },
-      "rule-gray": { "role": "neutral", "displayName": "Rule Gray", "canonical": "#c9c2b2", "tonalRamp": ["#4d4a43", "#696559", "#898475", "#aaa595", "#c9c2b2", "#d9d4c7", "#eae6db", "#f4f1e9"] },
-      "faded-ink": { "role": "neutral", "displayName": "Faded Ink", "canonical": "#4a4740", "tonalRamp": ["#141310", "#24221e", "#34312b", "#403c35", "#4a4740", "#77736a", "#a8a49b", "#d4d1ca"] }
+      "ivory": { "role": "neutral", "displayName": "Warm Ivory", "canonical": "#fbfaf6", "tonalRamp": ["#2d2c26", "#4b4940", "#6c695e", "#918d80", "#b8b4a8", "#d7d4ca", "#eeece4", "#fbfaf6"] },
+      "paper": { "role": "neutral", "displayName": "Clean Paper", "canonical": "#ffffff", "tonalRamp": ["#333331", "#51514e", "#70706c", "#90908b", "#b0b0ab", "#d0d0cc", "#eaeae7", "#ffffff"] },
+      "lime-wash": { "role": "neutral", "displayName": "Lime Wash", "canonical": "#eef6d2", "tonalRamp": ["#262f12", "#3f4d1e", "#5b6e2d", "#7b9141", "#9fb45f", "#c3d48c", "#dce8b4", "#eef6d2"] },
+      "ink": { "role": "neutral", "displayName": "Forest Ink", "canonical": "#161a12", "tonalRamp": ["#0a0c08", "#161a12", "#262c1f", "#3e4635", "#5c6452", "#848c7a", "#b4baa9", "#e0e3d9"] },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#5c6354", "tonalRamp": ["#1f221b", "#33372e", "#484d41", "#5c6354", "#7b8273", "#9ea497", "#c5c9bf", "#e5e7e1"] },
+      "lime": { "role": "primary", "displayName": "Electric Lime", "canonical": "#c7f035", "tonalRamp": ["#253000", "#3f5200", "#5d7800", "#7fa300", "#a6cf17", "#c7f035", "#ddf77a", "#f0fcbe"] },
+      "lime-dim": { "role": "primary", "displayName": "Lime Dim", "canonical": "#afd926", "tonalRamp": ["#212b00", "#384700", "#536900", "#729000", "#95b913", "#afd926", "#cbe86a", "#e6f5b0"] },
+      "forest": { "role": "primary", "displayName": "Deep Forest", "canonical": "#16351f", "tonalRamp": ["#08140b", "#16351f", "#244d30", "#356844", "#4d855c", "#74a481", "#a6c5ae", "#d7e7db"] },
+      "forest-dim": { "role": "primary", "displayName": "Forest Dim", "canonical": "#2c5233", "tonalRamp": ["#0e1a10", "#1c3320", "#2c5233", "#41704a", "#5d8f66", "#83ad8b", "#b2cdb7", "#dce9de"] },
+      "coral-old-way": { "role": "neutral", "displayName": "Manual Coral Ink", "canonical": "#7a3a24", "tonalRamp": ["#2a1109", "#461e11", "#612c1a", "#7a3a24", "#9e543a", "#c0795f", "#dca693", "#fcefe7"] },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e3e6da", "tonalRamp": ["#3b3d35", "#5a5d52", "#7a7e71", "#9b9f92", "#bdc1b4", "#d3d6ca", "#e3e6da", "#f3f4ee"] },
+      "hairline-soft": { "role": "neutral", "displayName": "Hairline Soft", "canonical": "#edf0e6", "tonalRamp": ["#3e4038", "#5f6258", "#82857a", "#a4a79c", "#c6c9be", "#dbe0d3", "#edf0e6", "#f7f8f3"] },
+      "surface-tint": { "role": "neutral", "displayName": "Surface Tint", "canonical": "#f4f6ed", "tonalRamp": ["#3f4239", "#606458", "#84887c", "#a7ab9f", "#cacdc2", "#dfe2d8", "#edf0e5", "#f4f6ed"] }
     },
     "typographyMeta": {
-      "masthead": { "displayName": "Zilla Slab Masthead", "purpose": "Front-page headline only; 700, -0.045em." },
-      "headline": { "displayName": "Zilla Slab Headline", "purpose": "Section titles and feature headings." },
-      "body": { "displayName": "Barlow Body", "purpose": "Operational copy, 60–75ch measure." },
-      "label": { "displayName": "Barlow Condensed Label", "purpose": "Uppercase tracked metadata, 0.14em." },
-      "micro": { "displayName": "Barlow Condensed Micro", "purpose": "Small print and telemetry, 10px." },
-      "label-sm": { "displayName": "Barlow Condensed Small Label", "purpose": "Compact rows, chips and mobile copy, 11px." },
-      "icon": { "displayName": "Material Symbols Outlined", "purpose": "Icon system at one stroke weight." }
+      "display": { "displayName": "Display", "purpose": "Hero headline only; 800 weight, tight -0.05em tracking." },
+      "headline": { "displayName": "Headline", "purpose": "Section titles; 800 weight, -0.04em tracking." },
+      "subhead": { "displayName": "Subhead", "purpose": "Card and ticket titles; 700 weight." },
+      "body": { "displayName": "Body", "purpose": "Paragraphs and operational copy; 60–75ch measure." },
+      "label": { "displayName": "Label", "purpose": "Uppercase tracked metadata, chips, tabs and labels." },
+      "icon": { "displayName": "Material Symbols Outlined", "purpose": "Single consistent weight icon system across all surfaces." }
     },
-    "shadows": [],
+    "shadows": [
+      { "name": "paper-rest", "value": "0 12px 34px -24px rgba(22, 53, 31, 0.32)", "purpose": "Soft forest-tinted elevation on paper cards and feature tickets at rest." },
+      { "name": "paper-hover", "value": "0 18px 40px -24px rgba(22, 53, 31, 0.42)", "purpose": "Slightly deeper lift on hovered or active cards." },
+      { "name": "garland-card", "value": "0 14px 34px -22px rgba(22, 53, 31, 0.35)", "purpose": "Elevation for hero hanging-garland feature tickets." }
+    ],
     "motion": [
-      { "name": "reveal-ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Scroll reveal and tab transitions." },
-      { "name": "ticker-drift", "value": "marquee-drift 34s linear infinite", "purpose": "Continuous capability ticker; pauses on hover." },
-      { "name": "stamp-in", "value": "stamp-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both", "purpose": "Ink-stamp reveal on the primary CTA." },
-      { "name": "live-breathe", "value": "live-breathe 2.4s ease-out infinite", "purpose": "Vermilion live status dots." }
+      { "name": "reveal-ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Scroll reveals and gentle state transitions." },
+      { "name": "rail-slide", "value": "rail-slide 23s linear infinite", "purpose": "Compositor-only hanging garland hero slider; pauses on hover and offscreen." },
+      { "name": "marquee-drift", "value": "marquee-drift 34s linear infinite", "purpose": "Continuous capability marquee drift." },
+      { "name": "journey-parallax", "value": "translate3d(0, calc(var(--journey-progress, 0) * var(--parallax-depth, 24px)), 0)", "purpose": "Per-card scroll parallax inside member journey scene panels." }
     ],
     "breakpoints": [
       { "name": "sm", "value": "640px" },
@@ -38,96 +46,99 @@
   },
   "components": [
     {
-      "name": "Vermilion Button",
+      "name": "Lime Button",
+      "kind": "button",
+      "refersTo": "button-lime",
+      "description": "Primary pill CTA on ivory and deep-forest surfaces.",
+      "html": "<button class=\"ds-btn-lime\">Book a live demo</button>",
+      "css": ".ds-btn-lime{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--color-primary-container,#c7f035);color:var(--color-on-primary-container,#161a12);border:0;border-radius:9999px;padding:16px 32px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-lime:hover{background:var(--color-primary-fixed-dim,#afd926)}.ds-btn-lime:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
+    },
+    {
+      "name": "Forest Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Square spot-color CTA on newsprint.",
-      "html": "<button class=\"ds-btn-spot\">START 14-DAY FREE TRIAL</button>",
-      "css": ".ds-btn-spot{background:#d33a1e;color:#fff;border:0;border-radius:0;padding:16px 32px;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.ds-btn-spot:hover{background:#b52e16}.ds-btn-spot:focus-visible{outline:2px solid #141414;outline-offset:3px}"
+      "description": "Primary dark-green pill action on light paper surfaces.",
+      "html": "<button class=\"ds-btn-forest\">Choose plan</button>",
+      "css": ".ds-btn-forest{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--color-primary,#16351f);color:#fff;border:0;border-radius:9999px;padding:14px 24px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-forest:hover{background:var(--color-primary-dim,#2c5233)}.ds-btn-forest:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
     },
     {
-      "name": "Ink Button",
+      "name": "Outline Pill Button",
       "kind": "button",
-      "refersTo": "button-ink",
-      "description": "Black square action used inside reverse plates.",
-      "html": "<button class=\"ds-btn-ink\">Open your free trial</button>",
-      "css": ".ds-btn-ink{background:#141414;color:#f2eee2;border:0;border-radius:0;padding:14px 24px;font:700 14px 'Barlow Condensed',sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.ds-btn-ink:hover{background:#d33a1e;color:#fff}"
+      "refersTo": "button-outline",
+      "description": "Secondary white pill button with hairline border.",
+      "html": "<button class=\"ds-btn-outline\">View plans</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--color-on-surface,#161a12);border:1px solid var(--color-outline,#e3e6da);border-radius:9999px;padding:16px 28px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:border-color .2s}.ds-btn-outline:hover{border-color:var(--color-primary,#16351f)}.ds-btn-outline:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
     },
     {
-      "name": "Ruled Panel",
+      "name": "Paper Card",
       "kind": "card",
-      "refersTo": "card-ruled",
-      "description": "Flat paper panel bounded by a 1px rule.",
-      "html": "<div class=\"ds-ruled\"><h3 class=\"ds-ruled-title\">Biometric attendance</h3><p class=\"ds-ruled-body\">Contactless check-ins and peak-hour tracking.</p></div>",
-      "css": ".ds-ruled{background:#faf7ed;border:1px solid #c9c2b2;border-radius:0;padding:24px 32px}.ds-ruled-title{font:700 20px 'Zilla Slab',Georgia,serif;color:#141414;margin:0 0 8px}.ds-ruled-body{font:400 14px/1.6 'Barlow',sans-serif;color:#4a4740;margin:0}"
+      "refersTo": "card-paper",
+      "description": "Soft white surface with hairline border and forest-tinted shadow.",
+      "html": "<article class=\"ds-paper-card\"><h3 class=\"ds-paper-title\">Biometric Gate</h3><p class=\"ds-paper-body\">Active memberships unlock turnstiles automatically.</p></article>",
+      "css": ".ds-paper-card{background:#fff;border:1px solid var(--color-outline,#e3e6da);border-radius:24px;padding:24px 32px;box-shadow:0 12px 34px -24px rgba(22,53,31,.32);transition:border-color .2s,box-shadow .2s}.ds-paper-card:hover{border-color:var(--color-primary,#16351f);box-shadow:0 18px 40px -24px rgba(22,53,31,.42)}.ds-paper-title{font:700 20px/1.2 'Bricolage Grotesque',sans-serif;color:var(--color-on-surface,#161a12);margin:0 0 8px}.ds-paper-body{font:400 14px/1.6 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);margin:0}"
     },
     {
-      "name": "Reverse Ink Plate",
+      "name": "Forest Plate",
       "kind": "card",
-      "refersTo": "plate-reverse",
-      "description": "Ops desk and closing CTA plate.",
-      "html": "<div class=\"ds-plate\"><span class=\"ds-plate-tag\">SAMPLE DATA</span></div>",
-      "css": ".ds-plate{background:#1b1b19;color:#f2eee2;border:2px solid #141414;border-radius:0;padding:32px}.ds-plate-tag{font:700 10px 'Barlow Condensed',sans-serif;letter-spacing:.16em;color:#f2c400}"
+      "refersTo": "plate-forest",
+      "description": "Deep forest contrast plate for featured pricing and final CTA.",
+      "html": "<div class=\"ds-forest-plate\"><h3 class=\"ds-plate-title\">Ready to Run Your Gym in One System?</h3><p class=\"ds-plate-sub\">14-day free trial included · No credit card required</p></div>",
+      "css": ".ds-forest-plate{background:var(--color-primary,#16351f);color:var(--color-background,#fbfaf6);border-radius:28px;padding:28px 32px}.ds-plate-title{font:800 24px/1.1 'Bricolage Grotesque',sans-serif;color:#fff;margin:0 0 8px}.ds-plate-sub{font:500 13px/1.5 'Figtree',sans-serif;color:var(--color-primary-container,#c7f035);margin:0}"
     },
     {
-      "name": "Ruled Input",
+      "name": "Input Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Square field with a heavy rule.",
+      "description": "Rounded paper input with hairline border and forest focus ring.",
       "html": "<input class=\"ds-input\" type=\"tel\" placeholder=\"+91 98200 00000\" aria-label=\"Mobile number\" />",
-      "css": ".ds-input{background:#f2eee2;border:2px solid #c9c2b2;border-radius:0;padding:10px 16px;width:100%;font:400 14px 'Barlow',sans-serif;color:#141414;caret-color:#141414}.ds-input::placeholder{color:#4a4740}.ds-input:focus{outline:none;border-color:#141414}"
+      "css": ".ds-input{background:var(--color-surface-container,#f4f6ed);border:1px solid var(--color-outline,#e3e6da);border-radius:16px;padding:12px 16px;width:100%;font:400 14px 'Figtree',sans-serif;color:var(--color-on-surface,#161a12);caret-color:var(--color-primary,#16351f);transition:border-color .2s,box-shadow .2s}.ds-input::placeholder{color:var(--color-on-surface-variant,#5c6354)}.ds-input:focus{outline:none;border-color:var(--color-primary,#16351f);box-shadow:0 0 0 3px rgba(22,53,31,.15)}"
     },
     {
-      "name": "Ticked Nav Link",
-      "kind": "nav",
-      "refersTo": "navigation",
-      "description": "Newsprint navigation link with rule underline on hover.",
-      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link\" href=\"/\">Home</a><a class=\"ds-nav-link\" href=\"/#pricing\">Pricing</a></nav>",
-      "css": ".ds-nav{display:flex;gap:20px;background:#f2eee2;border-bottom:2px solid #141414;padding:14px 24px}.ds-nav-link{font:600 14px 'Barlow',sans-serif;color:#141414;text-decoration:none;border-bottom:2px solid transparent;padding-bottom:3px}.ds-nav-link:hover{border-bottom-color:#d33a1e}"
+      "name": "Comparison Board Toggle",
+      "kind": "chip",
+      "refersTo": "button-outline",
+      "description": "Segmented pill switcher for comparing Manual vs FluxFitness.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-btn is-active\">Side by side</button><button class=\"ds-seg-btn\">By hand</button><button class=\"ds-seg-btn\">With FluxFitness</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:4px;padding:4px;border-radius:9999px;background:var(--color-surface-container,#f4f6ed);border:1px solid var(--color-outline,#e3e6da)}.ds-seg-btn{border:0;border-radius:9999px;padding:6px 14px;font:700 12px 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);background:transparent;cursor:pointer}.ds-seg-btn.is-active{background:var(--color-primary,#16351f);color:#fff}"
     },
     {
-      "name": "Press Ticker",
+      "name": "Garland Feature Ticket",
       "kind": "custom",
-      "refersTo": "press-ticker",
-      "description": "Continuous capability strip with vermilion square dots.",
-      "html": "<div class=\"ds-ticker\"><span><i></i>Automated WhatsApp Reminders</span><span><i></i>Biometric & QR Attendance</span></div>",
-      "css": ".ds-ticker{display:flex;gap:32px;border-top:2px solid #141414;border-bottom:2px solid #141414;padding:12px 24px;background:#ede8da;overflow:hidden}.ds-ticker span{font:700 12px 'Barlow Condensed',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#4a4740;white-space:nowrap;display:flex;align-items:center;gap:12px}.ds-ticker i{width:8px;height:8px;background:#d33a1e;display:inline-block}"
-    },
-    {
-      "name": "Comparison Handle",
-      "kind": "custom",
-      "refersTo": "compare-slider",
-      "description": "Circular press-stamp handle for the before/after rule.",
-      "html": "<div class=\"ds-compare\"><span class=\"ds-compare-handle\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" aria-hidden=\"true\"><path d=\"M7 8l-4 4 4 4M17 8l4 4-4 4\" stroke=\"#d33a1e\" stroke-width=\"2\" fill=\"none\"/></svg></span></div>",
-      "css": ".ds-compare{position:relative;width:100%;height:360px;border:2px solid #141414;background:#fff;overflow:hidden}.ds-compare-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;border:2px solid #d33a1e;background:#fff;display:flex;align-items:center;justify-content:center}"
+      "refersTo": "ticket-feature",
+      "description": "Hanging card ticket clipped to the hero festoon curve.",
+      "html": "<article class=\"ds-ticket\"><span class=\"ds-clip\"></span><h3 class=\"ds-ticket-title\">WhatsApp Dues</h3><p class=\"ds-ticket-sub\">Auto reminders · UPI links</p></article>",
+      "css": ".ds-ticket{position:relative;width:230px;padding:24px 20px 16px;background:#fff;border:1px solid var(--color-outline,#e3e6da);border-radius:22px;box-shadow:0 14px 34px -22px rgba(22,53,31,.35)}.ds-clip{position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:14px;height:18px;border-radius:4px;background:var(--color-primary-container,#c7f035);border:1px solid var(--color-primary,#16351f)}.ds-ticket-title{font:700 16px/1.2 'Bricolage Grotesque',sans-serif;color:var(--color-on-surface,#161a12);margin:0 0 4px}.ds-ticket-sub{font:400 12px/1.4 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);margin:0}"
     }
   ],
   "narrative": {
-    "northStar": "The Daily Rep",
-    "overview": "A gym-operations newspaper: warm newsprint, heavy black slab mastheads, hard rules, numbered classified columns and a single vermilion spot. The product is demonstrated as a paper would report it — facts in columns, steps in numerical order, an ops desk printed in reverse ink. The high-vis yellow is a highlighter, never a general accent. This world deliberately refuses the rounded-card SaaS landing page: no pills, no shadows, no gradient text, no glass, no emoji, no eyebrow kicker above a heading, and no sliding feature rail. Motion is a press ticker, a slow parallax band, auto-cycling classified columns and an ink-stamp reveal — all stopped under prefers-reduced-motion.",
+    "northStar": "Lime on Ivory",
+    "overview": "A warm, light marketing surface for Indian gym owners: ivory paper ground, forest-green ink, soft white cards with hairline borders, and a single electric-lime accent that marks CTAs, active states and live signals. Contrast moments are deep-forest plates with lime text — never a dark theme.",
     "keyCharacteristics": [
-      "Newsprint ground, ink type, one vermilion spot, one high-vis band.",
-      "Zilla Slab mastheads, Barlow body, Barlow Condensed tracked labels, Material Symbols.",
-      "Zero-radius surfaces, 1px/3px rules, double-rule masthead, numbered rows, stamp motifs.",
-      "Flat: no shadows or gradients; depth comes from reverse-ink plates and rule weight."
+      "Light ground (#FBFAF6 ivory / #FFFFFF paper) everywhere; no dark theme, no gradients.",
+      "Bricolage Grotesque display headings (tight, heavy), Figtree body and uppercase tracked labels.",
+      "Rounded language: pill buttons and nav, 22–28px cards/plates, 1px hairline borders.",
+      "Soft forest-tinted shadows for lift; forest plates for contrast; manual tints only for the manual/old way side and error states.",
+      "One motion grammar: scroll reveals, hanging garland hero slider, capability marquee and per-card journey parallax — all reduced-motion safe."
     ],
     "rules": [
-      { "name": "The Single Spot Rule", "body": "Vermilion is the only accent. Nothing else competes with it except the one high-vis band.", "section": "colors" },
-      { "name": "The Flat Rule", "body": "No shadows, no gradients, no blur. Hierarchy comes from rule weight, plate reversal and scale.", "section": "colors" },
-      { "name": "The Bare Heading Rule", "body": "A heading carries its own weight — never place a kicker or eyebrow pill above it.", "section": "typography" },
-      { "name": "The Ink Plate Rule", "body": "Reverse-ink plates are reserved for the ops desk, the featured rate and the closing CTA.", "section": "elevation" }
+      { "name": "The Light Ground Rule", "body": "The page is light from top to bottom. Forest plates are accents inside it; never flip a whole section or the page to dark.", "section": "colors" },
+      { "name": "The No-Gradient Rule", "body": "No gradients anywhere — neither backgrounds nor text. Depth comes from flat tints, forest plates, hairlines and soft shadows.", "section": "colors" },
+      { "name": "The Forest Plate Rule", "body": "Deep-forest plates (with ivory/lime text) are reserved for the featured pricing card and the closing CTA; forest also anchors active navigation fills.", "section": "elevation" }
     ],
     "dos": [
       "Do use Material Symbols Outlined at one consistent weight; never emoji as icons.",
-      "Do keep numerals tabular in dashboards, prices and the rate card.",
-      "Do theme selection, focus rings, caret, scrollbars and underline offset from the palette.",
+      "Do keep numerals tabular in dashboards, prices and the revenue calculator.",
+      "Do theme selection, focus rings, caret, scrollbars and underline offset from the lime/forest palette.",
+      "Do keep the page light and flat-tinted; use forest plates intentionally for contrast.",
       "Do disable continuous motion and keep content visible under prefers-reduced-motion."
     ],
     "donts": [
-      "Don't add kicker/eyebrow pills above headings, gradient text or rounded cards.",
-      "Don't use shadows, glass blur or neon glows — the world is flat ink on paper.",
-      "Don't invent metrics, testimonials or case studies; PRODUCT.md flags existing numbers as unverified.",
-      "Don't reintroduce the sliding feature rail in the hero; it was explicitly removed."
+      "Don't use gradients (backgrounds, text or buttons), dark sections or dark theme toggles on the marketing page.",
+      "Don't use heavy borders, square corners or serif newspaper type — this world is rounded and soft.",
+      "Don't invent metrics, testimonials, case studies, discounts or support-time guarantees; PRODUCT.md flags existing numbers as unverified placeholder copy.",
+      "Don't use manual tints outside the \"old manual way\" comparison side and error states.",
+      "Don't add uppercase eyebrow/kicker labels above headings, FEATURE 0n counters, same-size icon-heading-text card grids, decorative arrows on non-interactive cards, or repeated bolt / Verified / live-dot decorations.",
+      "Don't ship fake affordances that collect nothing or unverified status badges on static previews."
     ]
   }
 }

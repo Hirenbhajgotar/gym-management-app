@@ -24,10 +24,10 @@
             <div>
                 <h4 class="font-headline font-bold text-xs uppercase tracking-widest text-primary mb-5">Product</h4>
                 <ul class="space-y-3 text-sm text-on-surface-variant">
-                    <li><a href="{{ route('home') }}#crm-integration" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">filter_alt</span> Social CRM Leads</a></li>
-                    <li><a href="{{ route('home') }}#user-management" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">badge</span> Staff &amp; Member Access</a></li>
-                    <li><a href="{{ route('home') }}#attendance-tracking" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">how_to_reg</span> Smart Attendance</a></li>
-                    <li><a href="{{ route('home') }}#multi-location" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">store</span> Multi-Branch Chains</a></li>
+                    <li><a href="{{ route('home') }}#feature-leads" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">filter_alt</span> Social CRM Leads</a></li>
+                    <li><a href="{{ route('home') }}#feature-roles" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">badge</span> Staff &amp; Member Access</a></li>
+                    <li><a href="{{ route('home') }}#feature-access" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">how_to_reg</span> Smart Attendance</a></li>
+                    <li><a href="{{ route('home') }}#feature-branches" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">store</span> Multi-Branch Chains</a></li>
                     <li><a href="{{ route('home') }}#pricing" class="hover:text-primary transition-colors flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">payments</span> Automated Billing</a></li>
                 </ul>
             </div>
@@ -36,9 +36,9 @@
             <div>
                 <h4 class="font-headline font-bold text-xs uppercase tracking-widest text-primary mb-5">Solutions</h4>
                 <ul class="space-y-3 text-sm text-on-surface-variant">
-                    <li><a href="{{ route('home') }}#solutions" class="hover:text-primary transition-colors">Single Gyms &amp; Studios</a></li>
-                    <li><a href="{{ route('home') }}#solutions" class="hover:text-primary transition-colors">Multi-Location Chains</a></li>
-                    <li><a href="{{ route('home') }}#solutions" class="hover:text-primary transition-colors">CrossFit &amp; MMA Centers</a></li>
+                    <li><a href="{{ route('home') }}#business-types" class="hover:text-primary transition-colors">Single Gyms &amp; Studios</a></li>
+                    <li><a href="{{ route('home') }}#business-types" class="hover:text-primary transition-colors">Multi-Location Chains</a></li>
+                    <li><a href="{{ route('home') }}#business-types" class="hover:text-primary transition-colors">CrossFit &amp; MMA Centers</a></li>
                     <li><a href="{{ route('home') }}#pricing" class="hover:text-primary transition-colors">Enterprise Gyms</a></li>
                     <li><a href="{{ route('request-demo') }}" class="hover:text-primary transition-colors">Personalized Demo</a></li>
                 </ul>

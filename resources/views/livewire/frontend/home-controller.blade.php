@@ -163,12 +163,90 @@
                 ],
             ],
         ];
-        $capabilityRows = [
-            ['id' => 'attendance-tracking', 'title' => 'Biometric & QR attendance', 'body' => 'Fingerprint, face and rotating QR check-ins write straight to the member record, with peak-hour counts and inactivity alerts.'],
-            ['id' => 'billing', 'title' => 'UPI & GST billing', 'body' => 'Collect via UPI, post partial payments, and generate GST invoices without retyping member details.'],
-            ['id' => 'user-management', 'title' => 'Role-based staff access', 'body' => 'Owners, managers, receptionists and trainers each see the workflows they need, with member phone numbers masked for desk staff.'],
-            ['id' => 'multi-location', 'title' => 'Multi-branch control', 'body' => 'Switch between branches from one owner view and compare collections and attendance across locations.'],
-            ['id' => 'analytics', 'title' => 'Financial reports', 'body' => 'Track collections, expiries and retention by plan and branch, then export to Excel or PDF.'],
+        $trustMetrics = [
+            ['value' => '2,400+', 'label' => 'Active members'],
+            ['value' => '4.9', 'label' => 'Owner rating', 'star' => true],
+            ['value' => '99%', 'label' => 'WhatsApp delivery'],
+        ];
+        $businessTypes = [
+            [
+                'icon' => 'fitness_center',
+                'title' => 'Strength & Commercial Gyms',
+                'body' => 'High-volume memberships, biometric turnstiles and automated GST renewals built for busy front desks.',
+                'tags' => ['Biometric & QR gates', 'GST invoices', 'WhatsApp dues'],
+                'featured' => true,
+            ],
+            [
+                'icon' => 'domain',
+                'title' => 'Multi-Branch Fitness Chains',
+                'body' => 'Run every location from one owner login with isolated branch data, revenue comparisons and roaming access.',
+                'tags' => ['Owner console', 'Branch reports', 'Roaming passes'],
+                'featured' => true,
+            ],
+            [
+                'icon' => 'sprint',
+                'title' => 'CrossFit, HIIT & Functional Boxes',
+                'body' => 'Flexible plan tiers, daily attendance tracking and scoped trainer access for group-led floors.',
+                'featured' => false,
+            ],
+            [
+                'icon' => 'self_improvement',
+                'title' => 'Yoga, Pilates & Dance Studios',
+                'body' => 'Monthly or quarterly passes, automatic freeze extensions and timely WhatsApp class updates.',
+                'featured' => false,
+            ],
+            [
+                'icon' => 'sports_mma',
+                'title' => 'Martial Arts, MMA & Boxing Clubs',
+                'body' => 'Unified member profiles, Meta ad trial QR passes and automated fee due reminders.',
+                'featured' => false,
+            ],
+            [
+                'icon' => 'person_check',
+                'title' => 'Personal Training Studios',
+                'body' => 'Trainer assignments, member phone masking and body measurement progress on one profile.',
+                'featured' => false,
+            ],
+        ];
+        $featuredBusinessTypes = array_values(array_filter($businessTypes, fn (array $b): bool => $b['featured']));
+        $specialtyBusinessTypes = array_values(array_filter($businessTypes, fn (array $b): bool => ! $b['featured']));
+        $softwareBenefits = [
+            [
+                'icon' => 'schedule',
+                'title' => 'Save Time on Daily Operations',
+                'body' => 'Biometric and rotating QR check-ins, Meta lead sync and GST PDF invoices run automatically instead of in paper registers.',
+                'tag' => 'Auto workflows',
+            ],
+            [
+                'icon' => 'favorite',
+                'title' => 'Improve Member Experience',
+                'body' => 'Self-service Razorpay renewals, timely WhatsApp updates and body measurement progress keep members informed and engaged.',
+                'tag' => 'WhatsApp & QR',
+            ],
+            [
+                'icon' => 'currency_rupee',
+                'title' => 'Increase Revenue & Reduce Leakages',
+                'body' => 'Automated T-7, T-3 and T-1 WhatsApp reminders with UPI links collect renewals before memberships quietly lapse.',
+                'tag' => 'UPI reminders',
+            ],
+            [
+                'icon' => 'badge',
+                'title' => 'Better Control Over Staff & Trainers',
+                'body' => 'Role-based portals mask member phone numbers from desk staff, lock bulk exports to owners and log sensitive actions.',
+                'tag' => 'RBAC & masking',
+            ],
+            [
+                'icon' => 'door_front',
+                'title' => 'Stop Unauthorized Floor Entry',
+                'body' => 'Expired, frozen or archived passes are held at the turnstile in real time without awkward conversations at the desk.',
+                'tag' => 'Turnstile sync',
+            ],
+            [
+                'icon' => 'trending_up',
+                'title' => 'Scale Your Gym with Confidence',
+                'body' => 'Freeze rules, partial payment plans and multi-branch roaming keep working cleanly as your member base grows.',
+                'tag' => 'Multi-branch',
+            ],
         ];
         // Static festoon offsets for the CSS-only garland. Each cycle of eight
         // cards owns a smooth cubic string with rounded joins; string, clips and
@@ -209,10 +287,50 @@
         $garlandDesktop = $garlandOffsets(2304, 1.0, 23);
         $garlandMobile = $garlandOffsets(2000, 96 / 140, 23);
         $comparisonRows = [
-            ['manual' => 'Aditya Sharma · ₹1,999 due', 'manualIcon' => 'pending', 'flux' => 'Aditya Sharma · renewed', 'fluxIcon' => 'check_circle'],
-            ['manual' => 'Register checked twice · no payment', 'manualIcon' => 'sync_problem', 'flux' => '₹1,999 via UPI · GST invoice sent', 'fluxIcon' => 'done_all'],
-            ['manual' => "Pooja's expiry missed · no follow-up", 'manualIcon' => 'person_off', 'flux' => 'Pooja · renewal reminder queued', 'fluxIcon' => 'schedule_send'],
-            ['manual' => 'Floor count on paper · expired entry missed', 'manualIcon' => 'visibility_off', 'flux' => 'Live floor count · gate holds expired passes', 'fluxIcon' => 'how_to_reg'],
+            [
+                'moment' => 'Dues',
+                'manualTitle' => 'Aditya Sharma · ₹1,999 due',
+                'manualNote' => 'Waiting for a call or desk visit',
+                'manualStatus' => 'Due',
+                'manualIcon' => 'pending',
+                'fluxTitle' => 'Aditya Sharma · renewed',
+                'fluxNote' => 'Validity extended automatically',
+                'fluxStatus' => 'Renewed',
+                'fluxIcon' => 'check_circle',
+            ],
+            [
+                'moment' => 'Billing',
+                'manualTitle' => 'Register checked twice · no payment',
+                'manualNote' => 'Manual entry, no receipt sent',
+                'manualStatus' => 'Unpaid',
+                'manualIcon' => 'sync_problem',
+                'fluxTitle' => '₹1,999 via UPI · GST invoice sent',
+                'fluxNote' => 'Reconciled and delivered on WhatsApp',
+                'fluxStatus' => 'Sent',
+                'fluxIcon' => 'done_all',
+            ],
+            [
+                'moment' => 'Renewals',
+                'manualTitle' => "Pooja's expiry missed · no follow-up",
+                'manualNote' => 'Discovered only after she stops coming',
+                'manualStatus' => 'Missed',
+                'manualIcon' => 'person_off',
+                'fluxTitle' => 'Pooja · renewal reminder queued',
+                'fluxNote' => 'Scheduled before expiry with UPI link',
+                'fluxStatus' => 'Queued',
+                'fluxIcon' => 'schedule_send',
+            ],
+            [
+                'moment' => 'Door access',
+                'manualTitle' => 'Floor count on paper · expired entry missed',
+                'manualNote' => 'Front desk tracks check-ins by eye',
+                'manualStatus' => 'Manual',
+                'manualIcon' => 'visibility_off',
+                'fluxTitle' => 'Live floor count · gate holds expired passes',
+                'fluxNote' => 'Only active memberships unlock entry',
+                'fluxStatus' => 'Enforced',
+                'fluxIcon' => 'how_to_reg',
+            ],
         ];
     @endphp
 
@@ -226,21 +344,15 @@
                 WhatsApp renewal reminders, biometric and QR door access, UPI and GST billing, and ad leads — in one place, so your front desk stops chasing and members keep showing up.
             </p>
 
-            <div class="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-                <button type="button" wire:click="startFreeTrial" wire:loading.attr="disabled" wire:target="startFreeTrial"
-                    class="group cursor-pointer inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-headline font-bold text-sm px-8 py-4 rounded-full transition-colors disabled:opacity-70 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                    <span wire:loading.remove wire:target="startFreeTrial">Start 14-day free trial</span>
-                    <span wire:loading.flex wire:target="startFreeTrial" class="flex items-center gap-2">
-                        <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                        Starting trial...
-                    </span>
+            <div class="mt-9 flex flex-col items-center justify-center gap-3.5">
+                <a href="{{ route('request-demo') }}" class="group w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-headline font-bold text-sm px-8 py-4 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                    <span class="material-symbols-outlined text-lg" aria-hidden="true">calendar_month</span>
+                    Book a live demo
                     <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform" aria-hidden="true">arrow_forward</span>
-                </button>
-
-                <a href="{{ route('request-demo') }}" class="group inline-flex items-center gap-2 bg-white border border-outline hover:border-primary text-on-surface font-headline font-bold text-sm px-7 py-4 rounded-full transition-colors">
-                    <span class="material-symbols-outlined text-lg group-hover:translate-x-0.5 transition-transform" aria-hidden="true">calendar_month</span>
-                    Book a live walkthrough
                 </a>
+                <p class="text-sm font-medium text-on-surface-variant">
+                    Includes a <strong class="font-bold text-primary">14-day free trial</strong> — no credit card required.
+                </p>
             </div>
 
             {{-- Hanging garland: fixed repeating string, cards ride its curve as the track loops --}}
@@ -270,6 +382,60 @@
                         </div>
                     @endforeach
                 </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- 2 · Rating & metrics CTA banner --}}
+    <section id="trust-stats" aria-label="Platform highlights" class="bg-primary text-white border-y border-white/10">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl py-7 sm:py-9">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-7 lg:gap-10">
+                <dl class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/15 flex-1">
+                    @foreach ($trustMetrics as $metric)
+                        <div class="py-4 sm:py-1 first:pt-0 last:pb-0 sm:first:pl-0 sm:px-7 lg:px-8 first:sm:pr-7 flex items-center sm:flex-col sm:items-start justify-between sm:justify-center gap-1.5">
+                            <dt class="order-2 text-xs font-bold uppercase tracking-[0.14em] text-white/75">{{ $metric['label'] }}</dt>
+                            <dd class="order-1 font-headline font-extrabold text-3xl sm:text-4xl leading-none tracking-[-0.04em] text-primary-container tabular-nums inline-flex items-center gap-1.5">
+                                <span>{{ $metric['value'] }}</span>
+                                @if (!empty($metric['star']))
+                                    <span class="material-symbols-outlined filled text-2xl sm:text-3xl text-primary-container" aria-hidden="true">star</span>
+                                @endif
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
+                <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
+                    <a href="{{ route('request-demo') }}" class="group inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-headline font-bold text-sm px-7 py-3.5 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-primary">
+                        Book a demo
+                        <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform" aria-hidden="true">arrow_forward</span>
+                    </a>
+                    <p class="text-xs font-medium text-white/75 text-center sm:text-right">14-day free trial included</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- 3 · Boost revenue & efficiency — visitor-specified outcomes --}}
+    <section id="boost-revenue" class="py-16 sm:py-24 bg-background">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="max-w-3xl reveal">
+                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Boost revenue &amp; efficiency with smart gym management system</h2>
+                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Six everyday wins when your members, staff, billing and branches run on one platform.</p>
+            </div>
+            <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                @foreach ([
+                    ['icon' => 'dashboard', 'title' => 'Everything in one place', 'body' => 'Leads, members, attendance, payments and reports live on the same record instead of scattered across registers and sheets.'],
+                    ['icon' => 'groups', 'title' => 'Better control over staff & trainers', 'body' => 'Give each role the workflows they need, with scoped assignments, masked phone numbers and login audit trails.'],
+                    ['icon' => 'favorite', 'title' => 'Happier, more engaged members', 'body' => 'WhatsApp updates, self-service renewals and progress tracking keep members informed without a trip to the desk.'],
+                    ['icon' => 'domain_add', 'title' => 'Ready to grow when you are', 'body' => 'Add branches and cross-branch roaming passes under one owner view as your gym grows into a chain.'],
+                    ['icon' => 'support_agent', 'title' => 'Support that actually helps', 'body' => 'Reach our team on WhatsApp or phone, Monday to Saturday, in Hindi and English — no IVR loops.'],
+                    ['icon' => 'monitoring', 'title' => 'Clear view of your revenue', 'body' => 'See collections, expenses, budget thresholds and scheduled reports together, by plan and by branch.'],
+                ] as $index => $benefit)
+                    <article class="paper-card benefit-card p-6 reveal" style="--reveal-delay:{{ ($index % 3) * 60 }}ms;">
+                        <span class="w-11 h-11 rounded-2xl bg-primary-container/35 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-2xl" aria-hidden="true">{{ $benefit['icon'] }}</span></span>
+                        <h3 class="mt-5 font-headline font-bold text-lg leading-[1.15] text-on-surface text-balance">{{ $benefit['title'] }}</h3>
+                        <p class="mt-2 text-sm text-on-surface-variant leading-relaxed">{{ $benefit['body'] }}</p>
+                    </article>
+                @endforeach
             </div>
         </div>
     </section>
@@ -305,7 +471,7 @@
                             <ul class="mt-6 space-y-2.5">
                                 @foreach ($step['bullets'] as $bullet)
                                     <li class="flex items-start gap-2.5 text-sm text-on-surface leading-snug">
-                                        <span class="material-symbols-outlined text-[18px] text-primary mt-0.5 flex-shrink-0" aria-hidden="true">check_circle</span>
+                                        <span class="material-symbols-outlined text-lg text-primary mt-0.5 flex-shrink-0" aria-hidden="true">check_circle</span>
                                         <span>{{ $bullet }}</span>
                                     </li>
                                 @endforeach
@@ -578,7 +744,106 @@
         </div>
     </section>
 
-    {{-- 6 · Why choose us — numbered reasons in one ruled editorial plate --}}
+    {{-- 5 · Fitness business types — split header, 2 flagship plates + 4 open studio columns --}}
+    <section id="business-types" class="py-16 sm:py-24 bg-background">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 reveal">
+                <div class="max-w-2xl">
+                    <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">
+                        Gym Software for Every Type of Fitness Business.
+                    </h2>
+                    <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed max-w-[58ch]">
+                        Whether you run a single neighbourhood gym or a multi-city chain, plans, access rules, WhatsApp reminders and staff portals adapt to how your floor operates.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    <a href="{{ route('request-demo') }}" class="inline-flex items-center gap-2 bg-primary hover:bg-primary-dim text-white font-headline font-bold text-sm px-6 py-3.5 rounded-full transition-colors">
+                        See it for your setup
+                        <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span>
+                    </a>
+                    <a href="#pricing" class="inline-flex items-center text-sm font-headline font-bold text-primary underline underline-offset-4 hover:text-primary-dim transition-colors px-2 py-2">
+                        View plans
+                    </a>
+                </div>
+            </div>
+
+            {{-- Tier 1: Flagship high-volume & multi-branch formats --}}
+            <div class="mt-10 sm:mt-12 grid md:grid-cols-2 gap-5 reveal" style="--reveal-delay:60ms;">
+                @foreach ($featuredBusinessTypes as $biz)
+                    <article class="paper-card p-6 sm:p-8 flex flex-col justify-between gap-6">
+                        <div class="flex items-start gap-4 sm:gap-5">
+                            <span class="w-12 h-12 rounded-2xl bg-primary-container/35 text-primary flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-2xl" aria-hidden="true">{{ $biz['icon'] }}</span>
+                            </span>
+                            <div class="min-w-0">
+                                <h3 class="font-headline font-bold text-xl sm:text-2xl leading-[1.15] tracking-[-0.02em] text-on-surface">{{ $biz['title'] }}</h3>
+                                <p class="mt-2 text-sm sm:text-[15px] text-on-surface-variant leading-relaxed max-w-[48ch]">{{ $biz['body'] }}</p>
+                            </div>
+                        </div>
+                        <ul class="flex flex-wrap gap-2 pt-4 border-t border-outline-variant" aria-label="Key capabilities">
+                            @foreach ($biz['tags'] as $tag)
+                                <li class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-xs font-semibold text-primary">{{ $tag }}</li>
+                            @endforeach
+                        </ul>
+                    </article>
+                @endforeach
+            </div>
+
+            {{-- Tier 2: Specialty studio formats directly on the ivory ground --}}
+            <div class="mt-10 sm:mt-12 pt-9 sm:pt-10 border-t border-outline grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8 reveal" style="--reveal-delay:120ms;">
+                @foreach ($specialtyBusinessTypes as $biz)
+                    <article class="flex flex-col">
+                        <span class="w-10 h-10 rounded-xl bg-lime-wash text-primary flex items-center justify-center flex-shrink-0">
+                            <span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $biz['icon'] }}</span>
+                        </span>
+                        <h3 class="mt-4 font-headline font-bold text-lg leading-[1.2] tracking-[-0.01em] text-on-surface text-balance">{{ $biz['title'] }}</h3>
+                        <p class="mt-2 text-sm text-on-surface-variant leading-relaxed">{{ $biz['body'] }}</p>
+                    </article>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    {{-- 6 · Benefits of using gym management software — clean ruled ledger --}}
+    <section id="software-benefits" class="py-16 sm:py-24 bg-white">
+        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
+            <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 reveal">
+                <div class="max-w-2xl">
+                    <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">
+                        Benefits of Using Gym Management Software.
+                    </h2>
+                    <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed max-w-[58ch]">
+                        Move past paper registers, missed renewals and scattered spreadsheets — here is what changes from day one.
+                    </p>
+                </div>
+                <div class="shrink-0">
+                    <p class="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                        <span class="material-symbols-outlined text-lg" aria-hidden="true">verified</span>
+                        14-day free trial · No credit card required
+                    </p>
+                </div>
+            </div>
+
+            <ul class="mt-10 sm:mt-12 border-y border-outline divide-y divide-outline reveal" style="--reveal-delay:80ms;">
+                @foreach ($softwareBenefits as $item)
+                    <li class="py-6 sm:py-7 px-2 sm:px-4 grid md:grid-cols-12 gap-3 md:gap-6 items-start md:items-center transition-colors hover:bg-lime-wash/40">
+                        <div class="md:col-span-5 lg:col-span-4 flex items-start sm:items-center gap-3.5 sm:gap-4">
+                            <span class="w-10 h-10 rounded-full bg-lime-wash text-primary flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $item['icon'] }}</span>
+                            </span>
+                            <h3 class="font-headline font-bold text-lg sm:text-xl leading-[1.2] text-on-surface text-balance">{{ $item['title'] }}</h3>
+                        </div>
+                        <p class="md:col-span-5 lg:col-span-6 text-sm sm:text-base text-on-surface-variant leading-relaxed pl-[54px] sm:pl-14 md:pl-0 max-w-[60ch]">{{ $item['body'] }}</p>
+                        <div class="pl-[54px] sm:pl-14 md:pl-0 md:col-span-2 flex md:justify-end">
+                            <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-xs font-semibold text-primary whitespace-nowrap">{{ $item['tag'] }}</span>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </section>
+
+    {{-- 7 · Why choose us — numbered reasons in one ruled editorial plate --}}
     <section id="why-choose-us" class="py-16 sm:py-24 bg-background">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal">
@@ -608,128 +873,109 @@
         </div>
     </section>
 
-    {{-- 7 · Boost revenue & efficiency — visitor-specified outcomes --}}
-    <section id="boost-revenue" class="py-16 sm:py-24 bg-white">
-        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
-            <div class="max-w-3xl reveal">
-                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Boost revenue &amp; efficiency with smart gym management system</h2>
-                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Six everyday wins when your members, staff, billing and branches run on one platform.</p>
-            </div>
-            <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                @foreach ([
-                    ['icon' => 'dashboard', 'title' => 'Everything in one place', 'body' => 'Leads, members, attendance, payments and reports live on the same record instead of scattered across registers and sheets.'],
-                    ['icon' => 'groups', 'title' => 'Better control over staff & trainers', 'body' => 'Give each role the workflows they need, with scoped assignments, masked phone numbers and login audit trails.'],
-                    ['icon' => 'favorite', 'title' => 'Happier, more engaged members', 'body' => 'WhatsApp updates, self-service renewals and progress tracking keep members informed without a trip to the desk.'],
-                    ['icon' => 'domain_add', 'title' => 'Ready to grow when you are', 'body' => 'Add branches and cross-branch roaming passes under one owner view as your gym grows into a chain.'],
-                    ['icon' => 'support_agent', 'title' => 'Support that actually helps', 'body' => 'Reach our team on WhatsApp or phone, Monday to Saturday, in Hindi and English — no IVR loops.'],
-                    ['icon' => 'monitoring', 'title' => 'Clear view of your revenue', 'body' => 'See collections, expenses, budget thresholds and scheduled reports together, by plan and by branch.'],
-                ] as $index => $benefit)
-                    <article class="paper-card benefit-card p-6 reveal" style="--reveal-delay:{{ ($index % 3) * 60 }}ms;">
-                        <span class="w-11 h-11 rounded-2xl bg-primary-container/35 text-primary flex items-center justify-center"><span class="material-symbols-outlined text-2xl" aria-hidden="true">{{ $benefit['icon'] }}</span></span>
-                        <h3 class="mt-5 font-headline font-bold text-lg leading-[1.15] text-on-surface text-balance">{{ $benefit['title'] }}</h3>
-                        <p class="mt-2 text-sm text-on-surface-variant leading-relaxed">{{ $benefit['body'] }}</p>
-                    </article>
-                @endforeach
-            </div>
-        </div>
-    </section>
-
     {{-- 8 · Solutions — manual vs Flux comparison, journey, calculator --}}
-    <section id="solutions" class="py-16 sm:py-24 bg-background">
+    <section id="solutions" class="py-16 sm:py-24 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl space-y-14 sm:space-y-20">
             <div class="max-w-3xl reveal">
                 <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">The same day. Two very different gyms.</h2>
-                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Drag the centre grip to compare both sides of the same day. Left is the register book run by hand; right is IronCore Fitness running on FluxFitness.</p>
+                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Compare four moments from the same day side by side — the register book run by hand on the left, IronCore Fitness running on FluxFitness on the right.</p>
             </div>
 
-            <div class="paper-card p-4 sm:p-6 reveal" x-data="{ pos: 50 }">
-                <div class="flex items-center justify-between gap-3 px-1 sm:px-2 pb-4">
-                    <span class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-manual-ink">
-                        <span class="material-symbols-outlined text-base" aria-hidden="true">edit_note</span> By hand
-                    </span>
-                    <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">
-                        <span class="material-symbols-outlined text-base" aria-hidden="true">swap_horiz</span> Drag to compare
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-                        With FluxFitness
-                    </span>
+            <div class="paper-card overflow-hidden reveal" x-data="{ view: 'both' }">
+                {{-- Top bar: context + view switcher --}}
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-6 py-4 bg-white border-b border-outline">
+                    <span class="text-xs font-bold uppercase tracking-[0.14em] text-on-surface-variant">Sample day · 4 moments compared</span>
+                    <div class="inline-flex items-center p-1 rounded-full bg-surface-container border border-outline self-start sm:self-auto" role="group" aria-label="Comparison view">
+                        <button type="button" @click="view = 'both'" :aria-pressed="String(view === 'both')"
+                            :class="view === 'both' ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:text-on-surface'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">Side by side</button>
+                        <button type="button" @click="view = 'manual'" :aria-pressed="String(view === 'manual')"
+                            :class="view === 'manual' ? 'bg-manual-ink text-white shadow-sm' : 'text-on-surface-variant hover:text-on-surface'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">By hand</button>
+                        <button type="button" @click="view = 'flux'" :aria-pressed="String(view === 'flux')"
+                            :class="view === 'flux' ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:text-on-surface'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap">With FluxFitness</button>
+                    </div>
                 </div>
 
-                {{-- Tablet and up: resizable split panes — both sides stay readable at rest --}}
-                <div class="hidden sm:block relative h-[460px] rounded-2xl border border-outline overflow-hidden select-none focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2">
-                    <div class="absolute inset-y-0 left-0 bg-manual-surface overflow-hidden" :style="'width:' + pos + '%'">
-                        <div class="h-full w-full p-5 lg:p-7 flex flex-col">
-                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-manual-border">
-                                <span class="font-headline font-bold text-sm text-manual-ink truncate">Register book · by hand</span>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-manual-ink/70 flex-shrink-0">Manual</span>
-                            </div>
-                            <div class="mt-4 space-y-2.5">
-                                @foreach ($comparisonRows as $row)
-                                    <div class="h-[60px] border border-manual-border bg-white/70 rounded-xl px-3.5 flex items-center justify-between gap-3">
-                                        <span class="text-[11px] lg:text-xs text-manual-ink leading-snug line-clamp-2">{{ $row['manual'] }}</span>
-                                        <span class="material-symbols-outlined text-error text-lg flex-shrink-0" aria-hidden="true">{{ $row['manualIcon'] }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <p class="mt-auto pt-4 text-[11px] lg:text-xs font-bold text-manual-ink flex items-center gap-2"><span class="material-symbols-outlined text-base flex-shrink-0" aria-hidden="true">history</span> Chased by hand, whenever someone remembers</p>
-                        </div>
+                {{-- Single responsive comparison board — no duplicate mobile/desktop DOM, zero layout thrashing --}}
+                <div class="grid grid-cols-1" :class="view === 'both' ? 'md:grid-cols-2' : 'grid-cols-1'">
+                    {{-- Column headers --}}
+                    <div x-show="view !== 'flux'" class="px-5 sm:px-7 py-4 bg-manual-surface border-b border-manual-border flex items-center justify-between gap-3"
+                        :class="view === 'both' ? 'md:border-r md:border-r-outline' : ''">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-8 h-8 rounded-lg bg-white/80 border border-manual-border text-manual-ink flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-lg" aria-hidden="true">edit_note</span>
+                            </span>
+                            <span class="font-headline font-bold text-sm sm:text-base text-manual-ink truncate">Register book · by hand</span>
+                        </span>
+                        <span class="px-2.5 py-1 rounded-full bg-white/75 border border-manual-border text-xs font-bold text-manual-ink flex-shrink-0">Manual</span>
                     </div>
-                    <div class="absolute inset-y-0 right-0 bg-white overflow-hidden" :style="'width: calc(100% - ' + pos + '%)'">
-                        <div class="h-full w-full p-5 lg:p-7 flex flex-col">
-                            <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline">
-                                <span class="font-headline font-bold text-sm text-on-surface truncate">IronCore Fitness · Today</span>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-primary flex-shrink-0">FluxFitness</span>
-                            </div>
-                            <div class="mt-4 space-y-2.5">
-                                @foreach ($comparisonRows as $row)
-                                    <div class="h-[60px] border border-outline bg-surface-container-lowest rounded-xl px-3.5 flex items-center justify-between gap-3">
-                                        <span class="text-[11px] lg:text-xs text-on-surface leading-snug line-clamp-2">{{ $row['flux'] }}</span>
-                                        <span class="material-symbols-outlined text-primary text-lg flex-shrink-0" aria-hidden="true">{{ $row['fluxIcon'] }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <p class="mt-auto pt-4 text-[11px] lg:text-xs font-bold text-primary flex items-center gap-2">Tracked, reminded and collected on its own</p>
-                        </div>
+
+                    <div x-show="view !== 'manual'" class="px-5 sm:px-7 py-4 bg-lime-wash/75 border-b border-outline flex items-center justify-between gap-3">
+                        <span class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-8 h-8 rounded-lg bg-primary text-primary-container flex items-center justify-center flex-shrink-0">
+                                <span class="material-symbols-outlined text-lg" aria-hidden="true">task_alt</span>
+                            </span>
+                            <span class="font-headline font-bold text-sm sm:text-base text-on-surface truncate">IronCore Fitness · Today</span>
+                        </span>
+                        <span class="px-2.5 py-1 rounded-full bg-primary text-primary-container text-xs font-bold flex-shrink-0">FluxFitness</span>
                     </div>
-                    <div class="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-primary z-10 pointer-events-none" :style="'left:' + pos + '%'" aria-hidden="true"></div>
-                    <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white border-2 border-primary z-10 flex items-center justify-center pointer-events-none shadow-[0_8px_20px_-8px_rgba(22,53,31,0.4)]" :style="'left:' + pos + '%'" aria-hidden="true">
-                        <span class="material-symbols-outlined text-primary text-lg">compare_arrows</span>
-                    </div>
-                    <input type="range" min="28" max="72" step="1" x-model.number="pos" class="compare-range" aria-label="Drag to compare the manual register with FluxFitness" />
                 </div>
 
-                {{-- Mobile: both sides stacked, no drag needed --}}
-                <div class="sm:hidden space-y-3">
-                    <div class="rounded-2xl border border-manual-border bg-manual-surface p-4">
-                        <div class="flex items-center justify-between gap-2 pb-3 border-b border-manual-border">
-                            <span class="font-headline font-bold text-sm text-manual-ink">Register book · by hand</span>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-manual-ink/70 flex-shrink-0">Manual</span>
-                        </div>
-                        <div class="mt-3 space-y-2">
-                            @foreach ($comparisonRows as $row)
-                                <div class="min-h-[46px] border border-manual-border bg-white/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                                    <span class="text-[11px] text-manual-ink leading-snug">{{ $row['manual'] }}</span>
-                                    <span class="material-symbols-outlined text-error text-base flex-shrink-0" aria-hidden="true">{{ $row['manualIcon'] }}</span>
+                {{-- Aligned moment rows: each pair shares one CSS grid row so heights always match --}}
+                <div class="divide-y divide-outline">
+                    @foreach ($comparisonRows as $row)
+                        <div class="grid grid-cols-1 group/row" :class="view === 'both' ? 'md:grid-cols-2' : 'grid-cols-1'">
+                            {{-- Manual cell --}}
+                            <div x-show="view !== 'flux'" class="px-5 sm:px-7 py-5 bg-manual-surface/70 group-hover/row:bg-manual-surface transition-colors flex flex-col gap-3"
+                                :class="view === 'both' ? 'md:border-r md:border-r-outline border-b md:border-b-0 border-manual-border/70' : ''">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold uppercase tracking-[0.12em] text-manual-ink/80">{{ $row['moment'] }}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-white/80 border border-manual-border text-xs font-semibold text-manual-ink">{{ $row['manualStatus'] }}</span>
                                 </div>
-                            @endforeach
-                        </div>
-                        <p class="mt-3 text-[11px] font-bold text-manual-ink flex items-center gap-2"><span class="material-symbols-outlined text-base flex-shrink-0" aria-hidden="true">history</span> Chased by hand, whenever someone remembers</p>
-                    </div>
-                    <div class="rounded-2xl border border-outline bg-white p-4">
-                        <div class="flex items-center justify-between gap-2 pb-3 border-b border-outline">
-                            <span class="font-headline font-bold text-sm text-on-surface">IronCore Fitness · Today</span>
-                            <span class="text-[10px] font-bold uppercase tracking-widest text-primary flex-shrink-0">FluxFitness</span>
-                        </div>
-                        <div class="mt-3 space-y-2">
-                            @foreach ($comparisonRows as $row)
-                                <div class="min-h-[46px] border border-outline bg-surface-container-lowest rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                                    <span class="text-[11px] text-on-surface leading-snug">{{ $row['flux'] }}</span>
-                                    <span class="material-symbols-outlined text-primary text-base flex-shrink-0" aria-hidden="true">{{ $row['fluxIcon'] }}</span>
+                                <div class="flex items-start gap-3.5">
+                                    <span class="w-10 h-10 rounded-xl bg-error-container/80 text-error flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $row['manualIcon'] }}</span>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-manual-ink leading-snug">{{ $row['manualTitle'] }}</p>
+                                        <p class="mt-0.5 text-xs text-manual-ink/80 leading-relaxed">{{ $row['manualNote'] }}</p>
+                                    </div>
                                 </div>
-                            @endforeach
+                            </div>
+
+                            {{-- FluxFitness cell --}}
+                            <div x-show="view !== 'manual'" class="px-5 sm:px-7 py-5 bg-white group-hover/row:bg-lime-wash/35 transition-colors flex flex-col gap-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold uppercase tracking-[0.12em] text-on-surface-variant">{{ $row['moment'] }}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-lime-wash border border-primary/15 text-xs font-bold text-primary">{{ $row['fluxStatus'] }}</span>
+                                </div>
+                                <div class="flex items-start gap-3.5">
+                                    <span class="w-10 h-10 rounded-xl bg-primary-container/45 text-primary flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <span class="material-symbols-outlined text-xl" aria-hidden="true">{{ $row['fluxIcon'] }}</span>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-bold text-on-surface leading-snug">{{ $row['fluxTitle'] }}</p>
+                                        <p class="mt-0.5 text-xs text-on-surface-variant leading-relaxed">{{ $row['fluxNote'] }}</p>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <p class="mt-3 text-[11px] font-bold text-primary flex items-center gap-2">Tracked, reminded and collected on its own</p>
-                    </div>
+                    @endforeach
+                </div>
+
+                {{-- Matched summary footers --}}
+                <div class="grid grid-cols-1 border-t border-outline" :class="view === 'both' ? 'md:grid-cols-2' : 'grid-cols-1'">
+                    <p x-show="view !== 'flux'" class="px-5 sm:px-7 py-4 bg-manual-surface text-xs sm:text-sm font-bold text-manual-ink flex items-center gap-2.5"
+                        :class="view === 'both' ? 'md:border-r md:border-r-outline border-b md:border-b-0 border-manual-border/70' : ''">
+                        <span class="material-symbols-outlined text-lg flex-shrink-0" aria-hidden="true">history</span>
+                        <span>Chased by hand, whenever someone remembers</span>
+                    </p>
+                    <p x-show="view !== 'manual'" class="px-5 sm:px-7 py-4 bg-lime-wash/55 text-xs sm:text-sm font-bold text-primary flex items-center gap-2.5">
+                        <span class="material-symbols-outlined text-lg flex-shrink-0" aria-hidden="true">verified</span>
+                        <span>Tracked, reminded and collected on its own</span>
+                    </p>
                 </div>
             </div>
 
@@ -782,7 +1028,7 @@
                 </nav>
 
                 {{-- Mobile sticky step bar --}}
-                <div class="lg:hidden sticky top-[80px] z-20 -mx-4 px-4 py-2 bg-background border-b border-outline">
+                <div class="lg:hidden sticky top-[80px] z-20 -mx-4 px-4 py-2 bg-white border-b border-outline">
                     <div class="grid grid-cols-4 gap-1.5">
                         @foreach ($journeySteps as $js)
                             <button type="button" @click="go({{ $js['n'] }})" :aria-current="step === {{ $js['n'] }} ? 'step' : 'false'"
@@ -910,7 +1156,7 @@
                                         <div class="bg-surface-container rounded-lg p-2.5 flex justify-between gap-2 text-[11px]"><span class="text-on-surface-variant">Invoice PDF on WhatsApp</span><span class="font-bold text-primary flex-shrink-0">Sent</span></div>
                                         <p class="text-[10px] text-on-surface-variant">Validity extends as soon as payment lands</p>
                                     </div>
-                                    <span class="absolute -top-4 -right-4 w-11 h-11 rounded-full bg-primary-container border-2 border-white flex items-center justify-center shadow-[0_8px_18px_-8px_rgba(22,53,31,0.45)]" aria-hidden="true"><span class="material-symbols-outlined text-primary text-xl">check</span></span>
+                                    <span class="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-primary-container border-2 border-white flex items-center justify-center shadow-[0_8px_18px_-8px_rgba(22,53,31,0.45)]" aria-hidden="true"><span class="material-symbols-outlined text-primary text-xl">check</span></span>
                                 </div>
                             </div>
                             <div class="md:col-span-5 p-6 sm:p-8 lg:p-9 flex flex-col justify-center">
@@ -936,8 +1182,9 @@
                     renewals: 5,
                     fee: 1999,
                     setPreset(v) { this.selectedPreset = v; this.gymMembers = v },
-                    get monthlyRecovery() { return '₹' + (this.renewals * this.fee).toLocaleString('en-IN') },
-                    get annualRecovery() { return '₹' + (this.renewals * this.fee * 12).toLocaleString('en-IN') },
+                    get safeFee() { return Math.max(0, Number(this.fee) || 0) },
+                    get monthlyRecovery() { return '₹' + (this.renewals * this.safeFee).toLocaleString('en-IN') },
+                    get annualRecovery() { return '₹' + (this.renewals * this.safeFee * 12).toLocaleString('en-IN') },
                     get annualRenewals() { return (this.renewals * 12).toLocaleString('en-IN') },
                     get baseShare() { return ((this.renewals / Math.max(this.gymMembers, 1)) * 100).toFixed(1) + '%' }
                 }">
@@ -946,63 +1193,33 @@
                         <h3 class="font-headline font-bold text-2xl sm:text-3xl text-on-surface">What one more renewal is worth.</h3>
                         <p class="text-on-surface-variant text-sm leading-relaxed">Set your own numbers. This is plain arithmetic — renewals saved each month × your average monthly fee — not a forecast.</p>
                         <div class="space-y-2"><div class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Quick presets</div><div class="grid grid-cols-4 gap-2">
-                            <button type="button" @click="setPreset(150)" :class="selectedPreset === 150 ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2 rounded-2xl border border-outline text-xs cursor-pointer text-center">150 <span class="text-[10px] block opacity-75">Studio</span></button>
-                            <button type="button" @click="setPreset(350)" :class="selectedPreset === 350 ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2 rounded-2xl border border-outline text-xs cursor-pointer text-center">350 <span class="text-[10px] block opacity-75">Medium</span></button>
-                            <button type="button" @click="setPreset(750)" :class="selectedPreset === 750 ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2 rounded-2xl border border-outline text-xs cursor-pointer text-center">750 <span class="text-[10px] block opacity-75">Large</span></button>
-                            <button type="button" @click="setPreset(1200)" :class="selectedPreset === 1200 ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2 rounded-2xl border border-outline text-xs cursor-pointer text-center">1200+ <span class="text-[10px] block opacity-75">Chain</span></button>
+                            <button type="button" @click="setPreset(150)" :aria-pressed="String(selectedPreset === 150)" :class="selectedPreset === 150 ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-2 rounded-2xl border text-xs cursor-pointer text-center transition-colors">150 <span class="text-xs block opacity-75">Studio</span></button>
+                            <button type="button" @click="setPreset(350)" :aria-pressed="String(selectedPreset === 350)" :class="selectedPreset === 350 ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-2 rounded-2xl border text-xs cursor-pointer text-center transition-colors">350 <span class="text-xs block opacity-75">Medium</span></button>
+                            <button type="button" @click="setPreset(750)" :aria-pressed="String(selectedPreset === 750)" :class="selectedPreset === 750 ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-2 rounded-2xl border text-xs cursor-pointer text-center transition-colors">750 <span class="text-xs block opacity-75">Large</span></button>
+                            <button type="button" @click="setPreset(1200)" :aria-pressed="String(selectedPreset === 1200)" :class="selectedPreset === 1200 ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-2 rounded-2xl border text-xs cursor-pointer text-center transition-colors">1200+ <span class="text-xs block opacity-75">Chain</span></button>
                         </div></div>
                         <div class="space-y-3 pt-2">
                             <div class="flex justify-between items-center text-sm font-bold"><span class="text-on-surface-variant">Active members</span><span class="text-2xl font-headline font-bold text-primary tabular-nums" x-text="gymMembers + ' members'"></span></div>
                             <input type="range" min="50" max="1500" step="25" x-model.number="gymMembers" @input="selectedPreset = null" class="w-full h-2 rounded-full bg-outline accent-primary cursor-pointer" aria-label="Active member count" />
-                            <div class="flex justify-between text-[11px] text-on-surface-variant font-mono"><span>50</span><span>500</span><span>1500+</span></div>
+                            <div class="flex justify-between text-xs text-on-surface-variant font-mono tabular-nums"><span>50</span><span>500</span><span>1500+</span></div>
                         </div>
                         <div class="space-y-3 pt-2 border-t border-outline">
                             <div class="flex justify-between items-center text-sm font-bold"><label for="renewals-saved" class="text-on-surface-variant">Renewals saved each month</label><span class="text-2xl font-headline font-bold text-primary tabular-nums" x-text="renewals"></span></div>
                             <input id="renewals-saved" type="range" min="1" max="25" step="1" x-model.number="renewals" class="w-full h-2 rounded-full bg-outline accent-primary cursor-pointer" />
-                            <div class="space-y-1.5"><label for="average-fee" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Your average monthly fee (₹)</label><input id="average-fee" type="number" min="0" max="50000" step="100" x-model.number="fee" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low border border-outline focus:border-primary text-sm text-on-surface outline-none" /></div>
+                            <div class="space-y-1.5"><label for="average-fee" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Your average monthly fee (₹)</label><input id="average-fee" type="number" min="0" max="50000" step="100" x-model.number="fee" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container-low border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-sm text-on-surface outline-none tabular-nums" /></div>
                         </div>
                     </div>
                     <div class="lg:col-span-6 grid grid-cols-2 gap-3">
-                        <div class="col-span-2 border border-outline rounded-2xl bg-primary-container/25 p-6 space-y-2"><div class="text-xs font-bold uppercase tracking-widest text-on-surface">Recovered dues per month</div><div class="font-headline font-bold text-3xl sm:text-5xl text-primary tabular-nums" x-text="monthlyRecovery"></div><div class="flex justify-between text-xs text-on-surface-variant pt-2 border-t border-outline/70"><span>Over twelve months</span><span class="font-bold text-on-surface" x-text="annualRecovery"></span></div></div>
-                        <div class="border border-outline rounded-2xl p-4 space-y-1 bg-white"><div class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Renewals in a year</div><div class="text-2xl font-headline font-bold text-on-surface tabular-nums" x-text="annualRenewals"></div><p class="text-[10px] text-on-surface-variant">At your chosen monthly pace.</p></div>
-                        <div class="border border-outline rounded-2xl p-4 space-y-1 bg-white"><div class="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">Share of member base</div><div class="text-2xl font-headline font-bold text-on-surface tabular-nums" x-text="baseShare"></div><p class="text-[10px] text-on-surface-variant">Renewals vs active members.</p></div>
+                        <div class="col-span-2 border border-outline rounded-2xl bg-primary-container/25 p-6 space-y-2"><div class="text-xs font-bold uppercase tracking-widest text-on-surface">Recovered dues per month</div><div class="font-headline font-bold text-3xl sm:text-5xl text-primary tabular-nums" x-text="monthlyRecovery"></div><div class="flex justify-between text-xs text-on-surface-variant pt-2 border-t border-outline/70"><span>Over twelve months</span><span class="font-bold text-on-surface tabular-nums" x-text="annualRecovery"></span></div></div>
+                        <div class="border border-outline rounded-2xl p-4 space-y-1 bg-white"><div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Renewals in a year</div><div class="text-2xl font-headline font-bold text-on-surface tabular-nums" x-text="annualRenewals"></div><p class="text-xs text-on-surface-variant">At your chosen monthly pace.</p></div>
+                        <div class="border border-outline rounded-2xl p-4 space-y-1 bg-white"><div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Share of member base</div><div class="text-2xl font-headline font-bold text-on-surface tabular-nums" x-text="baseShare"></div><p class="text-xs text-on-surface-variant">Renewals vs active members.</p></div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    {{-- 9 · Core modules — one member record, ruled capability directory --}}
-    <section id="core-features" class="py-16 sm:py-24 bg-white">
-        <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
-            <div class="max-w-3xl reveal">
-                <h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">One member record, every workflow.</h2>
-                <p class="mt-4 text-on-surface-variant text-sm sm:text-base leading-relaxed">Leads, attendance, payments and staff permissions work off the same member profile — no re-entering the same contact in three tools.</p>
-            </div>
-            <div class="mt-10 grid lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-                <article id="crm-integration" class="paper-card p-6 sm:p-8 lg:col-span-5 reveal">
-                    <h3 class="font-headline font-bold text-2xl text-on-surface">Meta &amp; social lead CRM</h3>
-                    <p class="mt-3 text-sm text-on-surface-variant leading-relaxed">Instagram and Facebook ad leads land in one pipeline with their source, goal and follow-up state — ready for a WhatsApp trial pass.</p>
-                    <ul class="mt-6 space-y-3 text-sm text-on-surface">
-                        <li class="flex items-center gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-primary-container flex-shrink-0" aria-hidden="true"></span>Lead capture from Meta ads</li>
-                        <li class="flex items-center gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-primary-container flex-shrink-0" aria-hidden="true"></span>WhatsApp greeting and trial QR</li>
-                        <li class="flex items-center gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-primary-container flex-shrink-0" aria-hidden="true"></span>Follow-up and trial booking status</li>
-                        <li class="flex items-center gap-2.5"><span class="w-1.5 h-1.5 rounded-full bg-primary-container flex-shrink-0" aria-hidden="true"></span>Pipeline view for the front desk</li>
-                    </ul>
-                </article>
-                <div class="lg:col-span-7 border-y border-outline divide-y divide-outline reveal" style="--reveal-delay:80ms;">
-                    @foreach ($capabilityRows as $row)
-                        <div id="{{ $row['id'] }}" class="py-5 sm:py-6 grid sm:grid-cols-12 gap-2 sm:gap-6 items-baseline">
-                            <h3 class="sm:col-span-4 font-headline font-bold text-lg sm:text-xl text-on-surface">{{ $row['title'] }}</h3>
-                            <p class="sm:col-span-8 text-sm text-on-surface-variant leading-relaxed">{{ $row['body'] }}</p>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- 10 · Pricing --}}
+    {{-- 9 · Pricing --}}
     <section id="pricing" class="py-16 sm:py-24 bg-background">
         <div class="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div class="max-w-3xl reveal"><h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Simple, predictable rates.</h2><p class="mt-4 text-on-surface-variant text-sm sm:text-base">No hidden setup fees. No long-term lock-in. Cancel anytime.</p></div>
@@ -1020,9 +1237,9 @@
                             <div><h3 class="font-headline font-bold text-2xl {{ $isFeatured ? 'text-white' : 'text-on-surface' }}">{{ $plan->name }}</h3><p class="mt-1 text-xs sm:text-sm leading-relaxed min-h-[40px] {{ $isFeatured ? 'text-white/70' : 'text-on-surface-variant' }}">{{ $plan->brief_description }}</p></div>
                             <div class="pb-5 border-b {{ $isFeatured ? 'border-white/20' : 'border-outline' }}">
                                 @if ($plan->isFree())
-                                    <div class="flex items-baseline gap-1"><span class="font-headline font-bold text-4xl sm:text-5xl {{ $isFeatured ? 'text-white' : 'text-on-surface' }}">Free</span><span class="text-xs {{ $isFeatured ? 'text-white/60' : 'text-on-surface-variant' }}">/Forever</span></div>
+                                    <div class="flex items-baseline gap-1"><span class="font-headline font-bold text-4xl sm:text-5xl tabular-nums {{ $isFeatured ? 'text-white' : 'text-on-surface' }}">Free</span><span class="text-xs {{ $isFeatured ? 'text-white/60' : 'text-on-surface-variant' }}">/Forever</span></div>
                                 @else
-                                    <div class="flex items-baseline gap-1"><span class="font-headline font-bold text-4xl sm:text-5xl {{ $isFeatured ? 'text-white' : 'text-on-surface' }}">{{ $plan->currency->getSymbol() }}{{ number_format($plan->price_yearly) }}</span><span class="text-xs {{ $isFeatured ? 'text-white/60' : 'text-on-surface-variant' }}">/Year</span></div>
+                                    <div class="flex items-baseline gap-1"><span class="font-headline font-bold text-4xl sm:text-5xl tabular-nums {{ $isFeatured ? 'text-white' : 'text-on-surface' }}">{{ $plan->currency->getSymbol() }}{{ number_format($plan->price_yearly) }}</span><span class="text-xs {{ $isFeatured ? 'text-white/60' : 'text-on-surface-variant' }}">/Year</span></div>
                                 @endif
                                 @if ($plan->hasTrial())
                                     <div class="mt-2 text-xs font-bold inline-flex items-center gap-1 {{ $isFeatured ? 'text-primary-container' : 'text-primary' }}"><span class="material-symbols-outlined text-sm" aria-hidden="true">verified</span>{{ $plan->trial_days }} days risk-free trial</div>
@@ -1035,8 +1252,8 @@
                             </ul></div>
                         </div>
                         <div class="pt-7 mt-7 border-t {{ $isFeatured ? 'border-white/20' : 'border-outline' }}">
-                            <button wire:click="selectPlan({{ $plan->id }})" class="cursor-pointer w-full py-4 rounded-full font-headline font-bold text-sm sm:text-base uppercase tracking-wider transition-colors {{ $isFeatured ? 'bg-primary-container text-on-primary-container hover:bg-primary-fixed-dim' : 'bg-primary text-white hover:bg-primary-dim' }}">
-                                <span wire:loading.remove wire:target="selectPlan({{ $plan->id }})">{{ $plan->hasTrial() ? 'Start free trial' : ($plan->isFree() ? 'Get started free' : 'Choose ' . $plan->name) }}</span>
+                            <button type="button" wire:click="selectPlan({{ $plan->id }})" wire:loading.attr="disabled" wire:target="selectPlan({{ $plan->id }})" class="cursor-pointer w-full py-4 rounded-full font-headline font-bold text-sm sm:text-base uppercase tracking-wider transition-colors disabled:opacity-70 disabled:cursor-not-allowed {{ $isFeatured ? 'bg-primary-container text-on-primary-container hover:bg-primary-fixed-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-primary' : 'bg-primary text-white hover:bg-primary-dim' }}">
+                                <span wire:loading.remove wire:target="selectPlan({{ $plan->id }})">{{ $plan->isFree() ? 'Get started free' : 'Choose ' . $plan->name }}</span>
                                 <x-loading-icon target="selectPlan({{ $plan->id }})" variant="text" name="Loading" />
                             </button>
                         </div>
@@ -1060,7 +1277,7 @@
         </div>
     </section>
 
-    {{-- 11 · FAQ --}}
+    {{-- 10 · FAQ --}}
     <section id="faq" class="py-16 sm:py-24 bg-white"
         x-data="{
             activeAccordion: 1,
@@ -1092,23 +1309,23 @@
             <div class="max-w-3xl reveal"><h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-on-surface text-balance">Questions, answered.</h2><p class="mt-4 text-on-surface-variant text-sm sm:text-base">Setup, hardware, migration and multi-branch details.</p></div>
             <div class="paper-card p-4 sm:p-6 space-y-4 max-w-4xl mx-auto">
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div class="relative flex-1"><span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-xl pointer-events-none" aria-hidden="true">search</span><input type="search" x-model="searchQuery" placeholder="Search questions — WhatsApp, biometric, Excel, pricing..." class="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /><button type="button" x-show="searchQuery.length > 0" x-cloak @click="searchQuery = ''" class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary text-lg cursor-pointer" aria-label="Clear search">cancel</button></div>
-                    <button type="button" @click="toggleAll" class="shrink-0 text-xs font-bold uppercase tracking-wider text-on-surface-variant hover:text-primary cursor-pointer flex items-center justify-center gap-1 px-2"><span class="material-symbols-outlined text-base" x-text="allOpen ? 'unfold_less' : 'unfold_more'" aria-hidden="true"></span><span x-text="allOpen ? 'Collapse all' : 'Expand all'"></span></button>
+                    <div class="relative flex-1"><span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-xl pointer-events-none" aria-hidden="true">search</span><input type="search" x-model="searchQuery" aria-label="Search frequently asked questions" placeholder="Search questions — WhatsApp, biometric, Excel, pricing..." class="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /><button type="button" x-show="searchQuery.length > 0" x-cloak @click="searchQuery = ''" class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary text-lg cursor-pointer" aria-label="Clear search">cancel</button></div>
+                    <button type="button" @click="toggleAll" class="shrink-0 text-xs font-bold uppercase tracking-wider text-on-surface-variant hover:text-primary cursor-pointer flex items-center justify-center gap-1 px-2 py-2"><span class="material-symbols-outlined text-base" x-text="allOpen ? 'unfold_less' : 'unfold_more'" aria-hidden="true"></span><span x-text="allOpen ? 'Collapse all' : 'Expand all'"></span></button>
                 </div>
                 <div class="flex flex-wrap gap-1.5 pt-3 border-t border-outline">
-                    <button type="button" @click="activeCategory = 'all'" :class="activeCategory === 'all' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">All</button>
-                    <button type="button" @click="activeCategory = 'trial'" :class="activeCategory === 'trial' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">Free trial</button>
-                    <button type="button" @click="activeCategory = 'whatsapp'" :class="activeCategory === 'whatsapp' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">WhatsApp &amp; billing</button>
-                    <button type="button" @click="activeCategory = 'hardware'" :class="activeCategory === 'hardware' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">Biometric hardware</button>
-                    <button type="button" @click="activeCategory = 'migration'" :class="activeCategory === 'migration' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">Excel &amp; privacy</button>
-                    <button type="button" @click="activeCategory = 'multigym'" :class="activeCategory === 'multigym' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border border-outline cursor-pointer">Multi-branch</button>
+                    <button type="button" @click="activeCategory = 'all'" :aria-pressed="String(activeCategory === 'all')" :class="activeCategory === 'all' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">All</button>
+                    <button type="button" @click="activeCategory = 'trial'" :aria-pressed="String(activeCategory === 'trial')" :class="activeCategory === 'trial' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">Free trial</button>
+                    <button type="button" @click="activeCategory = 'whatsapp'" :aria-pressed="String(activeCategory === 'whatsapp')" :class="activeCategory === 'whatsapp' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">WhatsApp &amp; billing</button>
+                    <button type="button" @click="activeCategory = 'hardware'" :aria-pressed="String(activeCategory === 'hardware')" :class="activeCategory === 'hardware' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">Biometric hardware</button>
+                    <button type="button" @click="activeCategory = 'migration'" :aria-pressed="String(activeCategory === 'migration')" :class="activeCategory === 'migration' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">Excel &amp; privacy</button>
+                    <button type="button" @click="activeCategory = 'multigym'" :aria-pressed="String(activeCategory === 'multigym')" :class="activeCategory === 'multigym' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider rounded-full border cursor-pointer transition-colors">Multi-branch</button>
                 </div>
             </div>
             <div class="space-y-3 max-w-4xl mx-auto">
                 <template x-for="item in faqs.filter((entry) => matches(entry))" :key="item.id">
                     <div class="paper-card" :class="isOpen(item.id) ? '!border-primary' : ''">
-                        <button @click="toggle(item.id)" :aria-expanded="String(isOpen(item.id))" :aria-controls="'faq-panel-' + item.id" type="button" class="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 cursor-pointer"><span class="flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-primary-container/25 text-primary flex items-center justify-center text-xs font-bold flex-shrink-0" x-text="String(item.id).padStart(2, '0')"></span><span class="font-headline font-bold text-sm sm:text-base text-on-surface" x-text="item.question"></span></span><span class="material-symbols-outlined text-2xl transition-transform duration-300" :class="isOpen(item.id) ? 'rotate-180 text-primary' : ''" aria-hidden="true">expand_more</span></button>
-                        <div :id="'faq-panel-' + item.id" x-show="isOpen(item.id)" x-cloak class="px-6 pb-6 pt-1 text-sm text-on-surface-variant leading-relaxed border-t border-outline"><p x-text="item.answer"></p></div>
+                        <button @click="toggle(item.id)" :aria-expanded="String(isOpen(item.id))" :aria-controls="'faq-panel-' + item.id" type="button" class="w-full p-5 sm:p-6 text-left flex items-center justify-between gap-4 cursor-pointer"><span class="flex items-center gap-3 min-w-0"><span class="w-8 h-8 rounded-full bg-primary-container/25 text-primary flex items-center justify-center text-xs font-bold tabular-nums flex-shrink-0" x-text="String(item.id).padStart(2, '0')"></span><span class="font-headline font-bold text-sm sm:text-base text-on-surface leading-snug" x-text="item.question"></span></span><span class="material-symbols-outlined text-2xl flex-shrink-0 transition-transform duration-300" :class="isOpen(item.id) ? 'rotate-180 text-primary' : ''" aria-hidden="true">expand_more</span></button>
+                        <div :id="'faq-panel-' + item.id" x-show="isOpen(item.id)" x-cloak class="px-5 sm:px-6 pb-5 sm:pb-6 pt-4 text-sm text-on-surface-variant leading-relaxed border-t border-outline"><p x-text="item.answer"></p></div>
                     </div>
                 </template>
                 <p x-show="faqs.filter((entry) => matches(entry)).length === 0" x-cloak class="paper-card p-6 text-sm text-on-surface-variant text-center">No matching questions. Write to us below and we'll answer directly.</p>
@@ -1123,7 +1340,7 @@
         </div>
     </section>
 
-    {{-- 12 · Contact --}}
+    {{-- 11 · Contact --}}
     <section id="contact" class="py-16 sm:py-24 bg-background"
         x-data="{ activeTab: 'whatsapp', selectedTopic: 'pricing', gymName: '', customMsg: '',
             get topicText() { switch (this.selectedTopic) { case 'pricing': return 'Plan Pricing & Special Offers'; case 'biometric': return 'Biometric Machine & Gate Setup'; case 'migration': return 'Free Excel Data Migration'; case 'multigym': return 'Multi-Branch Franchise Setup'; default: return 'General Gym Inquiry'; } },
@@ -1145,33 +1362,33 @@
                     </div>
                 </div>
                 <div class="lg:col-span-7 paper-card p-6 sm:p-8 space-y-6">
-                    <div class="flex items-center gap-2 border-b border-outline">
-                        <button type="button" @click="activeTab = 'whatsapp'" :class="activeTab === 'whatsapp' ? 'bg-primary text-primary-container' : 'text-on-surface-variant'" class="flex-1 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> Quick WhatsApp chat</button>
-                        <button type="button" @click="activeTab = 'callback'" :class="activeTab === 'callback' ? 'bg-primary text-primary-container' : 'text-on-surface-variant'" class="flex-1 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base" aria-hidden="true">phone_callback</span> Request callback</button>
+                    <div class="flex items-center gap-2 pb-4 border-b border-outline" role="tablist" aria-label="Contact options">
+                        <button type="button" role="tab" :aria-selected="String(activeTab === 'whatsapp')" @click="activeTab = 'whatsapp'" :class="activeTab === 'whatsapp' ? 'bg-primary text-primary-container' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'" class="flex-1 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> Quick WhatsApp chat</button>
+                        <button type="button" role="tab" :aria-selected="String(activeTab === 'callback')" @click="activeTab = 'callback'" :class="activeTab === 'callback' ? 'bg-primary text-primary-container' : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'" class="flex-1 py-3 rounded-full text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"><span class="material-symbols-outlined text-base" aria-hidden="true">phone_callback</span> Request callback</button>
                     </div>
-                    <div x-show="activeTab === 'whatsapp'" x-cloak class="space-y-5">
-                        <div class="space-y-2"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">1. What do you need help with?</label><div class="grid grid-cols-2 gap-2">
-                            <button type="button" @click="selectedTopic = 'pricing'" :class="selectedTopic === 'pricing' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2.5 rounded-2xl border border-outline text-left text-xs font-semibold cursor-pointer flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">sell</span> Plan pricing &amp; discount</button>
-                            <button type="button" @click="selectedTopic = 'biometric'" :class="selectedTopic === 'biometric' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2.5 rounded-2xl border border-outline text-left text-xs font-semibold cursor-pointer flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">fingerprint</span> Biometric gate sync</button>
-                            <button type="button" @click="selectedTopic = 'migration'" :class="selectedTopic === 'migration' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2.5 rounded-2xl border border-outline text-left text-xs font-semibold cursor-pointer flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">upload_file</span> Excel data import</button>
-                            <button type="button" @click="selectedTopic = 'multigym'" :class="selectedTopic === 'multigym' ? 'bg-primary text-white' : 'bg-white text-on-surface-variant'" class="p-2.5 rounded-2xl border border-outline text-left text-xs font-semibold cursor-pointer flex items-center gap-2"><span class="material-symbols-outlined text-base" aria-hidden="true">domain</span> Multi-branch setup</button>
-                        </div></div>
-                        <div class="space-y-1.5"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">2. Your gym name &amp; city (optional)</label><input type="text" x-model="gymName" placeholder="e.g. Iron Paradise Gym, Pune" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /></div>
-                        <div class="space-y-1.5"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">3. Anything else? (optional)</label><input type="text" x-model="customMsg" placeholder="A short note for our team" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /></div>
-                        <div class="space-y-1.5"><div class="flex justify-between text-xs font-bold uppercase tracking-wider text-on-surface-variant"><span>Live WhatsApp preview</span><span class="text-primary text-[10px]">Ready to send</span></div><div class="border border-outline rounded-2xl p-4 space-y-2 bg-white"><div class="flex justify-between pb-1.5 border-b border-outline text-[11px] text-on-surface-variant"><span>To: <strong class="text-on-surface">FluxFitness support</strong></span><span class="text-primary font-bold">Draft</span></div><div class="bg-surface-container rounded-xl p-3 text-xs text-on-surface space-y-1"><p>Hi FluxFitness Team!</p><p x-show="gymName.trim()" class="text-primary font-semibold" x-text="'I am from ' + gymName.trim() + '.'"></p><p>I want to inquire about: <strong x-text="topicText"></strong>.</p><p x-show="customMsg.trim()" x-text="customMsg"></p></div></div></div>
+                    <div x-show="activeTab === 'whatsapp'" x-cloak role="tabpanel" class="space-y-5">
+                        <fieldset class="space-y-2"><legend class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">1. What do you need help with?</legend><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" @click="selectedTopic = 'pricing'" :aria-pressed="String(selectedTopic === 'pricing')" :class="selectedTopic === 'pricing' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-3 rounded-2xl border text-left text-xs font-semibold cursor-pointer flex items-center gap-2 transition-colors"><span class="material-symbols-outlined text-base" aria-hidden="true">sell</span> Plan pricing &amp; discount</button>
+                            <button type="button" @click="selectedTopic = 'biometric'" :aria-pressed="String(selectedTopic === 'biometric')" :class="selectedTopic === 'biometric' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-3 rounded-2xl border text-left text-xs font-semibold cursor-pointer flex items-center gap-2 transition-colors"><span class="material-symbols-outlined text-base" aria-hidden="true">fingerprint</span> Biometric gate sync</button>
+                            <button type="button" @click="selectedTopic = 'migration'" :aria-pressed="String(selectedTopic === 'migration')" :class="selectedTopic === 'migration' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-3 rounded-2xl border text-left text-xs font-semibold cursor-pointer flex items-center gap-2 transition-colors"><span class="material-symbols-outlined text-base" aria-hidden="true">upload_file</span> Excel data import</button>
+                            <button type="button" @click="selectedTopic = 'multigym'" :aria-pressed="String(selectedTopic === 'multigym')" :class="selectedTopic === 'multigym' ? 'bg-primary border-primary text-white' : 'bg-white border-outline text-on-surface-variant hover:border-primary/60 hover:text-on-surface'" class="p-3 rounded-2xl border text-left text-xs font-semibold cursor-pointer flex items-center gap-2 transition-colors"><span class="material-symbols-outlined text-base" aria-hidden="true">domain</span> Multi-branch setup</button>
+                        </div></fieldset>
+                        <div class="space-y-1.5"><label for="wa-gym-name" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">2. Your gym name &amp; city (optional)</label><input id="wa-gym-name" type="text" x-model="gymName" placeholder="e.g. Iron Paradise Gym, Pune" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /></div>
+                        <div class="space-y-1.5"><label for="wa-custom-msg" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">3. Anything else? (optional)</label><input id="wa-custom-msg" type="text" x-model="customMsg" placeholder="A short note for our team" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" /></div>
+                        <div class="space-y-1.5"><div class="flex justify-between text-xs font-bold uppercase tracking-wider text-on-surface-variant"><span>Live WhatsApp preview</span><span class="text-primary text-xs">Ready to send</span></div><div class="border border-outline rounded-2xl p-4 space-y-2 bg-white"><div class="flex justify-between pb-1.5 border-b border-outline text-xs text-on-surface-variant"><span>To: <strong class="text-on-surface">FluxFitness support</strong></span><span class="text-primary font-bold">Draft</span></div><div class="bg-surface-container rounded-xl p-3 text-xs text-on-surface space-y-1"><p>Hi FluxFitness Team!</p><p x-show="gymName.trim()" x-cloak class="text-primary font-semibold" x-text="'I am from ' + gymName.trim() + '.'"></p><p>I want to inquire about: <strong x-text="topicText"></strong>.</p><p x-show="customMsg.trim()" x-cloak x-text="customMsg"></p></div></div></div>
                         <a :href="generatedWhatsAppUrl" target="_blank" rel="noopener" class="w-full py-4 bg-primary-container text-on-primary-container rounded-full font-headline font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-primary-fixed-dim transition-colors cursor-pointer"><span class="material-symbols-outlined text-xl" aria-hidden="true">send</span> Launch WhatsApp chat now</a>
                     </div>
-                    <div x-show="activeTab === 'callback'" x-cloak class="space-y-4">
+                    <div x-show="activeTab === 'callback'" x-cloak role="tabpanel" class="space-y-4">
                         @if (! $callbackSuccess)
                             <form wire:submit="requestCallback" class="space-y-4">
-                                <div class="space-y-1.5"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Your full name</label><input type="text" wire:model="callbackName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackName') <p class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
-                                <div class="space-y-1.5"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Mobile number <span class="text-error">*</span></label><input type="tel" wire:model="callbackPhone" placeholder="+91 98200 00000" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackPhone') <p class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
-                                <div class="space-y-1.5"><label class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Gym name &amp; approximate members (optional)</label><input type="text" wire:model="callbackGym" placeholder="e.g. FitZone Gym (300 members)" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackGym') <p class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
-                                <button type="submit" wire:loading.attr="disabled" :disabled="$wire.callbackSubmitting" class="w-full py-4 bg-primary text-white rounded-full font-headline font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-primary-dim transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                                <div class="space-y-1.5"><label for="callback-name" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Your full name</label><input id="callback-name" type="text" autocomplete="name" wire:model="callbackName" placeholder="e.g. Rahul Sharma" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackName') <p class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
+                                <div class="space-y-1.5"><label for="callback-phone" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Mobile number <span class="text-error">*</span></label><input id="callback-phone" type="tel" autocomplete="tel" required wire:model="callbackPhone" placeholder="+91 98200 00000" @error('callbackPhone') aria-invalid="true" aria-describedby="callback-phone-error" @enderror class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackPhone') <p id="callback-phone-error" class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
+                                <div class="space-y-1.5"><label for="callback-gym" class="block text-xs font-bold uppercase tracking-wider text-on-surface-variant">Gym name &amp; approximate members (optional)</label><input id="callback-gym" type="text" wire:model="callbackGym" placeholder="e.g. FitZone Gym (300 members)" class="w-full px-4 py-2.5 rounded-2xl bg-surface-container border border-outline focus:border-primary focus:ring-2 focus:ring-primary/15 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-variant outline-none" />@error('callbackGym') <p class="text-xs text-error mt-1">{{ $message }}</p> @enderror</div>
+                                <button type="submit" wire:loading.attr="disabled" wire:target="requestCallback" :disabled="$wire.callbackSubmitting" class="w-full py-4 bg-primary text-white rounded-full font-headline font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-primary-dim transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
                                     <span wire:loading.remove wire:target="requestCallback" class="flex items-center gap-2"><span class="material-symbols-outlined text-xl" aria-hidden="true">phone_in_talk</span> Request free callback</span>
                                     <span wire:loading.flex wire:target="requestCallback" class="flex items-center gap-2"><svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Submitting request...</span>
                                 </button>
-                                <p class="text-[11px] text-on-surface-variant text-center">By submitting you agree to receive a callback from our team. We respect your privacy.</p>
+                                <p class="text-xs text-on-surface-variant text-center">By submitting you agree to receive a callback from our team. We respect your privacy.</p>
                             </form>
                         @else
                             <div class="border border-primary rounded-2xl p-6 text-center space-y-3 bg-primary-container/15"><span class="material-symbols-outlined text-primary text-4xl" aria-hidden="true">check_circle</span><h4 class="font-headline font-bold text-lg text-on-surface">Callback request received.</h4><p class="text-on-surface-variant text-xs">Our team will call you during business hours, Monday to Saturday.</p><button type="button" wire:click="resetCallback" wire:loading.attr="disabled" wire:target="resetCallback" class="text-xs text-primary font-bold hover:underline cursor-pointer disabled:opacity-60"><span wire:loading.remove wire:target="resetCallback">Submit another request</span><x-loading-icon target="resetCallback" variant="text" name="Resetting" class="w-3 h-3 text-primary" /></button></div>
@@ -1182,16 +1399,19 @@
         </div>
     </section>
 
-    {{-- 13 · Final CTA --}}
+    {{-- 12 · Final CTA --}}
     <section class="py-14 sm:py-20 bg-white">
         <div class="container mx-auto px-4 sm:px-6 max-w-5xl">
             <div class="ink-plate p-8 sm:p-14 text-center space-y-6">
-                <div class="space-y-4 max-w-2xl mx-auto"><h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-white text-balance">Start your 14 days, no card needed.</h2><p class="text-white/70 text-sm sm:text-base lg:text-lg">Set up your members, gate and WhatsApp reminders, then decide if it fits your gym.</p></div>
-                <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                    <button wire:click="startFreeTrial" wire:loading.attr="disabled" class="cursor-pointer w-full sm:w-auto bg-primary-container text-on-primary-container rounded-full font-headline font-bold text-sm sm:text-base px-8 py-4 uppercase tracking-wider hover:bg-primary-fixed-dim transition-colors"><span wire:loading.remove wire:target="startFreeTrial">Start free trial</span><span wire:loading wire:target="startFreeTrial">Starting...</span></button>
-                    <a href="{{ route('request-demo') }}" class="w-full sm:w-auto border border-white/40 text-white rounded-full font-headline font-bold text-sm sm:text-base px-7 py-4 uppercase tracking-wider hover:bg-white hover:text-primary transition-colors">Book a live demo</a>
+                <div class="space-y-4 max-w-2xl mx-auto"><h2 class="font-headline font-extrabold text-3xl sm:text-5xl leading-[1.02] tracking-[-0.04em] text-white text-balance">Ready to Run Your Gym in One System?</h2><p class="text-white/70 text-sm sm:text-base lg:text-lg">Set up your members, gate and WhatsApp reminders, then decide if it fits your gym.</p></div>
+                <div class="flex justify-center">
+                    <a href="{{ route('request-demo') }}" class="group w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container rounded-full font-headline font-bold text-sm sm:text-base px-8 py-4 uppercase tracking-wider hover:bg-primary-fixed-dim transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-primary">
+                        Book a live demo
+                        <span class="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform" aria-hidden="true">arrow_forward</span>
+                    </a>
                 </div>
-                <div class="flex flex-wrap items-center justify-center gap-3 text-xs text-white/70 font-medium pt-2">
+                <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-white/80 font-medium pt-2">
+                    <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-base text-primary-container" aria-hidden="true">verified</span> 14-day free trial included</span>
                     <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-base text-primary-container" aria-hidden="true">event_note</span> No credit card required</span>
                     <span class="inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-base text-primary-container" aria-hidden="true">flag</span> Built for Indian gyms</span>
                 </div>
