@@ -1,151 +1,121 @@
-<!-- Available Plans Grid Section -->
-<div id="available-plans" class="bg-[#0d1520]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl backdrop-blur-xl space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
-        <div class="space-y-1">
-            <div class="flex items-center gap-2.5">
-                <span class="material-symbols-outlined text-[#cafd00] text-2xl">workspace_premium</span>
-                <h3 class="font-headline font-bold text-xl text-white uppercase tracking-tight">Available Subscription Plans</h3>
-            </div>
-            <p class="text-xs text-gray-400">Upgrade or adjust your gym management tier at any time</p>
-        </div>
-
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 self-start sm:self-auto">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>ANNUAL SAVINGS</span>
-        </span>
+<!-- Available Plans (direct grid on ground, no outer wrapper card) -->
+<section id="available-plans" aria-labelledby="available-plans-heading" class="space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+        <h2 id="available-plans-heading" class="font-headline font-bold text-lg text-primary">Available plans</h2>
+        <p class="text-xs text-on-surface-variant">Billed annually. Change your tier anytime.</p>
     </div>
 
-    <div class="grid md:grid-cols-2 gap-6">
+    <div class="grid md:grid-cols-2 gap-5">
         @forelse ($this->plans as $plan)
             @php
                 $isCurrent = $this->currentPlan && $this->currentPlan->id === $plan->id;
                 $monthlyEquivalent = (float) ($plan->price_monthly > 0 ? $plan->price_monthly : ($plan->price_yearly > 0 ? $plan->price_yearly / 12 : 0));
             @endphp
-            <div wire:key="plan-{{ $plan->id }}" class="rounded-2xl p-6 sm:p-7 border transition-all duration-300 relative flex flex-col justify-between {{ $isCurrent ? 'bg-gradient-to-b from-emerald-950/30 to-[#0d1520] border-emerald-500/50 shadow-lg shadow-emerald-500/10' : 'bg-[#0a0f18]/90 border-white/10 hover:border-cyan-400/40 hover:shadow-lg hover:shadow-cyan-500/5' }}">
-                
-                <!-- Optional Badge -->
-                @if (!empty($plan->badge))
-                    <div class="absolute -top-3 right-6">
-                        <span class="bg-[#cafd00] text-black font-headline font-black text-[10px] uppercase tracking-widest px-3 py-1 rounded-full shadow-md">
-                            {{ $plan->badge }}
-                        </span>
-                    </div>
-                @endif
-
+            <article wire:key="plan-{{ $plan->id }}" class="rounded-3xl p-6 border flex flex-col justify-between transition-colors {{ $isCurrent ? 'bg-lime-wash/55 border-primary' : 'bg-white border-outline hover:border-primary/40' }}">
                 <div class="space-y-4">
-                    <div class="space-y-1">
-                        <h4 class="font-headline font-black text-2xl text-white tracking-tight uppercase">{{ $plan->name }}</h4>
-                        <p class="text-xs text-gray-400 line-clamp-2 leading-relaxed">{{ $plan->brief_description }}</p>
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="space-y-1">
+                            <h3 class="font-headline font-bold text-lg text-primary">{{ $plan->name }}</h3>
+                            <p class="text-xs text-on-surface-variant line-clamp-2 leading-relaxed">{{ $plan->brief_description }}</p>
+                        </div>
+                        @if ($isCurrent)
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary text-primary-container shrink-0">Current</span>
+                        @elseif (!empty($plan->badge))
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-container text-on-primary-container shrink-0">{{ $plan->badge }}</span>
+                        @endif
                     </div>
 
-                    <!-- Price Display -->
-                    <div class="pt-2 space-y-1">
+                    <div class="space-y-1">
                         @if ($plan->isFree())
-                            <div class="font-headline font-black text-3xl sm:text-4xl text-emerald-400">Free</div>
-                            <div class="text-xs text-gray-400 font-mono mt-1">No credit card required</div>
+                            <p class="font-headline font-extrabold text-3xl text-primary">Free</p>
+                            <p class="text-xs text-on-surface-variant">No credit card required</p>
                         @else
-                            <div class="flex items-baseline gap-1">
-                                <span class="font-headline font-black text-3xl sm:text-4xl text-white">
+                            <p class="tabular-nums">
+                                <span class="font-headline font-extrabold text-3xl text-primary">
                                     {{ $plan->currency->getSymbol() }}{{ number_format((float) $plan->price_yearly) }}
                                 </span>
-                                <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">/ Year</span>
-                            </div>
-                            <div class="text-[11px] font-mono text-emerald-400">
-                                ≈ {{ $plan->currency->getSymbol() }}{{ number_format($monthlyEquivalent, 0) }}/month billed annually
-                            </div>
+                                <span class="text-xs font-medium text-on-surface-variant">/ year</span>
+                            </p>
+                            <p class="text-xs text-on-surface-variant tabular-nums">
+                                {{ $plan->currency->getSymbol() }}{{ number_format($monthlyEquivalent, 0) }}/month equivalent
+                            </p>
                         @endif
 
                         @if ($plan->hasTrial())
-                            <div class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg">
-                                <span class="material-symbols-outlined text-sm">check_circle</span>
-                                <span>{{ $plan->trial_days }} Days Free Trial</span>
-                            </div>
+                            <p class="pt-1 text-xs font-semibold text-success">
+                                {{ $plan->trial_days }}-day free trial
+                            </p>
                         @endif
                     </div>
 
-                    <!-- Features List -->
-                    <div class="space-y-2.5 py-4 border-t border-white/10 text-xs">
+                    <ul class="space-y-2 py-4 border-t border-outline-variant text-xs">
                         @foreach ($plan->features->take(4) as $feature)
-                            <div class="flex items-start gap-2.5 text-gray-300">
-                                <span class="material-symbols-outlined text-emerald-400 text-base flex-shrink-0 mt-0.5">check_circle</span>
+                            <li class="flex items-start gap-2 text-on-surface">
+                                <span class="material-symbols-outlined text-success text-base shrink-0 mt-px" aria-hidden="true">check</span>
                                 <span>{!! $feature->brief_description !!}</span>
-                            </div>
+                            </li>
                         @endforeach
-                    </div>
+                    </ul>
                 </div>
 
-                <!-- Action Buttons -->
-                <div class="pt-4 border-t border-white/10">
+                <div class="pt-3 border-t border-outline-variant">
                     @if ($isCurrent)
                         @if ($this->subscription && $this->subscription->isOnTrial())
                             <button wire:click="renewPlan" wire:loading.attr="disabled"
-                                class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-gradient-to-r from-cyan-500 to-emerald-500 text-black font-headline font-bold text-xs rounded-xl shadow-lg hover:brightness-110 transition-all uppercase tracking-wider cursor-pointer disabled:opacity-50">
-                                <span wire:loading.remove wire:target="renewPlan" class="flex items-center gap-2">
-                                    <span class="material-symbols-outlined text-base font-bold">autorenew</span>
-                                    <span>Active Trial • Convert to Paid</span>
-                                </span>
+                                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-semibold text-sm rounded-full transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                                <span wire:loading.remove wire:target="renewPlan">Convert trial to paid</span>
                                 <span wire:loading.flex wire:target="renewPlan" class="items-center gap-2">
-                                    <svg class="w-4 h-4 animate-spin text-black" fill="none" viewBox="0 0 24 24">
+                                    <svg class="w-4 h-4 animate-spin text-on-primary-container" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                     </svg>
-                                    <span>Converting...</span>
+                                    <span>Converting…</span>
                                 </span>
                             </button>
                         @else
-                            <button disabled class="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-surface-container-high border border-white/10 text-gray-400 font-headline font-bold text-xs rounded-xl cursor-not-allowed uppercase tracking-wider">
-                                <span class="material-symbols-outlined text-sm text-emerald-400">check</span>
-                                <span>Current Active Plan</span>
+                            <button disabled class="w-full inline-flex items-center justify-center px-4 py-2.5 bg-surface-container text-on-surface-variant font-medium text-sm rounded-full cursor-not-allowed">
+                                Current plan
                             </button>
                         @endif
                     @elseif($this->subscription && $this->subscription->isActive())
-                        <!-- Upgrade Action -->
                         <button wire:click="upgradePlan({{ $plan->id }})" wire:loading.attr="disabled"
-                            class="group/btn w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-[#22c55e] hover:bg-[#16a34a] text-black font-headline font-black text-xs rounded-xl shadow-lg active:scale-[0.98] transition-all uppercase tracking-wider cursor-pointer disabled:opacity-50">
-                            <span wire:loading.remove wire:target="upgradePlan({{ $plan->id }})" class="flex items-center gap-1.5">
-                                <span>Upgrade to {{ $plan->name }}</span>
-                                <span class="material-symbols-outlined text-base group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
-                            </span>
+                            class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary hover:bg-primary-dim text-on-primary font-semibold text-sm rounded-full transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            <span wire:loading.remove wire:target="upgradePlan({{ $plan->id }})">Upgrade to {{ $plan->name }}</span>
                             <span wire:loading.flex wire:target="upgradePlan({{ $plan->id }})" class="items-center gap-2">
-                                <svg class="w-4 h-4 animate-spin text-black" fill="none" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4 animate-spin text-on-primary" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                 </svg>
-                                <span>Upgrading...</span>
+                                <span>Upgrading…</span>
                             </span>
                         </button>
                     @else
-                        <!-- Select Plan / Free Trial Action -->
                         @php
-                            $btnLabel = 'Select Plan';
+                            $btnLabel = 'Select plan';
                             if ($plan->isFree()) {
-                                $btnLabel = 'Get Started Free';
+                                $btnLabel = 'Get started free';
                             } elseif ($plan->hasTrial() && !$this->hasUsedTrial) {
-                                $btnLabel = "Start {$plan->trial_days}-Day Trial";
+                                $btnLabel = "Start {$plan->trial_days}-day trial";
                             }
                         @endphp
                         <button wire:click="selectPlan({{ $plan->id }}, '{{ \App\Enums\RecurringFrequency::YEARLY->value }}')" wire:loading.attr="disabled"
-                            class="group/btn w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-black font-headline font-black text-xs rounded-xl shadow-lg active:scale-[0.98] transition-all uppercase tracking-wider cursor-pointer disabled:opacity-50">
-                            <span wire:loading.remove wire:target="selectPlan({{ $plan->id }}, '{{ \App\Enums\RecurringFrequency::YEARLY->value }}')" class="flex items-center gap-1.5">
-                                <span>{{ $btnLabel }}</span>
-                                <span class="material-symbols-outlined text-base group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
-                            </span>
+                            class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-semibold text-sm rounded-full transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                            <span wire:loading.remove wire:target="selectPlan({{ $plan->id }}, '{{ \App\Enums\RecurringFrequency::YEARLY->value }}')">{{ $btnLabel }}</span>
                             <span wire:loading.flex wire:target="selectPlan({{ $plan->id }}, '{{ \App\Enums\RecurringFrequency::YEARLY->value }}')" class="items-center gap-2">
-                                <svg class="w-4 h-4 animate-spin text-black" fill="none" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4 animate-spin text-on-primary-container" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                 </svg>
-                                <span>Processing...</span>
+                                <span>Processing…</span>
                             </span>
                         </button>
                     @endif
                 </div>
-            </div>
+            </article>
         @empty
-            <div class="col-span-full py-8 text-center text-gray-400">
-                <span class="material-symbols-outlined text-4xl text-gray-600 mb-2">inventory_2</span>
-                <p class="text-sm font-medium">No subscription plans are currently available.</p>
+            <div class="col-span-full paper-card p-8 text-center">
+                <p class="text-sm text-on-surface-variant">No subscription plans are currently available.</p>
             </div>
         @endforelse
     </div>
-</div>
+</section>

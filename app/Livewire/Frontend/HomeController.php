@@ -74,21 +74,18 @@ class HomeController extends Component
         $plan = Plan::with(['features'])->active()->find($planId);
 
         if ($plan === null) {
-            $this->addError('selectedPlan', 'The selected plan is currently unavailable.');
+            $this->addError('selectedPlan', 'This plan is no longer available. Pick another plan or start the free trial.');
 
             return;
         }
 
-        // Store selected plan in session
         session(['selected_plan_id' => $plan->id]);
 
-        // Redirect to gym owner registration
         $this->redirectRoute('gym.register');
     }
 
     public function startFreeTrial(): void
     {
-        // Get the free plan (price_monthly = 0)
         $freePlan = Plan::with(['features'])
             ->active()
             ->where('price_monthly', 0)
@@ -98,13 +95,7 @@ class HomeController extends Component
             session(['selected_plan_id' => $freePlan->id]);
         }
 
-        // Redirect to registration
         $this->redirectRoute('gym.register');
-    }
-
-    public function requestDemo(): void
-    {
-        $this->redirectRoute('request-demo');
     }
 
     public function requestCallback(RequestCallbackAction $action): void

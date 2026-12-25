@@ -68,6 +68,53 @@ final class HomeControllerTest extends TestCase
     }
 
     #[Test]
+    public function home_page_uses_garland_hero_without_dashboard_second_hero(): void
+    {
+        $response = $this->get(route('home'));
+
+        $response->assertOk();
+        $response->assertSee('garland__string', false);
+        $response->assertSee('garland-card__clip', false);
+        $response->assertDontSee('Pause slider', false);
+        $response->assertDontSee('Previous module', false);
+        $response->assertDontSee('Next module', false);
+        $response->assertDontSee('See the whole gym.', false);
+        $response->assertDontSee('app.fluxfitness.in/owner/dashboard', false);
+    }
+
+    #[Test]
+    public function home_page_new_feature_and_benefit_sections_render(): void
+    {
+        $response = $this->get(route('home'));
+
+        $response->assertOk();
+        $response->assertSeeHtml('id="extra-features"');
+        $response->assertSeeHtml('id="why-choose-us"');
+        $response->assertSeeHtml('id="boost-revenue"');
+
+        foreach ([
+            'Role-based access control',
+            'Expense &amp; budget management',
+            'Membership plans',
+            'Invoicing &amp; payments',
+            'Multi-branch',
+            'Member management &amp; health tracking',
+            'Analytics',
+            'AI churn prediction &amp; reporting',
+            'Why choose FluxFitness',
+            'Boost revenue &amp; efficiency with smart gym management system',
+            'Everything in one place',
+            'Better control over staff &amp; trainers',
+            'Happier, more engaged members',
+            'Ready to grow when you are',
+            'Support that actually helps',
+            'Clear view of your revenue',
+        ] as $copy) {
+            $response->assertSee($copy, false);
+        }
+    }
+
+    #[Test]
     public function user_can_submit_callback_request_successfully(): void
     {
         /** @var Testable $component */
