@@ -7,55 +7,70 @@
     title="Already Consented"
     :gym="$gym"
 >
-    <article class="overflow-hidden rounded-2xl border border-black/[0.09] bg-white shadow-[0_24px_48px_-24px_rgba(15,23,42,0.16)] dark:border-white/[0.09] dark:bg-[#141414] dark:shadow-[0_24px_48px_-20px_rgba(0,0,0,0.85)]">
-        {{-- Confirmation Summary --}}
-        <div class="px-6 py-8 text-center sm:px-10 sm:py-10">
-            <div class="mx-auto max-w-md space-y-5">
-                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-600/25 bg-emerald-50 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300">
-                    <x-phosphor-shield-check class="h-8 w-8" aria-hidden="true" />
-                </div>
+    <div class="space-y-6">
+        {{-- Physical Cleared Forest Pass --}}
+        <article class="rounded-[28px] bg-primary p-8 text-[#FBFAF6] sm:p-10">
+            {{-- Top lanyard slot & stamped "ON FILE" seal --}}
+            <div class="flex items-start justify-between gap-6">
+                <div class="mt-1 h-2.5 w-12 rounded-full bg-[#FBFAF6]/20 ring-1 ring-inset ring-white/15" aria-hidden="true"></div>
 
-                <div class="space-y-2.5">
-                    <h1 class="consent-font-display text-2xl font-bold tracking-[-0.025em] text-[#141412] sm:text-[1.875rem] sm:leading-tight dark:text-white">
-                        Consent Already Recorded
-                    </h1>
-
-                    <p class="text-sm leading-relaxed text-[#4b4a46] sm:text-[0.9375rem] dark:text-[#c9c7c3]">
-                        <strong class="font-semibold text-[#141412] dark:text-white">{{ $recipientName }}</strong>,
-                        your biometric consent for
-                        <strong class="font-medium text-[#141412] dark:text-white">{{ $gym->name }}</strong>
-                        has already been recorded.
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/[0.08] dark:text-emerald-300">
-                        <x-phosphor-check-circle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Active Consent on File</span>
-                    </span>
-
-                    <span class="inline-flex items-center rounded-full border border-black/10 bg-[#f6f7f4] px-2.5 py-1 text-xs font-medium text-[#4b4a46] dark:border-white/10 dark:bg-white/[0.04] dark:text-[#c9c7c3]">
-                        {{ $isStaff ? 'Staff Record' : 'Member Record' }}
-                    </span>
-                </div>
-            </div>
-        </div>
-
-        {{-- Guidance Footer Band --}}
-        <div class="border-t border-black/[0.08] bg-[#f8f9f5] px-6 py-5 sm:px-10 sm:py-6 dark:border-white/[0.08] dark:bg-[#191918]">
-            <div class="mx-auto flex max-w-md items-start gap-3.5">
-                <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/10 bg-white text-[#4a5e00] dark:border-white/10 dark:bg-[#111110] dark:text-[#cafd00]">
-                    <x-phosphor-info class="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div class="space-y-1 text-sm leading-relaxed text-[#4b4a46] dark:text-[#c9c7c3]">
-                    <p class="font-semibold text-[#141412] dark:text-white">No further action needed</p>
-                    <p>To withdraw consent or request data deletion, please contact the gym reception.</p>
+                <div
+                    aria-hidden="true"
+                    class="stamp-in flex h-20 w-20 shrink-0 -rotate-12 flex-col items-center justify-center rounded-full border-2 border-primary-container text-primary-container"
+                >
+                    <x-phosphor-check class="h-6 w-6" />
+                    <span class="consent-font-display text-xs font-extrabold tracking-wide uppercase">On file</span>
                 </div>
             </div>
 
-            <p class="mt-5 text-center text-xs text-[#595854] dark:text-[#9e9c99]">
-                You may safely close this page.
-            </p>
-        </div>
-    </article>
+            {{-- Primary Message (stated once, no redundant table) --}}
+            <div class="mt-8 max-w-md space-y-3">
+                <h1 class="consent-font-display text-3xl font-extrabold tracking-tight text-[#FBFAF6] sm:text-4xl">
+                    Already cleared for entry<span class="text-primary-container">.</span>
+                </h1>
+
+                <p class="text-base leading-relaxed text-[#FBFAF6]/80">
+                    <strong class="font-semibold text-[#FBFAF6]">{{ $recipientName }}</strong>,
+                    your biometric consent for
+                    <strong class="font-semibold text-[#FBFAF6]">{{ $gym->name }}</strong>
+                    is already active. There's nothing left to sign.
+                </p>
+            </div>
+
+            {{-- Pass Barcode Footer --}}
+            <div class="mt-10 flex items-center justify-between gap-4 border-t border-white/15 pt-6">
+                <svg class="h-7 w-28 text-[#FBFAF6]/40" viewBox="0 0 112 28" fill="currentColor" aria-hidden="true" focusable="false">
+                    <rect x="0" y="0" width="3" height="28" rx="1" />
+                    <rect x="6" y="0" width="1.5" height="28" rx="0.75" />
+                    <rect x="11" y="0" width="4" height="28" rx="1" />
+                    <rect x="19" y="0" width="2" height="28" rx="1" />
+                    <rect x="24" y="0" width="1.5" height="28" rx="0.75" />
+                    <rect x="29" y="0" width="5" height="28" rx="1" />
+                    <rect x="38" y="0" width="2" height="28" rx="1" />
+                    <rect x="43" y="0" width="3" height="28" rx="1" />
+                    <rect x="50" y="0" width="1.5" height="28" rx="0.75" />
+                    <rect x="55" y="0" width="4.5" height="28" rx="1" />
+                    <rect x="63" y="0" width="2" height="28" rx="1" />
+                    <rect x="69" y="0" width="3" height="28" rx="1" />
+                    <rect x="75" y="0" width="1.5" height="28" rx="0.75" />
+                    <rect x="80" y="0" width="5" height="28" rx="1" />
+                    <rect x="89" y="0" width="2" height="28" rx="1" />
+                    <rect x="94" y="0" width="3.5" height="28" rx="1" />
+                    <rect x="101" y="0" width="1.5" height="28" rx="0.75" />
+                    <rect x="106" y="0" width="6" height="28" rx="1" />
+                </svg>
+
+                <span class="consent-font-display text-sm font-bold tracking-tight text-primary-container">
+                    {{ $isStaff ? 'Staff pass' : 'Member pass' }}
+                </span>
+            </div>
+        </article>
+
+        {{-- Quiet Withdrawal Note on Ivory Ground --}}
+        <p class="px-1 text-sm leading-relaxed text-on-surface-variant">
+            To withdraw consent or request deletion of your biometric data, contact
+            <span class="font-medium text-on-surface">{{ $gym->name }}</span> reception.
+            You can safely close this page.
+        </p>
+    </div>
 </x-consent.biometric-layout>

@@ -1,98 +1,49 @@
 <!-- Flash Messages -->
 @if (session()->has('success'))
-    <div class="mb-8 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3 animate-fade-in">
-        <span class="material-symbols-outlined text-emerald-400 text-2xl flex-shrink-0 mt-0.5">check_circle</span>
-        <div class="flex-1 text-sm font-medium text-emerald-200">
-            {{ session('success') }}
-        </div>
+    <div role="status" class="mb-6 px-4 py-3 rounded-2xl bg-success-container border border-success/20 flex items-start gap-2.5 text-on-success-container">
+        <span class="material-symbols-outlined filled text-success text-lg shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+        <p class="flex-1 text-sm font-medium">{{ session('success') }}</p>
     </div>
 @endif
 
 @if (session()->has('error'))
-    <div class="mb-8 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-3 animate-fade-in">
-        <span class="material-symbols-outlined text-rose-400 text-2xl flex-shrink-0 mt-0.5">error</span>
-        <div class="flex-1 text-sm font-medium text-rose-200">
-            {{ session('error') }}
-        </div>
+    <div role="alert" class="mb-6 px-4 py-3 rounded-2xl bg-danger-container border border-danger/20 flex items-start gap-2.5 text-on-danger-container">
+        <span class="material-symbols-outlined filled text-danger text-lg shrink-0 mt-0.5" aria-hidden="true">error</span>
+        <p class="flex-1 text-sm font-medium">{{ session('error') }}</p>
     </div>
 @endif
 
-<!-- Profile Hero Header -->
-<div class="space-y-6 mb-12">
-    <!-- Status Badge Pill -->
-    <div class="flex flex-wrap items-center gap-3">
-        <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#0d1520]/90 border border-emerald-500/40 text-xs font-bold uppercase tracking-widest text-emerald-400">
-            <span class="relative flex h-2 w-2">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+<!-- Compact Account Header (no kicker, no hero-metric card, no jump-pill clutter) -->
+<header class="pb-6 mb-8 border-b border-outline flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div class="space-y-1 min-w-0">
+        <h1 class="font-headline font-extrabold text-2xl sm:text-3xl tracking-tight text-primary break-words">
+            {{ $this->user->name }}
+        </h1>
+        <p class="text-sm text-on-surface-variant">
+            Manage your account, gym branches, subscription plan, and GST invoices.
+        </p>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0">
+        <button @click="showSettingsModal = true; settingsTab = 'profile'" type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-surface-container border border-outline hover:border-primary text-sm font-medium text-on-surface transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+            <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">manage_accounts</span>
+            <span>Settings</span>
+        </button>
+
+        <button wire:click="logout" wire:loading.attr="disabled"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-danger-container/60 border border-outline hover:border-danger/40 text-sm font-medium text-danger transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2">
+            <span wire:loading.remove wire:target="logout" class="inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-base" aria-hidden="true">logout</span>
+                <span>Sign out</span>
             </span>
-            <span>ACCOUNT OVERVIEW</span>
-        </div>
-
-        <div class="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-mono text-gray-400">
-            <span class="material-symbols-outlined text-xs text-cyan-400">lock</span>
-            <span>SECURE PORTAL</span>
-        </div>
-    </div>
-
-    <!-- Header Headline & Live Stats -->
-    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div class="space-y-2">
-            <h1 class="font-headline font-black text-4xl sm:text-5xl lg:text-6xl leading-[0.95] tracking-tighter text-white uppercase">
-                WELCOME BACK, <br />
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-emerald-300 to-[#cafd00]">
-                    {{ $this->user->name }}
-                </span>
-            </h1>
-            <p class="text-gray-400 font-medium text-base sm:text-lg max-w-2xl">
-                Manage your gym locations, active subscriptions, member capacity, invoices, and billing plans.
-            </p>
-        </div>
-
-        <!-- Live Quick Stats Badges -->
-        <div class="flex flex-wrap items-center gap-3 sm:gap-4 bg-[#0d1520]/90 border border-white/10 rounded-2xl p-3 sm:p-4 backdrop-blur-xl shadow-2xl">
-            <div class="px-3 sm:px-4 py-1 text-center border-r border-white/10">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-gray-400 font-mono">Gyms</div>
-                <div class="text-xl sm:text-2xl font-headline font-black text-white">{{ $this->totalGymsCount }}</div>
-            </div>
-            <div class="px-3 sm:px-4 py-1 text-center border-r border-white/10">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-cyan-400 font-mono">Members</div>
-                <div class="text-xl sm:text-2xl font-headline font-black text-cyan-300">{{ number_format($this->totalMembersCount) }}</div>
-            </div>
-            <div class="px-3 sm:px-4 py-1 text-center border-r border-white/10">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-gray-400 font-mono">Invoices</div>
-                <div class="text-xl sm:text-2xl font-headline font-black text-white">{{ $this->latestPayments->count() }}</div>
-            </div>
-            <div class="px-3 sm:px-4 py-1 text-center">
-                <div class="text-[10px] font-bold uppercase tracking-widest text-emerald-400 font-mono">Plan Tier</div>
-                <div class="text-xs sm:text-sm font-headline font-bold text-emerald-400 uppercase tracking-wider">
-                    {{ $this->currentPlan?->name ?? 'Free Tier' }}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Quick Action Shortcut Pills Bar -->
-    <div class="flex flex-wrap items-center gap-2.5 pt-2">
-        <a href="#your-gyms" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high border border-white/10 hover:border-cyan-400/40 text-xs font-semibold text-gray-300 hover:text-white transition-all">
-            <span class="material-symbols-outlined text-sm text-cyan-400">store</span>
-            <span>Your Gyms ({{ $this->totalGymsCount }})</span>
-        </a>
-        <a href="#subscription-status" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high border border-white/10 hover:border-emerald-400/40 text-xs font-semibold text-gray-300 hover:text-white transition-all">
-            <span class="material-symbols-outlined text-sm text-emerald-400">verified_user</span>
-            <span>Subscription Status</span>
-        </a>
-        <a href="#available-plans" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high border border-white/10 hover:border-[#cafd00]/40 text-xs font-semibold text-gray-300 hover:text-white transition-all">
-            <span class="material-symbols-outlined text-sm text-[#cafd00]">workspace_premium</span>
-            <span>Upgrade Tier</span>
-        </a>
-        <a href="#invoices-history" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high border border-white/10 hover:border-cyan-400/40 text-xs font-semibold text-gray-300 hover:text-white transition-all">
-            <span class="material-symbols-outlined text-sm text-cyan-400">receipt_long</span>
-            <span>Invoices & Billing</span>
-        </a>
-        <button @click="showSettingsModal = true; settingsTab = 'security'" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high border border-white/10 hover:border-emerald-400/40 text-xs font-semibold text-gray-300 hover:text-white transition-all cursor-pointer">
-            <span class="material-symbols-outlined text-sm text-emerald-400">shield</span>
-            <span>Security Settings</span>
+            <span wire:loading.flex wire:target="logout" class="items-center gap-1.5">
+                <svg class="w-4 h-4 animate-spin text-danger" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Signing out…</span>
+            </span>
         </button>
     </div>
-</div>
+</header>

@@ -1,96 +1,82 @@
-<!-- Payment & Invoicing History Card -->
-<div id="invoices-history" class="bg-[#0d1520]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl backdrop-blur-xl space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
-        <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-cyan-400 text-2xl">receipt_long</span>
-            <div>
-                <h3 class="font-headline font-bold text-xl text-white uppercase tracking-tight">Payment Invoices & History</h3>
-                <p class="text-xs text-gray-400">Download official tax invoices and review transaction receipts</p>
-            </div>
-        </div>
+<!-- Payment Invoices & History -->
+<section id="invoices-history" aria-labelledby="invoices-heading" class="space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
+        <h2 id="invoices-heading" class="font-headline font-bold text-lg text-primary">Invoices &amp; payments</h2>
+        <p class="text-xs text-on-surface-variant">Recent GST tax invoices and payment receipts.</p>
     </div>
 
-    <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-            <thead>
-                <tr class="text-gray-400 font-mono text-[11px] uppercase tracking-wider border-b border-white/10">
-                    <th class="pb-3 px-3">Date</th>
-                    <th class="pb-3 px-3">Plan / Description</th>
-                    <th class="pb-3 px-3">Type</th>
-                    <th class="pb-3 px-3">Amount</th>
-                    <th class="pb-3 px-3">Status</th>
-                    <th class="pb-3 px-3 text-right">Invoice</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-white/5 text-sm">
-                @forelse ($this->latestPayments as $payment)
-                    <tr wire:key="payment-{{ $payment->id }}" class="hover:bg-white/[0.02] transition-colors group">
-                        <td class="py-4 px-3 text-gray-300 font-mono text-xs">
-                            {{ $payment->created_at->format('M d, Y') }}
-                        </td>
-                        <td class="py-4 px-3 text-white font-headline font-bold text-sm">
-                            {{ $payment->metadata['plan_name'] ?? 'Gym Subscription' }}
-                        </td>
-                        <td class="py-4 px-3 text-gray-400 text-xs">
-                            @if($payment->payment_type === 'whatsapp_package')
-                                <span class="inline-flex items-center gap-1 text-emerald-400">
-                                    <span class="material-symbols-outlined text-xs">chat</span>
-                                    WhatsApp Package
-                                </span>
-                            @else
-                                {{ ucfirst(str_replace('_', ' ', $payment->payment_type ?? 'Subscription')) }}
-                            @endif
-                        </td>
-                        <td class="py-4 px-3 text-white font-headline font-bold text-sm">
-                            {{ $payment->formatted_amount }}
-                        </td>
-                        <td class="py-4 px-3">
-                            @if ($payment->status->value === 'completed')
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                    Paid
-                                </span>
-                            @elseif($payment->status->value === 'pending')
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 uppercase tracking-wider">
-                                    Pending
-                                </span>
-                            @else
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 uppercase tracking-wider">
-                                    Failed
-                                </span>
-                            @endif
-                        </td>
-                        <td class="py-4 px-3 text-right">
-                            @if($payment->isCompleted())
-                                <button wire:click="downloadInvoice({{ $payment->id }})" 
-                                    wire:loading.attr="disabled"
-                                    title="Download GST Invoice"
-                                    class="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 px-3 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-50">
-                                    <span wire:loading.remove wire:target="downloadInvoice({{ $payment->id }})" class="flex items-center gap-1">
-                                        <span class="material-symbols-outlined text-sm">download</span>
-                                        <span>PDF</span>
-                                    </span>
-                                    <span wire:loading.flex wire:target="downloadInvoice({{ $payment->id }})" class="items-center gap-1">
-                                        <svg class="w-3.5 h-3.5 animate-spin text-cyan-400" fill="none" viewBox="0 0 24 24">
-                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                        </svg>
-                                    </span>
-                                </button>
-                            @else
-                                <span class="text-gray-600 font-mono">-</span>
-                            @endif
-                        </td>
+    <div class="paper-card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[560px]">
+                <thead>
+                    <tr class="text-on-surface-variant text-xs font-semibold border-b border-outline bg-surface-container-low/70">
+                        <th scope="col" class="py-3 px-5">Date</th>
+                        <th scope="col" class="py-3 px-4">Description</th>
+                        <th scope="col" class="py-3 px-4">Type</th>
+                        <th scope="col" class="py-3 px-4">Amount</th>
+                        <th scope="col" class="py-3 px-4">Status</th>
+                        <th scope="col" class="py-3 px-5 text-right">Invoice</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="py-10 text-center text-gray-500 space-y-2">
-                            <span class="material-symbols-outlined text-3xl text-gray-600">receipt</span>
-                            <p class="text-xs font-medium">No payment history or invoices recorded yet.</p>
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody class="divide-y divide-outline-variant text-sm">
+                    @forelse ($this->latestPayments as $payment)
+                        <tr wire:key="payment-{{ $payment->id }}" class="hover:bg-surface-container-low/50 transition-colors">
+                            <td class="py-3.5 px-5 text-on-surface-variant text-xs whitespace-nowrap tabular-nums">
+                                {{ $payment->created_at->format('M d, Y') }}
+                            </td>
+                            <td class="py-3.5 px-4 text-primary font-semibold text-sm">
+                                {{ $payment->metadata['plan_name'] ?? 'Gym Subscription' }}
+                            </td>
+                            <td class="py-3.5 px-4 text-on-surface-variant text-xs whitespace-nowrap">
+                                @if($payment->payment_type === 'whatsapp_package')
+                                    WhatsApp package
+                                @else
+                                    {{ ucfirst(str_replace('_', ' ', $payment->payment_type ?? 'Subscription')) }}
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-4 text-primary font-semibold text-sm whitespace-nowrap tabular-nums">
+                                {{ $payment->formatted_amount }}
+                            </td>
+                            <td class="py-3.5 px-4 whitespace-nowrap">
+                                @if ($payment->status->value === 'completed')
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-container text-on-success-container">Paid</span>
+                                @elseif($payment->status->value === 'pending')
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container">Pending</span>
+                                @else
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-danger-container text-on-danger-container">Failed</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-5 text-right whitespace-nowrap">
+                                @if($payment->isCompleted())
+                                    <button wire:click="downloadInvoice({{ $payment->id }})"
+                                        wire:loading.attr="disabled"
+                                        aria-label="Download PDF invoice"
+                                        class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:underline">
+                                        <span wire:loading.remove wire:target="downloadInvoice({{ $payment->id }})" class="inline-flex items-center gap-1">
+                                            <span class="material-symbols-outlined text-base" aria-hidden="true">download</span>
+                                            <span>PDF</span>
+                                        </span>
+                                        <span wire:loading.flex wire:target="downloadInvoice({{ $payment->id }})" class="items-center gap-1">
+                                            <svg class="w-3.5 h-3.5 animate-spin text-primary" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                        </span>
+                                    </button>
+                                @else
+                                    <span class="text-on-surface-variant/60">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-10 px-5 text-center text-sm text-on-surface-variant">
+                                No invoices recorded yet. Payments will appear here after you subscribe.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
+</section>

@@ -1,122 +1,105 @@
-<!-- Current Subscription Status Card -->
-<div id="subscription-status" class="bg-[#0d1520]/90 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl backdrop-blur-xl relative overflow-hidden">
-    <div class="flex items-center justify-between pb-4 mb-6 border-b border-white/10">
-        <div class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined text-emerald-400 text-2xl">verified_user</span>
-            <h3 class="font-headline font-bold text-xl text-white uppercase tracking-tight">Active Subscription</h3>
-        </div>
-        @if ($this->subscription && $this->subscription->isActive())
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+<!-- Current Subscription Status -->
+@if ($this->subscription && $this->subscription->isActive())
+    <section id="subscription-status" aria-labelledby="subscription-heading" class="ink-plate p-6 sm:p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="subscription-heading" class="font-headline font-bold text-lg text-inverse-on-surface">Subscription</h2>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-container text-on-primary-container capitalize">
                 {{ $this->subscription->status->value }}
             </span>
-        @elseif($this->subscription && $this->subscription->isExpired())
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30">
-                Expired
-            </span>
-        @else
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                No Subscription
-            </span>
-        @endif
-    </div>
+        </div>
 
-    @if ($this->subscription && $this->subscription->isActive())
-        <!-- Active Subscription Panel -->
-        <div class="space-y-6">
-            <div class="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/30 via-[#0a1518] to-cyan-950/30 border border-emerald-500/30 relative overflow-hidden">
-                <div class="grid md:grid-cols-3 gap-6 items-center">
-                    <!-- Plan Title -->
-                    <div class="space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-400 font-mono">Current Tier</div>
-                        <div class="font-headline font-black text-3xl text-white tracking-tight uppercase">
-                            {{ $this->currentPlan?->name ?? 'Custom Plan' }}
-                        </div>
-                    </div>
-
-                    <!-- Price & Cycle -->
-                    <div class="space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-widest text-gray-400 font-mono">Price & Billing</div>
-                        <div class="text-2xl font-headline font-black text-white flex items-baseline gap-1.5">
-                            <span>{{ $this->subscription->currency->getSymbol() ?? '₹' }}{{ number_format((float) $this->subscription->price, 2) }}</span>
-                            <span class="text-xs text-gray-400 font-medium font-body uppercase">/ {{ $this->subscription->billing_cycle }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Expiration / Trial Status -->
-                    <div class="space-y-1">
-                        @if ($this->subscription->isOnTrial())
-                            <div class="text-[11px] font-bold uppercase tracking-widest text-cyan-400 font-mono">Trial Remaining</div>
-                            <div class="text-xl font-headline font-black text-cyan-300 flex items-center gap-2">
-                                <span class="material-symbols-outlined text-lg">timelapse</span>
-                                <span>{{ $this->subscription->trialDaysLeft() }} Days Left</span>
-                            </div>
-                        @else
-                            <div class="text-[11px] font-bold uppercase tracking-widest text-gray-400 font-mono">Next Billing Date</div>
-                            <div class="text-lg font-headline font-bold text-white flex items-center gap-2">
-                                <span class="material-symbols-outlined text-emerald-400 text-lg">event</span>
-                                <span>{{ $this->subscription->current_period_end?->format('M d, Y') ?? 'N/A' }}</span>
-                            </div>
-                        @endif
-                    </div>
-                </div>
+        <div class="grid sm:grid-cols-3 gap-6">
+            <div class="space-y-1">
+                <p class="text-xs font-medium text-inverse-on-surface/70">Plan</p>
+                <p class="font-headline font-extrabold text-2xl text-inverse-on-surface tracking-tight">
+                    {{ $this->currentPlan?->name ?? 'Custom Plan' }}
+                </p>
             </div>
 
-            <!-- Renewal Button -->
-            <div class="flex flex-wrap items-center gap-4">
-                <button wire:click="renewPlan" wire:loading.attr="disabled"
-                    class="inline-flex items-center justify-center gap-2.5 bg-[#22c55e] hover:bg-[#16a34a] text-black font-headline font-black text-xs sm:text-sm px-6 py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition-all uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-                    <span wire:loading.remove wire:target="renewPlan" class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-lg font-bold">autorenew</span>
-                        <span>Renew Subscription</span>
-                    </span>
-                    <span wire:loading.flex wire:target="renewPlan" class="items-center gap-2">
-                        <svg class="w-4 h-4 animate-spin text-black" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span>Processing Renewal...</span>
-                    </span>
-                </button>
+            <div class="space-y-1">
+                <p class="text-xs font-medium text-inverse-on-surface/70">Billing</p>
+                <p class="font-headline font-bold text-xl text-inverse-on-surface tabular-nums">
+                    {{ $this->subscription->currency->getSymbol() ?? '₹' }}{{ number_format((float) $this->subscription->price, 2) }}
+                    <span class="text-xs font-body font-medium text-inverse-on-surface/70">/ {{ $this->subscription->billing_cycle }}</span>
+                </p>
+            </div>
+
+            <div class="space-y-1">
+                @if ($this->subscription->isOnTrial())
+                    <p class="text-xs font-medium text-inverse-on-surface/70">Trial remaining</p>
+                    <p class="font-headline font-bold text-xl text-primary-container tabular-nums">
+                        {{ $this->subscription->trialDaysLeft() }} days left
+                    </p>
+                @else
+                    <p class="text-xs font-medium text-inverse-on-surface/70">Next billing date</p>
+                    <p class="font-headline font-bold text-xl text-inverse-on-surface tabular-nums">
+                        {{ $this->subscription->current_period_end?->format('M d, Y') ?? 'N/A' }}
+                    </p>
+                @endif
             </div>
         </div>
 
-    @elseif($this->subscription && $this->subscription->isExpired())
-        <!-- Expired State Notice -->
-        <div class="p-6 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-4">
-            <div class="flex items-center gap-3 text-rose-400">
-                <span class="material-symbols-outlined text-3xl">error</span>
-                <div>
-                    <h4 class="font-headline font-bold text-lg text-white">Subscription Has Expired</h4>
-                    <p class="text-xs text-rose-200/80">Your subscription period has ended. Renew now to restore full access to biometric check-in, attendance, and member management.</p>
-                </div>
-            </div>
+        <div class="flex flex-wrap items-center gap-3 pt-5 border-t border-white/15">
             <button wire:click="renewPlan" wire:loading.attr="disabled"
-                class="inline-flex items-center gap-2 bg-gradient-to-r from-rose-500 to-orange-500 text-white font-headline font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg hover:brightness-110 active:scale-[0.98] transition-all uppercase tracking-wider cursor-pointer disabled:opacity-50">
-                <span wire:loading.remove wire:target="renewPlan" class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-lg">published_with_changes</span>
-                    <span>Renew Subscription</span>
-                </span>
+                class="inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-semibold text-sm px-5 py-2.5 rounded-full transition-colors disabled:opacity-60 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-primary">
+                <span wire:loading.remove wire:target="renewPlan">Renew subscription</span>
                 <span wire:loading.flex wire:target="renewPlan" class="items-center gap-2">
-                    <svg class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 animate-spin text-on-primary-container" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    <span>Renewing...</span>
+                    <span>Processing…</span>
                 </span>
             </button>
+
+            <a href="#available-plans"
+                class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-inverse-on-surface/90 hover:text-primary-container transition-colors">
+                <span>Compare plans</span>
+                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_downward</span>
+            </a>
+        </div>
+    </section>
+
+@elseif($this->subscription && $this->subscription->isExpired())
+    <section id="subscription-status" aria-labelledby="subscription-heading" class="paper-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 border-danger/30">
+        <div class="space-y-1.5">
+            <div class="flex items-center gap-2.5">
+                <h2 id="subscription-heading" class="font-headline font-bold text-lg text-primary">Subscription expired</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-danger-container text-on-danger-container">Expired</span>
+            </div>
+            <p class="text-sm text-on-surface-variant max-w-lg leading-relaxed">
+                Your subscription period has ended. Renew to restore biometric check-in, attendance, and member management access.
+            </p>
         </div>
 
-    @else
-        <!-- No Active Subscription State -->
-        <div class="p-6 rounded-2xl bg-cyan-950/20 border border-cyan-500/20 space-y-3">
-            <div class="flex items-center gap-3 text-cyan-400">
-                <span class="material-symbols-outlined text-3xl">info</span>
-                <div>
-                    <h4 class="font-headline font-bold text-lg text-white">No Active Subscription</h4>
-                    <p class="text-xs text-gray-400">Select one of our plans below to get started with automated WhatsApp notifications, billing, and member check-ins.</p>
-                </div>
+        <button wire:click="renewPlan" wire:loading.attr="disabled"
+            class="inline-flex items-center justify-center gap-2 bg-danger hover:bg-danger/90 text-on-danger font-semibold text-sm px-5 py-2.5 rounded-full transition-colors shrink-0 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2">
+            <span wire:loading.remove wire:target="renewPlan">Renew subscription</span>
+            <span wire:loading.flex wire:target="renewPlan" class="items-center gap-2">
+                <svg class="w-4 h-4 animate-spin text-on-danger" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Renewing…</span>
+            </span>
+        </button>
+    </section>
+
+@else
+    <section id="subscription-status" aria-labelledby="subscription-heading" class="paper-card p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div class="space-y-1.5">
+            <div class="flex items-center gap-2.5">
+                <h2 id="subscription-heading" class="font-headline font-bold text-lg text-primary">No active subscription</h2>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-container text-on-warning-container">Inactive</span>
             </div>
+            <p class="text-sm text-on-surface-variant max-w-lg leading-relaxed">
+                Choose a plan below to enable automated WhatsApp reminders, GST billing, and biometric member check-ins.
+            </p>
         </div>
-    @endif
-</div>
+
+        <a href="#available-plans"
+            class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-semibold text-sm shrink-0 transition-colors">
+            <span>View plans</span>
+        </a>
+    </section>
+@endif

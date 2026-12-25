@@ -1,0 +1,6 @@
+{
+  "files": ["resources/views/frontend/layouts/app_new.blade.php"],
+  "insertBefore": "</body>",
+  "commentSyntax": "html",
+  "cspChecked": true
+}

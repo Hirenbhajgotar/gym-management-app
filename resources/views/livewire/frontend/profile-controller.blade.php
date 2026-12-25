@@ -1,5 +1,5 @@
-<div x-data="{ 
-        showSettingsModal: false, 
+<div x-data="{
+        showSettingsModal: false,
         settingsTab: 'profile',
         showQrModal: false,
         activeQrGym: { id: null, name: '', checkinUrl: '', city: '', qrSvg: '' },
@@ -35,29 +35,22 @@
     x-on:profile-saved.window="showSettingsModal = false"
     x-on:password-saved.window="showSettingsModal = false"
     x-on:keydown.escape.window="showSettingsModal = false; showQrModal = false"
-    class="relative min-h-screen pt-32 pb-20 lg:pt-40 lg:pb-28 bg-[#07090e] overflow-hidden font-body">
+    class="min-h-screen pt-28 pb-20 lg:pt-32 lg:pb-24 bg-background text-on-surface font-body">
 
-    <!-- Subtle Ambient Backdrop -->
-    <div class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        <div class="absolute top-1/4 left-1/10 w-[450px] h-[450px] bg-cyan-500/5 blur-[120px] rounded-full"></div>
-        <div class="absolute top-1/3 right-1/10 w-[500px] h-[500px] bg-emerald-500/5 blur-[130px] rounded-full"></div>
-        <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-gradient-to-b from-cyan-900/15 via-emerald-900/5 to-transparent blur-[90px]"></div>
-    </div>
-
-    <div class="container mx-auto px-6 max-w-7xl relative z-10">
+    <div class="container mx-auto px-4 sm:px-6 max-w-6xl">
         @include('livewire.frontend.profile._header')
 
-        <!-- Main Workspace 2-Column Grid -->
-        <div class="grid lg:grid-cols-12 gap-8 items-start">
-            <!-- Left Column: User Profile, Registered Gyms & Helpdesk -->
-            <div class="lg:col-span-4 space-y-6">
+        <!-- Main 2-Column Account Workspace -->
+        <div class="grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            <!-- Left Rail: Account & Support -->
+            <div class="lg:col-span-4 space-y-6 lg:sticky lg:top-28">
                 @include('livewire.frontend.profile._profile_card')
-                @include('livewire.frontend.profile._gyms')
             </div>
 
-            <!-- Right Column: Subscription Status, Available Plans, and Payment Invoices -->
-            <div class="lg:col-span-8 space-y-8">
+            <!-- Main Column: Subscription, Gyms, Plans & Invoices -->
+            <div class="lg:col-span-8 space-y-10">
                 @include('livewire.frontend.profile._subscription')
+                @include('livewire.frontend.profile._gyms')
                 @include('livewire.frontend.profile._plans')
                 @include('livewire.frontend.profile._payments')
             </div>

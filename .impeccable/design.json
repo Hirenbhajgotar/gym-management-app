@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T08:22:00Z",
+  "title": "Design System: FluxFitness",
+  "extensions": {
+    "colorMeta": {
+      "ivory": { "role": "neutral", "displayName": "Warm Ivory", "canonical": "#fbfaf6", "tonalRamp": ["#2d2c26", "#4b4940", "#6c695e", "#918d80", "#b8b4a8", "#d7d4ca", "#eeece4", "#fbfaf6"] },
+      "paper": { "role": "neutral", "displayName": "Clean Paper", "canonical": "#ffffff", "tonalRamp": ["#333331", "#51514e", "#70706c", "#90908b", "#b0b0ab", "#d0d0cc", "#eaeae7", "#ffffff"] },
+      "lime-wash": { "role": "neutral", "displayName": "Lime Wash", "canonical": "#eef6d2", "tonalRamp": ["#262f12", "#3f4d1e", "#5b6e2d", "#7b9141", "#9fb45f", "#c3d48c", "#dce8b4", "#eef6d2"] },
+      "ink": { "role": "neutral", "displayName": "Forest Ink", "canonical": "#161a12", "tonalRamp": ["#0a0c08", "#161a12", "#262c1f", "#3e4635", "#5c6452", "#848c7a", "#b4baa9", "#e0e3d9"] },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#5c6354", "tonalRamp": ["#1f221b", "#33372e", "#484d41", "#5c6354", "#7b8273", "#9ea497", "#c5c9bf", "#e5e7e1"] },
+      "lime": { "role": "primary", "displayName": "Electric Lime", "canonical": "#c7f035", "tonalRamp": ["#253000", "#3f5200", "#5d7800", "#7fa300", "#a6cf17", "#c7f035", "#ddf77a", "#f0fcbe"] },
+      "lime-dim": { "role": "primary", "displayName": "Lime Dim", "canonical": "#afd926", "tonalRamp": ["#212b00", "#384700", "#536900", "#729000", "#95b913", "#afd926", "#cbe86a", "#e6f5b0"] },
+      "forest": { "role": "primary", "displayName": "Deep Forest", "canonical": "#16351f", "tonalRamp": ["#08140b", "#16351f", "#244d30", "#356844", "#4d855c", "#74a481", "#a6c5ae", "#d7e7db"] },
+      "forest-dim": { "role": "primary", "displayName": "Forest Dim", "canonical": "#2c5233", "tonalRamp": ["#0e1a10", "#1c3320", "#2c5233", "#41704a", "#5d8f66", "#83ad8b", "#b2cdb7", "#dce9de"] },
+      "coral-old-way": { "role": "neutral", "displayName": "Manual Coral Ink", "canonical": "#7a3a24", "tonalRamp": ["#2a1109", "#461e11", "#612c1a", "#7a3a24", "#9e543a", "#c0795f", "#dca693", "#fcefe7"] },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e3e6da", "tonalRamp": ["#3b3d35", "#5a5d52", "#7a7e71", "#9b9f92", "#bdc1b4", "#d3d6ca", "#e3e6da", "#f3f4ee"] },
+      "hairline-soft": { "role": "neutral", "displayName": "Hairline Soft", "canonical": "#edf0e6", "tonalRamp": ["#3e4038", "#5f6258", "#82857a", "#a4a79c", "#c6c9be", "#dbe0d3", "#edf0e6", "#f7f8f3"] },
+      "surface-tint": { "role": "neutral", "displayName": "Surface Tint", "canonical": "#f4f6ed", "tonalRamp": ["#3f4239", "#606458", "#84887c", "#a7ab9f", "#cacdc2", "#dfe2d8", "#edf0e5", "#f4f6ed"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headline only; 800 weight, tight -0.05em tracking." },
+      "headline": { "displayName": "Headline", "purpose": "Section titles; 800 weight, -0.04em tracking." },
+      "subhead": { "displayName": "Subhead", "purpose": "Card and ticket titles; 700 weight." },
+      "body": { "displayName": "Body", "purpose": "Paragraphs and operational copy; 60–75ch measure." },
+      "label": { "displayName": "Label", "purpose": "Uppercase tracked metadata, chips, tabs and labels." },
+      "icon": { "displayName": "Material Symbols Outlined", "purpose": "Single consistent weight icon system across all surfaces." }
+    },
+    "shadows": [
+      { "name": "paper-rest", "value": "0 12px 34px -24px rgba(22, 53, 31, 0.32)", "purpose": "Soft forest-tinted elevation on paper cards and feature tickets at rest." },
+      { "name": "paper-hover", "value": "0 18px 40px -24px rgba(22, 53, 31, 0.42)", "purpose": "Slightly deeper lift on hovered or active cards." },
+      { "name": "garland-card", "value": "0 14px 34px -22px rgba(22, 53, 31, 0.35)", "purpose": "Elevation for hero hanging-garland feature tickets." }
+    ],
+    "motion": [
+      { "name": "reveal-ease", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Scroll reveals and gentle state transitions." },
+      { "name": "rail-slide", "value": "rail-slide 23s linear infinite", "purpose": "Compositor-only hanging garland hero slider; pauses on hover and offscreen." },
+      { "name": "marquee-drift", "value": "marquee-drift 34s linear infinite", "purpose": "Continuous capability marquee drift." },
+      { "name": "journey-parallax", "value": "translate3d(0, calc(var(--journey-progress, 0) * var(--parallax-depth, 24px)), 0)", "purpose": "Per-card scroll parallax inside member journey scene panels." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Lime Button",
+      "kind": "button",
+      "refersTo": "button-lime",
+      "description": "Primary pill CTA on ivory and deep-forest surfaces.",
+      "html": "<button class=\"ds-btn-lime\">Book a live demo</button>",
+      "css": ".ds-btn-lime{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--color-primary-container,#c7f035);color:var(--color-on-primary-container,#161a12);border:0;border-radius:9999px;padding:16px 32px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-lime:hover{background:var(--color-primary-fixed-dim,#afd926)}.ds-btn-lime:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
+    },
+    {
+      "name": "Forest Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary dark-green pill action on light paper surfaces.",
+      "html": "<button class=\"ds-btn-forest\">Choose plan</button>",
+      "css": ".ds-btn-forest{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--color-primary,#16351f);color:#fff;border:0;border-radius:9999px;padding:14px 24px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-forest:hover{background:var(--color-primary-dim,#2c5233)}.ds-btn-forest:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
+    },
+    {
+      "name": "Outline Pill Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary white pill button with hairline border.",
+      "html": "<button class=\"ds-btn-outline\">View plans</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--color-on-surface,#161a12);border:1px solid var(--color-outline,#e3e6da);border-radius:9999px;padding:16px 28px;font:700 14px 'Bricolage Grotesque',sans-serif;cursor:pointer;transition:border-color .2s}.ds-btn-outline:hover{border-color:var(--color-primary,#16351f)}.ds-btn-outline:focus-visible{outline:2px solid var(--color-primary,#16351f);outline-offset:3px}"
+    },
+    {
+      "name": "Paper Card",
+      "kind": "card",
+      "refersTo": "card-paper",
+      "description": "Soft white surface with hairline border and forest-tinted shadow.",
+      "html": "<article class=\"ds-paper-card\"><h3 class=\"ds-paper-title\">Biometric Gate</h3><p class=\"ds-paper-body\">Active memberships unlock turnstiles automatically.</p></article>",
+      "css": ".ds-paper-card{background:#fff;border:1px solid var(--color-outline,#e3e6da);border-radius:24px;padding:24px 32px;box-shadow:0 12px 34px -24px rgba(22,53,31,.32);transition:border-color .2s,box-shadow .2s}.ds-paper-card:hover{border-color:var(--color-primary,#16351f);box-shadow:0 18px 40px -24px rgba(22,53,31,.42)}.ds-paper-title{font:700 20px/1.2 'Bricolage Grotesque',sans-serif;color:var(--color-on-surface,#161a12);margin:0 0 8px}.ds-paper-body{font:400 14px/1.6 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);margin:0}"
+    },
+    {
+      "name": "Forest Plate",
+      "kind": "card",
+      "refersTo": "plate-forest",
+      "description": "Deep forest contrast plate for featured pricing and final CTA.",
+      "html": "<div class=\"ds-forest-plate\"><h3 class=\"ds-plate-title\">Ready to Run Your Gym in One System?</h3><p class=\"ds-plate-sub\">14-day free trial included · No credit card required</p></div>",
+      "css": ".ds-forest-plate{background:var(--color-primary,#16351f);color:var(--color-background,#fbfaf6);border-radius:28px;padding:28px 32px}.ds-plate-title{font:800 24px/1.1 'Bricolage Grotesque',sans-serif;color:#fff;margin:0 0 8px}.ds-plate-sub{font:500 13px/1.5 'Figtree',sans-serif;color:var(--color-primary-container,#c7f035);margin:0}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Rounded paper input with hairline border and forest focus ring.",
+      "html": "<input class=\"ds-input\" type=\"tel\" placeholder=\"+91 98200 00000\" aria-label=\"Mobile number\" />",
+      "css": ".ds-input{background:var(--color-surface-container,#f4f6ed);border:1px solid var(--color-outline,#e3e6da);border-radius:16px;padding:12px 16px;width:100%;font:400 14px 'Figtree',sans-serif;color:var(--color-on-surface,#161a12);caret-color:var(--color-primary,#16351f);transition:border-color .2s,box-shadow .2s}.ds-input::placeholder{color:var(--color-on-surface-variant,#5c6354)}.ds-input:focus{outline:none;border-color:var(--color-primary,#16351f);box-shadow:0 0 0 3px rgba(22,53,31,.15)}"
+    },
+    {
+      "name": "Comparison Board Toggle",
+      "kind": "chip",
+      "refersTo": "button-outline",
+      "description": "Segmented pill switcher for comparing Manual vs FluxFitness.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-btn is-active\">Side by side</button><button class=\"ds-seg-btn\">By hand</button><button class=\"ds-seg-btn\">With FluxFitness</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:4px;padding:4px;border-radius:9999px;background:var(--color-surface-container,#f4f6ed);border:1px solid var(--color-outline,#e3e6da)}.ds-seg-btn{border:0;border-radius:9999px;padding:6px 14px;font:700 12px 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);background:transparent;cursor:pointer}.ds-seg-btn.is-active{background:var(--color-primary,#16351f);color:#fff}"
+    },
+    {
+      "name": "Garland Feature Ticket",
+      "kind": "custom",
+      "refersTo": "ticket-feature",
+      "description": "Hanging card ticket clipped to the hero festoon curve.",
+      "html": "<article class=\"ds-ticket\"><span class=\"ds-clip\"></span><h3 class=\"ds-ticket-title\">WhatsApp Dues</h3><p class=\"ds-ticket-sub\">Auto reminders · UPI links</p></article>",
+      "css": ".ds-ticket{position:relative;width:230px;padding:24px 20px 16px;background:#fff;border:1px solid var(--color-outline,#e3e6da);border-radius:22px;box-shadow:0 14px 34px -22px rgba(22,53,31,.35)}.ds-clip{position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:14px;height:18px;border-radius:4px;background:var(--color-primary-container,#c7f035);border:1px solid var(--color-primary,#16351f)}.ds-ticket-title{font:700 16px/1.2 'Bricolage Grotesque',sans-serif;color:var(--color-on-surface,#161a12);margin:0 0 4px}.ds-ticket-sub{font:400 12px/1.4 'Figtree',sans-serif;color:var(--color-on-surface-variant,#5c6354);margin:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Lime on Ivory",
+    "overview": "A warm, light marketing surface for Indian gym owners: ivory paper ground, forest-green ink, soft white cards with hairline borders, and a single electric-lime accent that marks CTAs, active states and live signals. Contrast moments are deep-forest plates with lime text — never a dark theme.",
+    "keyCharacteristics": [
+      "Light ground (#FBFAF6 ivory / #FFFFFF paper) everywhere; no dark theme, no gradients.",
+      "Bricolage Grotesque display headings (tight, heavy), Figtree body and uppercase tracked labels.",
+      "Rounded language: pill buttons and nav, 22–28px cards/plates, 1px hairline borders.",
+      "Soft forest-tinted shadows for lift; forest plates for contrast; manual tints only for the manual/old way side and error states.",
+      "One motion grammar: scroll reveals, hanging garland hero slider, capability marquee and per-card journey parallax — all reduced-motion safe."
+    ],
+    "rules": [
+      { "name": "The Light Ground Rule", "body": "The page is light from top to bottom. Forest plates are accents inside it; never flip a whole section or the page to dark.", "section": "colors" },
+      { "name": "The No-Gradient Rule", "body": "No gradients anywhere — neither backgrounds nor text. Depth comes from flat tints, forest plates, hairlines and soft shadows.", "section": "colors" },
+      { "name": "The Forest Plate Rule", "body": "Deep-forest plates (with ivory/lime text) are reserved for the featured pricing card and the closing CTA; forest also anchors active navigation fills.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use Material Symbols Outlined at one consistent weight; never emoji as icons.",
+      "Do keep numerals tabular in dashboards, prices and the revenue calculator.",
+      "Do theme selection, focus rings, caret, scrollbars and underline offset from the lime/forest palette.",
+      "Do keep the page light and flat-tinted; use forest plates intentionally for contrast.",
+      "Do disable continuous motion and keep content visible under prefers-reduced-motion."
+    ],
+    "donts": [
+      "Don't use gradients (backgrounds, text or buttons), dark sections or dark theme toggles on the marketing page.",
+      "Don't use heavy borders, square corners or serif newspaper type — this world is rounded and soft.",
+      "Don't invent metrics, testimonials, case studies, discounts or support-time guarantees; PRODUCT.md flags existing numbers as unverified placeholder copy.",
+      "Don't use manual tints outside the \"old manual way\" comparison side and error states.",
+      "Don't add uppercase eyebrow/kicker labels above headings, FEATURE 0n counters, same-size icon-heading-text card grids, decorative arrows on non-interactive cards, or repeated bolt / Verified / live-dot decorations.",
+      "Don't ship fake affordances that collect nothing or unverified status badges on static previews."
+    ]
+  }
+}

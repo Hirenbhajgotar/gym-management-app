@@ -1,434 +1,381 @@
 @extends('layouts.checkout')
 
-@section('title', (isset($isPendingRenewal) && $isPendingRenewal ? 'Complete Renewal' : ($checkoutType === 'renewal' ? 'Renew Subscription' : ($checkoutType === 'upgrade' ? 'Upgrade Plan' :
-    'New Subscription'))) . ' - ' . config('app.name'))
+@php
+    $isPending = isset($isPendingRenewal) && $isPendingRenewal;
+    $isRenewal = $checkoutType === 'renewal';
+    $isUpgrade = $checkoutType === 'upgrade';
+    $isRegistration = $checkoutType === 'gym_owner_registration';
+    $trialDaysCount = isset($trialDays) ? (int) $trialDays : 0;
+    $hasPriorTrial = isset($hasUsedTrial) && $hasUsedTrial;
+    $currencyCode = $plan->currency?->value ?? 'INR';
+    $currencySymbol = $plan->currency?->getSymbol() ?? '₹';
+    $billingCycle = isset($subscription) && $subscription->billing_cycle
+        ? (string) $subscription->billing_cycle
+        : 'yearly';
+    $billingLabel = $billingCycle === 'monthly' ? 'month' : 'year';
+    $isFreeTrialToday = $trialDaysCount > 0 && (int) $amount === 0;
+    $formattedAmount = number_format(((int) $amount) / 100, 2);
 
-@section('success-message', isset($isPendingRenewal) && $isPendingRenewal ? 'Your subscription renewal has been completed successfully' : ('Your subscription has been ' . ($checkoutType === 'renewal' ? 'renewed' : ($checkoutType
-    === 'upgrade' ? 'upgraded' : 'activated')) . ' successfully'))
+    $pageTitle = $isPending
+        ? 'Complete renewal'
+        : ($isRenewal
+            ? 'Renew subscription'
+            : ($isUpgrade
+                ? 'Upgrade plan'
+                : ($isRegistration
+                    ? 'Complete registration'
+                    : 'Start subscription')));
 
-@section('redirect-message', 'Redirecting to dashboard...')
+    $subtitle = $isRenewal
+        ? 'Renew to keep member check-ins, billing, and reminders active without interruption.'
+        : ($isUpgrade
+            ? 'Switch to a higher tier for additional capacity and gym management tools.'
+            : ($isRegistration
+                ? 'Complete payment to activate ' . ($gymName ?? 'your gym') . ' and open your dashboard.'
+                : 'Review your plan details and complete payment to activate your subscription.'));
+
+    $backUrl = $isRegistration ? route('gym.register') : route('profile');
+    $backLabel = $isRegistration ? 'Back to registration' : 'Back to profile';
+
+    $ctaLabel = $isFreeTrialToday
+        ? 'Start free trial'
+        : ($isPending
+            ? 'Complete renewal'
+            : 'Pay ' . $currencySymbol . $formattedAmount);
+
+    $planFeatures = $plan->relationLoaded('features')
+        ? $plan->features->take(6)
+        : $plan->features()->take(6)->get();
+@endphp
+
+@section('title', $pageTitle . ' - ' . config('app.name'))
+
+@section('success-message', $isPending
+    ? 'Your subscription renewal has been completed successfully.'
+    : 'Your subscription has been ' . ($isRenewal ? 'renewed' : ($isUpgrade ? 'upgraded' : 'activated')) . ' successfully.')
+
+@section('redirect-message', $isRegistration ? 'Finishing setup...' : 'Redirecting to your account...')
 
 @section('content')
-    <div class="relative max-w-2xl w-full">
-        <!-- Main Card -->
-        <div class="bg-white/80 backdrop-blur-xl rounded-2xl shadow-2xl border border-gray-100 overflow-hidden">
-            <!-- Header Section with Branding -->
-            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-8 py-6">
-                <div class="flex items-center justify-between mb-4">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
-                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h1 class="text-xl font-bold text-white"><a
-                                    href="{{ route('home') }}">{{ config('app.name') }}</a></h1>
-                            <p class="text-blue-100 text-xs">Gym Management Platform</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-3 py-1.5 rounded-full">
-                        <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                        <span class="text-white text-xs font-medium">Secure</span>
-                    </div>
+    <div class="w-full max-w-5xl">
+        <!-- Minimal Header -->
+        <header class="flex items-center justify-between gap-4 pb-6 mb-10 border-b border-outline">
+            <a href="{{ route('home') }}"
+                class="group inline-flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md">
+                <span class="material-symbols-outlined filled text-2xl text-primary transition-transform duration-300 group-hover:rotate-12" aria-hidden="true">all_inclusive</span>
+                <span class="font-headline font-extrabold text-lg sm:text-xl tracking-tight text-primary">FluxFitness<span class="text-primary-container">.</span></span>
+            </a>
+
+            <a href="{{ $backUrl }}"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-on-surface-variant hover:text-primary underline-offset-4 hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-md">
+                <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+                <span>{{ $backLabel }}</span>
+            </a>
+        </header>
+
+        <!-- Inline Payment Status Notices -->
+        <div id="payment-dismissed-notice" role="status"
+            class="hidden mb-8 px-4 py-3.5 rounded-2xl bg-warning-container text-on-warning-container text-sm leading-relaxed">
+            <p class="font-semibold">Payment paused — no amount was charged.</p>
+            <p class="text-on-warning-container/85">Click the button in the order summary whenever you're ready to continue.</p>
+        </div>
+
+        <div id="sdk-error-notice" role="alert"
+            class="hidden mb-8 px-4 py-3.5 rounded-2xl bg-danger-container text-on-danger-container text-sm leading-relaxed">
+            <p class="font-semibold">Payment gateway failed to load.</p>
+            <p class="text-on-danger-container/85">Check your connection and refresh this page to try again.</p>
+        </div>
+
+        <!-- 2-Column Checkout Layout -->
+        <main class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            <!-- Left Column: Flat Editorial Plan Ledger (no card-inside-card) -->
+            <section aria-labelledby="checkout-heading" class="lg:col-span-7">
+                <div class="space-y-2.5">
+                    <h1 id="checkout-heading" class="font-headline font-extrabold text-3xl sm:text-4xl text-primary tracking-[-0.04em] leading-[1.05]">
+                        {{ $pageTitle }}
+                    </h1>
+                    <p class="text-sm sm:text-base text-on-surface-variant max-w-[54ch] leading-relaxed">
+                        {{ $subtitle }}
+                    </p>
                 </div>
-                <p class="text-blue-50 text-sm">
-                    @if ($checkoutType === 'renewal')
-                        Renew your subscription to continue enjoying premium features
-                    @elseif($checkoutType === 'upgrade')
-                        Upgrade to unlock more features and grow your gym business
-                    @else
-                        Start your subscription and transform your gym management
+
+                <!-- Ruled Order Details -->
+                <dl class="mt-8 border-t border-outline divide-y divide-outline text-sm">
+                    @if ($isUpgrade && isset($subscription) && $subscription->plan)
+                        <div class="py-4 flex items-baseline justify-between gap-4">
+                            <dt class="text-on-surface-variant">Current plan</dt>
+                            <dd class="text-right text-on-surface-variant line-through tabular-nums">
+                                {{ $subscription->plan->name }} · {{ $subscription->currency?->getSymbol() ?? $currencySymbol }}{{ number_format((float) ($subscription->plan->price_yearly ?? 0), 2) }}/year
+                            </dd>
+                        </div>
                     @endif
-                </p>
-            </div>
 
-            <div class="p-8">
-                <!-- Subscription Information -->
-                <div class="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-4 mb-6 border border-slate-200">
-                    <div class="flex items-center space-x-3">
-                        <div
-                            class="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center flex-shrink-0">
-                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="text-xs text-slate-500 font-medium uppercase tracking-wide">
-                                @if ($checkoutType === 'renewal')
-                                    Renewing
-                                @elseif($checkoutType === 'upgrade')
-                                    Upgrading to
-                                @else
-                                    Subscribing to
-                                @endif
-                            </p>
-                            <p class="text-base font-bold text-slate-900 truncate">{{ $plan->name }}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Plan Details Card -->
-                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-6 mb-6 border border-blue-100">
-                    <div class="flex items-start justify-between mb-4">
-                        <h2 class="text-lg font-bold text-gray-900">
-                            @if ($checkoutType === 'renewal')
-                                Renewal Details
-                            @elseif($checkoutType === 'upgrade')
-                                Upgrade Details
-                            @else
-                                Subscription Details
+                    <div class="py-5 flex items-start justify-between gap-4">
+                        <div class="space-y-1 min-w-0">
+                            <dt class="font-headline font-bold text-xl text-primary">
+                                {{ $plan->name }}
+                            </dt>
+                            @if (!empty($plan->brief_description))
+                                <dd class="text-sm text-on-surface-variant max-w-[46ch] leading-relaxed">
+                                    {{ $plan->brief_description }}
+                                </dd>
                             @endif
-                        </h2>
-                        <span class="bg-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
-                            @if ($checkoutType === 'renewal')
-                                Renewal
-                            @elseif($checkoutType === 'upgrade')
-                                Upgrade
-                            @else
-                                New
-                            @endif
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-[0.12em] text-on-surface-variant shrink-0 pt-1">
+                            {{ $billingCycle }}
                         </span>
                     </div>
 
-                    <div class="space-y-4">
-                        @if ($checkoutType === 'renewal' && isset($subscription))
-                            <div class="flex items-center justify-between pb-3 border-b border-blue-200">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500 font-medium">Plan Renewal</p>
-                                        <p class="text-base font-semibold text-gray-900">{{ $plan->name }}</p>
-                                    </div>
-                                </div>
-                            </div>
+                    @if ($isRegistration && !empty($gymName))
+                        <div class="py-4 flex items-baseline justify-between gap-4">
+                            <dt class="text-on-surface-variant">Gym</dt>
+                            <dd class="font-semibold text-primary text-right truncate">{{ $gymName }}</dd>
+                        </div>
+                    @endif
 
-                            <div class="flex items-center justify-between pb-3 border-b border-blue-200">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500 font-medium">Billing Cycle</p>
-                                        <p class="text-base font-semibold text-gray-900">
-                                            {{ ucfirst($subscription->billing_cycle) }}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        @elseif($checkoutType === 'upgrade' && isset($subscription))
-                            <div class="flex items-center justify-between pb-3 border-b border-blue-200">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500 font-medium">Current Plan</p>
-                                        <p class="text-base font-semibold text-gray-900 line-through">
-                                            {{ $subscription->plan->name }}</p>
-                                    </div>
-                                </div>
-                                <span class="text-sm text-gray-500 line-through">{{ $subscription->currency }}
-                                    {{ number_format($subscription->plan->price_yearly, 2) }}/year</span>
-                            </div>
+                    @if ($isRenewal && isset($subscription) && $subscription->current_period_end)
+                        <div class="py-4 flex items-baseline justify-between gap-4">
+                            <dt class="text-on-surface-variant">Current period ends</dt>
+                            <dd class="font-semibold text-primary tabular-nums text-right">
+                                {{ $subscription->current_period_end->format('M d, Y') }}
+                            </dd>
+                        </div>
+                    @endif
+                </dl>
 
-                            <div class="flex items-center justify-between pb-3 border-b border-blue-200">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500 font-medium">New Plan</p>
-                                        <p class="text-base font-semibold text-gray-900">{{ $plan->name }}</p>
-                                    </div>
-                                </div>
-                            </div>
+                <!-- Trial / Eligibility Note -->
+                @if ($trialDaysCount > 0)
+                    <div class="mt-6 px-4 py-3 rounded-2xl bg-success-container text-on-success-container text-sm leading-relaxed">
+                        <span class="font-semibold">{{ $trialDaysCount }}-day free trial included.</span>
+                        @if ($isFreeTrialToday)
+                            No payment is due today.
                         @else
-                            <div class="flex items-center justify-between pb-3 border-b border-blue-200">
-                                <div class="flex items-center space-x-3">
-                                    <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor"
-                                            viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <p class="text-xs text-gray-500 font-medium">Plan</p>
-                                        <p class="text-base font-semibold text-gray-900">{{ $plan->name }}</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                                 @if (isset($trialDays) && $trialDays > 0)
-                                     <div class="flex items-center text-sm text-green-400 bg-green-500/10 rounded-lg p-3">
-                                         <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                             <path fill-rule="evenodd"
-                                                 d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                                 clip-rule="evenodd" />
-                                         </svg>
-                                         <span>{{ $trialDays }} days free trial included - no payment required
-                                             today!</span>
-                                     </div>
-                                 @elseif($checkoutType === 'new' && isset($hasUsedTrial) && $hasUsedTrial)
-                                     <div class="flex items-center text-sm text-blue-400 bg-blue-500/10 rounded-lg p-3">
-                                         <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 20 20">
-                                             <path fill-rule="evenodd"
-                                                 d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
-                                                 clip-rule="evenodd" />
-                                         </svg>
-                                         <span>You've already used your free trial. Proceeding with paid subscription.</span>
-                                     </div>
-                                 @endif
+                            You'll be billed {{ $currencySymbol }}{{ number_format((float) $plan->price_yearly, 2) }}/year after the trial ends.
                         @endif
-
-                        <div class="flex items-center justify-between pt-2">
-                            <span class="text-sm text-gray-600 font-medium">Total Amount</span>
-                            <div class="text-right">
-                                <div
-                                    class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-600 to-emerald-600">
-                                    @if (isset($trialDays) && $trialDays > 0 && $amount == 0)
-                                        Free
-                                    @else
-                                        ₹{{ number_format($amount / 100, 2) }}
-                                    @endif
-                                </div>
-                                @if (isset($trialDays) && $trialDays > 0 && $amount > 0)
-                                    <p class="text-xs text-gray-500 mt-1">Then
-                                        ₹{{ number_format($plan->price_yearly, 2) }}/year</p>
-                                @elseif($checkoutType === 'renewal' && isset($subscription))
-                                    <p class="text-xs text-gray-500 mt-1">
-                                        {{ $subscription->billing_cycle === 'yearly' ? 'per year' : 'per month' }}</p>
-                                @else
-                                    <p class="text-xs text-gray-500 mt-1">per year</p>
-                                @endif
-                            </div>
-                        </div>
                     </div>
-                </div>
+                @elseif ($checkoutType === 'new' && $hasPriorTrial)
+                    <div class="mt-6 px-4 py-3 rounded-2xl bg-surface-container text-on-surface text-sm leading-relaxed">
+                        Your account has already used its free trial, so this checkout starts a paid subscription today.
+                    </div>
+                @endif
 
-                <!-- Security Badge -->
-                <div class="flex items-center justify-center space-x-2 mb-6 text-sm text-gray-600">
-                    <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                    <span class="font-medium">256-bit SSL encrypted payment</span>
-                </div>
+                <!-- Included Features -->
+                @if ($planFeatures->isNotEmpty())
+                    <div class="mt-10 pt-6 border-t border-outline">
+                        <h2 class="font-headline font-bold text-sm text-primary mb-4">
+                            Included in {{ $plan->name }}
+                        </h2>
+                        <ul class="grid sm:grid-cols-2 gap-x-6 gap-y-2.5 text-sm text-on-surface">
+                            @foreach ($planFeatures as $feature)
+                                <li class="flex items-start gap-2">
+                                    <span class="material-symbols-outlined text-primary text-base shrink-0 mt-0.5" aria-hidden="true">check</span>
+                                    <span class="leading-snug">{!! $feature->brief_description !!}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+            </section>
 
-                <!-- Payment Button -->
-                <button id="rzp-button"
-                    class="group relative w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 transform hover:scale-[1.02] hover:shadow-xl overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
-                    <span
-                        class="absolute inset-0 w-full h-full bg-gradient-to-r from-white/0 via-white/20 to-white/0 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></span>
-                    <span class="relative flex items-center justify-center space-x-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                        <span id="button-text">
-                            @if (isset($trialDays) && $trialDays > 0 && $amount == 0)
-                                Start Free Trial
-                            @elseif(isset($isPendingRenewal) && $isPendingRenewal)
-                                Complete Renewal Payment
-                            @else
-                                Pay ₹{{ number_format($amount / 100, 2) }}
-                            @endif
-                        </span>
+            <!-- Right Column: Forest Ink Order Summary Plate -->
+            <aside aria-labelledby="summary-heading" class="lg:col-span-5 lg:sticky lg:top-8 ink-plate p-6 sm:p-8 space-y-6">
+                <div class="flex items-baseline justify-between gap-3">
+                    <h2 id="summary-heading" class="font-headline font-bold text-lg text-inverse-on-surface">
+                        Order summary
+                    </h2>
+                    <span class="text-xs font-medium text-inverse-on-surface/65 uppercase tracking-[0.12em]">
+                        {{ $currencyCode }}
                     </span>
-                </button>
+                </div>
 
-                <!-- Powered by Razorpay -->
-                <div class="flex items-center justify-center space-x-2 mt-4">
-                    <span class="text-xs text-gray-500">Secured by</span>
-                    <div
-                        class="flex items-center space-x-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold px-3 py-1 rounded text-xs">
-                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z" />
-                        </svg>
-                        <span>Razorpay</span>
+                <dl class="space-y-3.5 text-sm">
+                    <div class="flex items-start justify-between gap-4">
+                        <dt class="text-inverse-on-surface/80">
+                            {{ $plan->name }}
+                            <span class="block text-xs text-inverse-on-surface/60 capitalize">{{ $billingCycle }} billing</span>
+                        </dt>
+                        <dd class="font-semibold text-inverse-on-surface tabular-nums shrink-0">
+                            @if ($isFreeTrialToday)
+                                Free
+                            @else
+                                {{ $currencySymbol }}{{ $formattedAmount }}
+                            @endif
+                        </dd>
                     </div>
-                </div>
 
-                <!-- Back Link -->
-                <div class="mt-6 text-center">
-                    @if($checkoutType === 'gym_owner_registration')
-                        <a href="{{ route('gym.register') }}"
-                            class="inline-flex items-center space-x-2 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors group">
-                            <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                                stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                            </svg>
-                            <span>Back to Registration</span>
-                        </a>
-                    @else
-                        <a href="{{ route('profile') }}"
-                            class="inline-flex items-center space-x-2 text-gray-600 hover:text-gray-900 text-sm font-medium transition-colors group">
-                            <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none"
-                                stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                            </svg>
-                            <span>Back to Profile</span>
-                        </a>
+                    @if ($isRegistration && !empty($user_name))
+                        <div class="flex items-baseline justify-between gap-4">
+                            <dt class="text-inverse-on-surface/80">Account holder</dt>
+                            <dd class="font-medium text-inverse-on-surface truncate max-w-[180px]">{{ $user_name }}</dd>
+                        </div>
                     @endif
-                </div>
-            </div>
-        </div>
 
-        <!-- Trust Indicators -->
-        <div class="mt-6 grid grid-cols-3 gap-4 text-center">
-            <div class="bg-white/60 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                <svg class="w-6 h-6 text-blue-600 mx-auto mb-1" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                <p class="text-xs font-semibold text-gray-700">Secure Payment</p>
-            </div>
-            <div class="bg-white/60 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                <svg class="w-6 h-6 text-green-600 mx-auto mb-1" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <p class="text-xs font-semibold text-gray-700">Instant Activation</p>
-            </div>
-            <div class="bg-white/60 backdrop-blur-sm rounded-lg p-3 border border-gray-100">
-                <svg class="w-6 h-6 text-purple-600 mx-auto mb-1" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
-                </svg>
-                <p class="text-xs font-semibold text-gray-700">24/7 Support</p>
-            </div>
-        </div>
+                    <div class="flex items-baseline justify-between gap-4 pt-5 border-t border-white/15">
+                        <dt class="font-semibold text-inverse-on-surface">Due today</dt>
+                        <dd class="text-right">
+                            <span class="font-headline font-extrabold text-3xl sm:text-4xl text-primary-container tracking-[-0.03em] tabular-nums">
+                                @if ($isFreeTrialToday)
+                                    Free
+                                @else
+                                    {{ $currencySymbol }}{{ $formattedAmount }}
+                                @endif
+                            </span>
+                            @if ($trialDaysCount > 0 && (int) $amount > 0)
+                                <span class="block text-xs text-inverse-on-surface/65 mt-1 tabular-nums">
+                                    Then {{ $currencySymbol }}{{ number_format((float) $plan->price_yearly, 2) }}/year
+                                </span>
+                            @elseif (!$isFreeTrialToday)
+                                <span class="block text-xs text-inverse-on-surface/65 mt-1">
+                                    per {{ $billingLabel }}
+                                </span>
+                            @endif
+                        </dd>
+                    </div>
+                </dl>
+
+                <div class="space-y-3 pt-1">
+                    <button id="rzp-button" type="button"
+                        class="w-full inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary-fixed-dim text-on-primary-container font-headline font-bold text-sm py-4 px-6 rounded-full transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container focus-visible:ring-offset-2 focus-visible:ring-offset-primary">
+                        <span id="button-text" class="tabular-nums">{{ $ctaLabel }}</span>
+                    </button>
+
+                    <p class="text-center text-xs text-inverse-on-surface/65 leading-relaxed">
+                        Processed by Razorpay · UPI, cards, net banking, wallets
+                    </p>
+                </div>
+            </aside>
+        </main>
     </div>
 @endsection
 
 @push('scripts')
     <script>
-        // Auto-submit form when Razorpay payment is successful
-        const payButton = document.getElementById('rzp-button');
-        let isProcessing = false;
         document.addEventListener('DOMContentLoaded', function() {
-            // Check if Razorpay is loaded
-            if (typeof Razorpay !== 'undefined') {
-                const options = {
-                    key: "{{ $key }}",
-                    amount: "{{ $amount }}",
-                    currency: "INR",
-                    order_id: "{{ $orderId }}",
-                    name: "{{ config('app.name') }}",
-                    description: "{{ $checkoutType === 'gym_owner_registration' ? 'Gym Owner Registration' : ($checkoutType === 'renewal' ? 'Subscription Renewal' : ($checkoutType === 'upgrade' ? 'Subscription Upgrade' : 'New Subscription')) }}",
-                    prefill: {
-                        @if($checkoutType === 'gym_owner_registration' && isset($user_name))
-                            name: "{{ $user_name }}",
-                            email: "",
-                        @elseif(auth()->check())
-                            name: "{{ auth()->user()->name }}",
-                            email: "{{ auth()->user()->email }}",
-                        @else
-                            name: "",
-                            email: "",
-                        @endif
-                    },
-                    theme: {
-                        color: "#2563eb"
-                    },
-                    handler: function(response) {
-                        if (isProcessing) return;
-                        isProcessing = true;
-                        // Show loading state
+            const payButton = document.getElementById('rzp-button');
+            const buttonText = document.getElementById('button-text');
+            const dismissedNotice = document.getElementById('payment-dismissed-notice');
+            const sdkErrorNotice = document.getElementById('sdk-error-notice');
+            let isProcessing = false;
 
-                        if (payButton) {
-                            payButton.disabled = true;
-                            payButton.innerHTML =
-                                '<span class="flex items-center"><svg class="w-4 h-4 animate-spin mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>Processing...</span>';
-                        }
+            const setProcessingState = function() {
+                if (!payButton) return;
+                payButton.disabled = true;
+                if (buttonText) {
+                    buttonText.innerHTML =
+                        '<span class="inline-flex items-center gap-2">' +
+                        '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">' +
+                        '<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>' +
+                        '<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>' +
+                        '</svg>' +
+                        '<span>Verifying payment…</span>' +
+                        '</span>';
+                }
+            };
 
-                        // Create hidden form and submit
-                        const form = document.createElement('form');
-                        @if($checkoutType === 'gym_owner_registration')
-                            form.action = "{{ route('gym-owner.verify-payment') }}";
-                        @else
-                            form.action = "{{ route('subscriptions.verify-payment') }}";
-                        @endif
-                        form.method = "POST";
+            if (typeof Razorpay === 'undefined') {
+                if (sdkErrorNotice) {
+                    sdkErrorNotice.classList.remove('hidden');
+                }
+                if (payButton) {
+                    payButton.disabled = true;
+                }
+                return;
+            }
 
-                        // Add CSRF token
-                        const csrfInput = document.createElement('input');
-                        csrfInput.type = 'hidden';
-                        csrfInput.name = '_token';
-                        csrfInput.value = document.querySelector('meta[name="csrf-token"]').getAttribute(
-                            'content');
-                        form.appendChild(csrfInput);
+            const options = {
+                key: @js($key),
+                amount: @js((string) $amount),
+                currency: @js($currencyCode),
+                order_id: @js($orderId),
+                name: @js(config('app.name')),
+                description: @js($isRegistration
+                    ? 'Gym Owner Registration'
+                    : ($isRenewal
+                        ? 'Subscription Renewal'
+                        : ($isUpgrade
+                            ? 'Subscription Upgrade'
+                            : 'New Subscription'))),
+                prefill: {
+                    @if ($isRegistration && isset($user_name))
+                        name: @js($user_name),
+                        email: "",
+                    @elseif (auth()->check())
+                        name: @js(auth()->user()->name),
+                        email: @js(auth()->user()->email),
+                    @else
+                        name: "",
+                        email: "",
+                    @endif
+                },
+                theme: {
+                    color: "#16351f"
+                },
+                handler: function(response) {
+                    if (isProcessing) return;
+                    isProcessing = true;
 
-                        const paymentIdInput = document.createElement('input');
-                        paymentIdInput.type = 'hidden';
-                        paymentIdInput.name = 'razorpay_payment_id';
-                        paymentIdInput.value = response.razorpay_payment_id;
+                    if (dismissedNotice) {
+                        dismissedNotice.classList.add('hidden');
+                    }
+                    setProcessingState();
 
-                        const orderIdInput = document.createElement('input');
-                        orderIdInput.type = 'hidden';
-                        orderIdInput.name = 'razorpay_order_id';
-                        orderIdInput.value = response.razorpay_order_id;
+                    const overlay = document.getElementById('loading-overlay');
+                    if (overlay) {
+                        overlay.classList.remove('hidden');
+                    }
 
-                        const signatureInput = document.createElement('input');
-                        signatureInput.type = 'hidden';
-                        signatureInput.name = 'razorpay_signature';
-                        signatureInput.value = response.razorpay_signature;
+                    const form = document.createElement('form');
+                    form.action = @js($isRegistration ? route('gym-owner.verify-payment') : route('subscriptions.verify-payment'));
+                    form.method = 'POST';
 
-                        form.appendChild(paymentIdInput);
-                        form.appendChild(orderIdInput);
-                        form.appendChild(signatureInput);
+                    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                    const fields = {
+                        _token: csrfMeta ? csrfMeta.getAttribute('content') : '',
+                        razorpay_payment_id: response.razorpay_payment_id,
+                        razorpay_order_id: response.razorpay_order_id,
+                        razorpay_signature: response.razorpay_signature,
+                    };
 
-                        document.body.appendChild(form);
-                        form.submit();
-                    },
-                    modal: {
-                        ondismiss: function() {
-                            // Optional: Handle when user closes the payment modal
-                            console.log('Payment modal dismissed');
+                    Object.entries(fields).forEach(function([name, value]) {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = name;
+                        input.value = value;
+                        form.appendChild(input);
+                    });
+
+                    document.body.appendChild(form);
+                    form.submit();
+                },
+                modal: {
+                    ondismiss: function() {
+                        if (!isProcessing && dismissedNotice) {
+                            dismissedNotice.classList.remove('hidden');
                         }
                     }
-                };
+                }
+            };
 
-                const rzp = new Razorpay(options);
-                payButton.onclick = function(e) {
+            const rzp = new Razorpay(options);
+
+            if (payButton) {
+                payButton.addEventListener('click', function(e) {
                     e.preventDefault();
                     if (!isProcessing) {
+                        if (dismissedNotice) {
+                            dismissedNotice.classList.add('hidden');
+                        }
                         rzp.open();
                     }
-                };
-
-                // Auto-open the payment modal when page loads
-                setTimeout(function() {
-                    rzp.open();
-                }, 500);
-            } else {
-                console.error('Razorpay SDK not loaded');
+                });
             }
+
+            // Auto-open the payment modal shortly after load
+            setTimeout(function() {
+                if (!isProcessing) {
+                    rzp.open();
+                }
+            }, 500);
         });
     </script>
 @endpush
