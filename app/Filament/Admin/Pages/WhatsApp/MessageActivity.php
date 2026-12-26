@@ -58,6 +58,7 @@ class MessageActivity extends BasePage implements HasTable
     public function table(Table $table): Table
     {
         $gymId = $this->getTenantGymId() ?? 0;
+        $tenant = Filament::getTenant();
 
         $memberOptions = GymMember::query()
             ->where('gym_id', $gymId)
@@ -103,7 +104,15 @@ class MessageActivity extends BasePage implements HasTable
                 TextColumn::make('broadcast_title')
                     ->label('Broadcast run')
                     ->placeholder('—')
-                    ->limit(40),
+                    ->limit(40)
+                    ->url(fn (WhatsAppUsageLog $record): ?string => $record->broadcast_id === null
+                        ? null
+                        : MessageActivityBroadcast::getUrl(
+                            ['broadcast' => $record->broadcast_id],
+                            true,
+                            'admin',
+                            $tenant,
+                        )),
 
                 TextColumn::make('status')
                     ->label('Delivery status')
@@ -228,6 +237,7 @@ class MessageActivity extends BasePage implements HasTable
             ->select('whatsapp_usage_logs.*')
             ->selectRaw('COALESCE(member.name, recipient.member_name) as member_name')
             ->selectRaw('COALESCE(member.phone, recipient.phone_number, whatsapp_usage_logs.recipient) as member_phone')
+            ->selectRaw('broadcast.id as broadcast_id')
             ->selectRaw('broadcast.title as broadcast_title');
     }
 

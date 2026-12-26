@@ -8,6 +8,7 @@ use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivity;
+use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
 use App\Filament\Admin\Resources\WhatsAppUsageLogResource;
 use App\Models\Gym;
 use App\Models\GymMember;
@@ -494,6 +495,335 @@ final class WhatsAppMessageActivityTest extends TestCase
             ->assertDontSeeText('Refresh delivery status');
 
         $this->assertFalse(WhatsAppUsageLogResource::canAccess());
+    }
+
+    #[Test]
+    public function clicking_a_broadcast_on_message_activity_opens_its_recipient_drill_down(): void
+    {
+        $gym = Gym::factory()->create();
+        $owner = $this->createTenantUser($gym, DefaultRole::GYM_OWNER->value);
+        $this->authenticateInTenant($gym, $owner);
+
+        $member = GymMember::factory()->create([
+            'gym_id' => $gym->id,
+            'name' => 'Alice Recipient',
+            'phone' => '+15554000001',
+        ]);
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $gym->id]);
+        $broadcast = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'title' => 'Alpha Drill Down',
+        ]);
+
+        WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_id' => $member->id,
+            'member_name' => $member->name,
+            'phone_number' => $member->phone,
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'twilio_message_sid' => 'wamid.drilldown.1',
+            'sent_at' => '2026-12-20 09:00:00',
+            'delivered_at' => '2026-12-20 09:01:00',
+        ]);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'twilio_message_sid' => 'wamid.drilldown.1',
+            'recipient' => $member->phone,
+            'credits_used' => 1,
+            'status' => WhatsAppUsageLogStatusEnum::DELIVERED,
+            'sent_at' => '2026-12-20 09:00:00',
+            'delivered_at' => '2026-12-20 09:01:00',
+        ]);
+
+        $activityUrl = MessageActivity::getUrl([], true, 'admin', $gym);
+        $drillDownUrl = MessageActivityBroadcast::getUrl(['broadcast' => $broadcast->id], true, 'admin', $gym);
+
+        $this->get($activityUrl)
+            ->assertOk()
+            ->assertSee($drillDownUrl, false);
+
+        $this->get($drillDownUrl)
+            ->assertOk()
+            ->assertSeeText('Alpha Drill Down')
+            ->assertSeeText('Alice Recipient')
+            ->assertSeeText('+15554000001')
+            ->assertSeeText('Delivered')
+            ->assertSeeText('wamid.drilldown.1')
+            ->assertSee($activityUrl, false);
+    }
+
+    #[Test]
+    public function the_drill_down_lists_every_recipient_status_with_delivery_details(): void
+    {
+        $gym = Gym::factory()->create();
+        $owner = $this->createTenantUser($gym, DefaultRole::GYM_OWNER->value);
+        $this->authenticateInTenant($gym, $owner);
+
+        $broadcast = $this->createBroadcast($gym, 'All Statuses Run');
+
+        $statuses = [
+            WhatsAppBroadcastRecipientStatusEnum::PENDING,
+            WhatsAppBroadcastRecipientStatusEnum::SENDING,
+            WhatsAppBroadcastRecipientStatusEnum::SENT,
+            WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            WhatsAppBroadcastRecipientStatusEnum::READ,
+            WhatsAppBroadcastRecipientStatusEnum::FAILED,
+        ];
+
+        $recipients = [];
+        foreach ($statuses as $index => $status) {
+            $recipients[$status->value] = WhatsAppBroadcastRecipient::factory()->create([
+                'whatsapp_broadcast_id' => $broadcast->id,
+                'member_id' => GymMember::factory()->create(['gym_id' => $gym->id])->id,
+                'member_name' => 'Recipient ' . $status->getLabel(),
+                'phone_number' => '+1555500000' . $index,
+                'status' => $status,
+                'twilio_message_sid' => 'wamid.status.' . $status->value,
+                'failure_reason' => $status === WhatsAppBroadcastRecipientStatusEnum::FAILED ? 'Template rejected by provider' : null,
+                'sent_at' => in_array($status, [
+                    WhatsAppBroadcastRecipientStatusEnum::SENT,
+                    WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+                    WhatsAppBroadcastRecipientStatusEnum::READ,
+                    WhatsAppBroadcastRecipientStatusEnum::FAILED,
+                ], true) ? '2026-12-21 08:00:00' : null,
+                'delivered_at' => in_array($status, [
+                    WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+                    WhatsAppBroadcastRecipientStatusEnum::READ,
+                ], true) ? '2026-12-21 08:01:00' : null,
+            ]);
+        }
+
+        $url = MessageActivityBroadcast::getUrl(['broadcast' => $broadcast->id], true, 'admin', $gym);
+
+        $response = $this->get($url)->assertOk()
+            ->assertSeeText('All Statuses Run')
+            ->assertSeeText('Back to Message Activity')
+            ->assertSeeText('Template rejected by provider')
+            ->assertSeeText('wamid.status.failed');
+
+        foreach ($statuses as $index => $status) {
+            $response
+                ->assertSeeText($status->getLabel())
+                ->assertSeeText('Recipient ' . $status->getLabel())
+                ->assertSeeText('+1555500000' . $index);
+        }
+
+        $component = Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->assertSuccessful();
+
+        $records = $component->instance()->getTableRecords();
+        $this->assertCount(6, $records);
+        $this->assertEqualsCanonicalizing(
+            array_map(static fn (WhatsAppBroadcastRecipientStatusEnum $status): string => $status->value, $statuses),
+            $records->pluck('status')->map(static fn (WhatsAppBroadcastRecipientStatusEnum $status): string => $status->value)->all(),
+        );
+
+        $delivered = $records->firstWhere('status', WhatsAppBroadcastRecipientStatusEnum::DELIVERED);
+        $this->assertNotNull($delivered);
+        $this->assertSame('Recipient Delivered', $delivered->member_name);
+        $this->assertSame('+15555000003', $delivered->phone_number);
+        $this->assertSame('wamid.status.delivered', $delivered->twilio_message_sid);
+        $this->assertSame('2026-12-21 08:01:00', $delivered->delivered_at?->format('Y-m-d H:i:s'));
+
+        $failed = $records->firstWhere('status', WhatsAppBroadcastRecipientStatusEnum::FAILED);
+        $this->assertNotNull($failed);
+        $this->assertSame('Template rejected by provider', $failed->failure_reason);
+        $this->assertSame('wamid.status.failed', $failed->twilio_message_sid);
+    }
+
+    #[Test]
+    public function the_drill_down_filters_search_and_paginates_within_the_broadcast_run(): void
+    {
+        $gym = Gym::factory()->create();
+        $owner = $this->createTenantUser($gym, DefaultRole::GYM_OWNER->value);
+        $this->authenticateInTenant($gym, $owner);
+
+        $broadcast = $this->createBroadcast($gym, 'Filtered Drill Down Run');
+        $otherBroadcast = $this->createBroadcast($gym, 'Other Broadcast Run');
+
+        $alice = WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_name' => 'Alice Drill Filter',
+            'phone_number' => '+15556000001',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'twilio_message_sid' => 'wamid.drill.alice',
+        ]);
+        $bob = WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_name' => 'Bob Drill Filter',
+            'phone_number' => '+15556000002',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::FAILED,
+            'twilio_message_sid' => 'wamid.drill.bob',
+            'failure_reason' => 'Member blocked business',
+        ]);
+        $carol = WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_name' => 'Carol Drill Pending',
+            'phone_number' => '+15556000003',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::PENDING,
+        ]);
+        $otherBroadcastRecipient = WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $otherBroadcast->id,
+            'member_name' => 'Other Run Recipient',
+            'phone_number' => '+15556000004',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'twilio_message_sid' => 'wamid.drill.other',
+        ]);
+
+        Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords([$alice, $bob, $carol])
+            ->assertCanNotSeeTableRecords([$otherBroadcastRecipient]);
+
+        Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->filterTable('status', WhatsAppBroadcastRecipientStatusEnum::FAILED->value)
+            ->assertCanSeeTableRecords([$bob])
+            ->assertCanNotSeeTableRecords([$alice, $carol, $otherBroadcastRecipient]);
+
+        Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->searchTable('Alice Drill')
+            ->assertCanSeeTableRecords([$alice])
+            ->assertCanNotSeeTableRecords([$bob, $carol, $otherBroadcastRecipient]);
+
+        Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->searchTable('+15556000002')
+            ->assertCanSeeTableRecords([$bob])
+            ->assertCanNotSeeTableRecords([$alice, $carol, $otherBroadcastRecipient]);
+
+        Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->searchTable('wamid.drill.alice')
+            ->assertCanSeeTableRecords([$alice])
+            ->assertCanNotSeeTableRecords([$bob, $carol, $otherBroadcastRecipient]);
+
+        $largeBroadcast = $this->createBroadcast($gym, 'Large Campaign Run');
+        $largeRecipients = [];
+        for ($index = 1; $index <= 15; $index++) {
+            $largeRecipients[] = WhatsAppBroadcastRecipient::factory()->create([
+                'whatsapp_broadcast_id' => $largeBroadcast->id,
+                'member_name' => sprintf('Large Member %02d', $index),
+                'phone_number' => '+1555700' . sprintf('%04d', $index),
+                'status' => WhatsAppBroadcastRecipientStatusEnum::PENDING,
+            ]);
+        }
+
+        $component = Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $largeBroadcast->id])
+            ->assertSuccessful();
+        $pageName = $component->instance()->getTablePaginationPageName();
+        $firstPage = array_slice($largeRecipients, 0, 10);
+        $secondPage = array_slice($largeRecipients, 10);
+
+        $this->assertCount(10, $component->instance()->getTableRecords());
+        $component->assertCanSeeTableRecords($firstPage)
+            ->assertCanNotSeeTableRecords($secondPage)
+            ->call('gotoPage', 2, $pageName)
+            ->assertCanSeeTableRecords($secondPage)
+            ->assertCanNotSeeTableRecords($firstPage);
+    }
+
+    #[Test]
+    public function a_broadcast_id_from_another_gym_is_rejected_without_exposing_recipient_data(): void
+    {
+        $gymA = Gym::factory()->create(['slug' => 'drill-down-a']);
+        $gymB = Gym::factory()->create(['slug' => 'drill-down-b']);
+        $ownerA = $this->createTenantUser($gymA, DefaultRole::GYM_OWNER->value);
+        $this->authenticateInTenant($gymA, $ownerA);
+
+        $broadcastB = $this->createBroadcast($gymB, 'Gym B Private Campaign');
+        WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcastB->id,
+            'member_name' => 'Gym B Secret Recipient',
+            'phone_number' => '+15558000001',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'twilio_message_sid' => 'wamid.gym-b-secret',
+        ]);
+
+        $crossTenantUrl = MessageActivityBroadcast::getUrl(['broadcast' => $broadcastB->id], true, 'admin', $gymA);
+
+        $response = $this->get($crossTenantUrl);
+
+        $this->assertContains($response->status(), [403, 404]);
+        $response->assertDontSee('Gym B Secret Recipient')
+            ->assertDontSee('+15558000001')
+            ->assertDontSee('wamid.gym-b-secret')
+            ->assertDontSee('Gym B Private Campaign');
+    }
+
+    #[Test]
+    public function the_drill_down_shares_the_message_activity_permission_and_is_read_only(): void
+    {
+        $gym = Gym::factory()->create();
+        $broadcast = $this->createBroadcast($gym, 'Read Only Drill Down Run');
+        WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_name' => 'Read Only Recipient',
+            'phone_number' => '+15559000001',
+            'status' => WhatsAppBroadcastRecipientStatusEnum::SENT,
+        ]);
+
+        $users = [];
+        foreach ([
+            DefaultRole::GYM_OWNER->value,
+            DefaultRole::MANAGER->value,
+            DefaultRole::RECEPTIONIST->value,
+            DefaultRole::TRAINER->value,
+        ] as $roleName) {
+            $users[$roleName] = $this->createTenantUser($gym, $roleName);
+        }
+
+        $migration = require database_path('migrations/2026_12_26_000000_create_message_activity_permissions.php');
+        $migration->up();
+
+        $url = MessageActivityBroadcast::getUrl(['broadcast' => $broadcast->id], true, 'admin', $gym);
+
+        foreach ([
+            DefaultRole::GYM_OWNER->value,
+            DefaultRole::MANAGER->value,
+            DefaultRole::RECEPTIONIST->value,
+        ] as $roleName) {
+            $user = $users[$roleName];
+            $this->authenticateInTenant($gym, $user);
+
+            $this->assertTrue(MessageActivityBroadcast::canAccess(), "Role {$roleName} must be able to access the drill-down.");
+            $this->get($url)->assertOk();
+        }
+
+        $trainer = $users[DefaultRole::TRAINER->value];
+        $this->authenticateInTenant($gym, $trainer);
+        $this->assertFalse(MessageActivityBroadcast::canAccess());
+        $trainerResponse = $this->get($url);
+        $this->assertContains($trainerResponse->status(), [403, 404]);
+
+        $owner = $users[DefaultRole::GYM_OWNER->value];
+        $this->authenticateInTenant($gym, $owner);
+
+        $component = Livewire::test(MessageActivityBroadcast::class, ['broadcast' => $broadcast->id])
+            ->assertSuccessful();
+        $table = $component->instance()->getTable();
+
+        $this->assertSame([], $table->getActions());
+        $this->assertSame([], $table->getBulkActions());
+        $this->assertSame([], $table->getHeaderActions());
+        $this->assertFalse(MessageActivityBroadcast::shouldRegisterNavigation());
+        $component->assertSeeText('Back to Message Activity')
+            ->assertDontSeeText('Resend')
+            ->assertDontSeeText('Send again')
+            ->assertDontSeeText('Retry')
+            ->assertDontSeeText('Delete')
+            ->assertDontSeeText('Refresh delivery status');
+    }
+
+    private function createBroadcast(Gym $gym, string $title): WhatsAppBroadcast
+    {
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $gym->id]);
+
+        return WhatsAppBroadcast::factory()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'title' => $title,
+        ]);
     }
 
     private function createTenantUser(Gym $gym, string $roleName): User
