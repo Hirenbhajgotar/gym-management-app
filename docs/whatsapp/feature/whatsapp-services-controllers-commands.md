@@ -291,6 +291,13 @@ Migrates existing tenants from a shared WABA (WhatsApp Business Account) to indi
 
 Reports broadcast recipients that carry a provider message id and have no usage-log row. With `--execute` it creates the missing ledger rows in chunks. Without that option it writes nothing. Reruns do not duplicate rows.
 
+### ReconcileWhatsAppDeliveryStatusCommand
+
+**File:** `app/Console/Commands/ReconcileWhatsAppDeliveryStatusCommand.php`
+**Signature:** `whatsapp:reconcile-delivery-status {--execute} {--gym=} {--since=} {--limit=}`
+
+Opt-in safety net for sends whose delivery callback was missed. Resolves each gym's provider through `WhatsAppProviderFactory`, selects `whatsapp_usage_logs` rows still in `sent` with a provider message id, and fetches the current status from Meta's message-status endpoint or Twilio's message resource. Without `--execute` it reports eligible, changed, unchanged and skipped counts and writes nothing. With `--execute` every transition is applied through `DeliveryStatusIngestion`, updating both the usage log and the broadcast recipient, using the provider event time when available and requesting the existing coalesced realtime refresh for the gym. `--gym`, `--since` and `--limit` bound the work. Rows without a provider message id, unknown ids, provider API failures and rows that became terminal are skipped with masked diagnostics. It is idempotent, forward-only, never sends messages and is not scheduled. Twilio status callbacks still omit a timestamp and fall back to processing time for `delivered_at`; that existing limitation is unchanged.
+
 ### WhatsAppWebhookHealth
 
 **File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
