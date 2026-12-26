@@ -15,6 +15,7 @@ use App\Models\WhatsAppAccount;
 use App\Providers\MetaWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
 use Exception;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
@@ -198,5 +199,209 @@ class SyncWabaStatusTest extends TestCase
         } finally {
             WhatsAppProviderFactory::clearTestProviders();
         }
+    }
+
+    #[Test]
+    public function it_keeps_waba_verification_when_meta_returns_no_verification_status(): void
+    {
+        $gym = Gym::factory()->create();
+        $wabaId = '1057724660050086';
+        $token = 'EAABTESTTOKEN';
+        $lastVerifiedAt = now()->subHour()->startOfSecond();
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'waba_id' => $wabaId,
+            'meta_access_token' => $token,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $lastVerifiedAt,
+            'verified_at' => $lastVerifiedAt,
+        ]);
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $providerMock */
+        $providerMock = Mockery::mock(MetaWhatsAppProvider::class);
+        $providerMock->shouldReceive('getWabaDetails')
+            ->with($wabaId, $token)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                ],
+            ]);
+        $providerMock->shouldReceive('syncWabaPhoneNumbers')
+            ->with($gym->id, $wabaId, $token)
+            ->once()
+            ->andReturn(['success' => true]);
+
+        WhatsAppProviderFactory::setTestProvider($gym->id, $providerMock);
+
+        try {
+            (new SyncWabaStatus($account->id))->handle();
+        } finally {
+            WhatsAppProviderFactory::clearTestProviders();
+        }
+
+        $account->refresh();
+        $this->assertSame(WhatsAppAccountStatusEnum::ACTIVE, $account->status);
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
+        $this->assertSame(
+            $lastVerifiedAt->getTimestamp(),
+            $account->verification_status_synced_at?->getTimestamp(),
+        );
+        $this->assertNotNull($account->status_synced_at);
+    }
+
+    #[Test]
+    public function it_ignores_unrecognized_meta_verification_status_without_downgrading_waba_verification(): void
+    {
+        $gym = Gym::factory()->create();
+        $wabaId = '1057724660050086';
+        $token = 'EAABTESTTOKEN';
+        $lastVerifiedAt = now()->subHour()->startOfSecond();
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'waba_id' => $wabaId,
+            'meta_access_token' => $token,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $lastVerifiedAt,
+        ]);
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $providerMock */
+        $providerMock = Mockery::mock(MetaWhatsAppProvider::class);
+        $providerMock->shouldReceive('getWabaDetails')
+            ->with($wabaId, $token)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'FUTURE_META_STATUS',
+                ],
+            ]);
+        $providerMock->shouldReceive('syncWabaPhoneNumbers')->andReturn(['success' => true]);
+
+        WhatsAppProviderFactory::setTestProvider($gym->id, $providerMock);
+
+        try {
+            (new SyncWabaStatus($account->id))->handle();
+        } finally {
+            WhatsAppProviderFactory::clearTestProviders();
+        }
+
+        $account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
+        $this->assertSame(
+            $lastVerifiedAt->getTimestamp(),
+            $account->verification_status_synced_at?->getTimestamp(),
+        );
+    }
+
+    #[Test]
+    public function an_older_poll_does_not_overwrite_a_newer_webhook_verification_state(): void
+    {
+        $gym = Gym::factory()->create();
+        $wabaId = '1057724660050086';
+        $token = 'EAABTESTTOKEN';
+        $webhookTime = now()->addHour()->startOfSecond();
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'waba_id' => $wabaId,
+            'meta_access_token' => $token,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $webhookTime,
+        ]);
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $providerMock */
+        $providerMock = Mockery::mock(MetaWhatsAppProvider::class);
+        $providerMock->shouldReceive('getWabaDetails')
+            ->with($wabaId, $token)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+        $providerMock->shouldReceive('syncWabaPhoneNumbers')->andReturn(['success' => true]);
+
+        WhatsAppProviderFactory::setTestProvider($gym->id, $providerMock);
+
+        try {
+            (new SyncWabaStatus($account->id))->handle();
+        } finally {
+            WhatsAppProviderFactory::clearTestProviders();
+        }
+
+        $account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
+        $this->assertSame(
+            $webhookTime->getTimestamp(),
+            $account->verification_status_synced_at?->getTimestamp(),
+        );
+    }
+
+    #[Test]
+    public function a_newer_poll_applies_a_genuine_meta_verification_change(): void
+    {
+        $gym = Gym::factory()->create();
+        $wabaId = '1057724660050086';
+        $token = 'EAABTESTTOKEN';
+        $olderWebhookTime = Carbon::instance(now()->subHour()->startOfSecond());
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'waba_id' => $wabaId,
+            'meta_access_token' => $token,
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $olderWebhookTime,
+        ]);
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $providerMock */
+        $providerMock = Mockery::mock(MetaWhatsAppProvider::class);
+        $providerMock->shouldReceive('getWabaDetails')
+            ->with($wabaId, $token)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+        $providerMock->shouldReceive('syncWabaPhoneNumbers')->andReturn(['success' => true]);
+
+        WhatsAppProviderFactory::setTestProvider($gym->id, $providerMock);
+
+        try {
+            (new SyncWabaStatus($account->id))->handle();
+        } finally {
+            WhatsAppProviderFactory::clearTestProviders();
+        }
+
+        $account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $account->verification_status);
+        $this->assertTrue(
+            $account->verification_status_synced_at?->greaterThan($olderWebhookTime) ?? false,
+        );
     }
 }

@@ -609,6 +609,56 @@ final class WhatsAppAccountStateWebhookTest extends TestCase
     }
 
     #[Test]
+    public function test_unrecognized_verification_value_is_ignored_without_changing_waba_verification(): void
+    {
+        Notification::fake();
+        Queue::fake();
+
+        $response = $this->postSignedPayload($this->envelope(
+            'account_update',
+            [
+                'event' => 'PARTNER_CLIENT_CERTIFICATION_STATUS_UPDATE',
+                'partner_client_certification_info' => ['status' => 'FUTURE_META_STATUS'],
+            ],
+        ));
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $this->account->verification_status);
+        $this->assertNull($this->account->verification_status_synced_at);
+
+        Queue::assertNothingPushed();
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function test_verification_event_without_a_status_value_is_acknowledged_without_changing_waba_verification(): void
+    {
+        Notification::fake();
+        Queue::fake();
+
+        $response = $this->postSignedPayload($this->envelope(
+            'account_update',
+            [
+                'event' => 'PARTNER_CLIENT_CERTIFICATION_STATUS_UPDATE',
+                'partner_client_certification_info' => [],
+            ],
+        ));
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        $this->account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $this->account->verification_status);
+        $this->assertNull($this->account->verification_status_synced_at);
+
+        Queue::assertNothingPushed();
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
     public function test_unknown_waba_id_is_acknowledged_and_logged_with_the_id_masked(): void
     {
         $unknownWabaId = 'unknown_waba_identifier';
