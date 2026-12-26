@@ -134,6 +134,7 @@ class PageScanSmokeTest extends TestCase
         $labels = array_column($targets, 'label');
         foreach ([
             'App\\Filament\\Admin\\Pages\\Dashboard',
+            'App\\Filament\\Admin\\Pages\\WhatsApp\\MessageActivity',
             'App\\Filament\\Admin\\Pages\\Tenancy\\EditGymProfile',
             'App\\Filament\\Admin\\Pages\\Tenancy\\RegisterGym',
             'App\\Filament\\Staff\\Pages\\Dashboard',
