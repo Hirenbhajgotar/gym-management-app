@@ -30,6 +30,11 @@ class SyncWabaStatus implements ShouldBeUnique, ShouldQueue
         public int $whatsAppAccountId
     ) {}
 
+    /**
+     * Fetch current Meta WABA state and apply each fact forward-only using the
+     * observation time captured before the provider request, so an in-flight
+     * poll cannot overwrite a webhook written after it began.
+     */
     public function handle(): void
     {
         $account = WhatsAppAccount::query()->find($this->whatsAppAccountId);
@@ -53,6 +58,8 @@ class SyncWabaStatus implements ShouldBeUnique, ShouldQueue
             providerType: $account->provider_type?->value
         );
 
+        $syncedAt = now();
+
         $wabaDetails = $provider->getWabaDetails(
             $account->waba_id,
             $account->meta_access_token
@@ -69,33 +76,42 @@ class SyncWabaStatus implements ShouldBeUnique, ShouldQueue
             throw new Exception($wabaDetails['error'] ?? 'Meta API fetch failed');
         }
 
+        $account = WhatsAppAccount::query()->find($this->whatsAppAccountId);
+
+        if (! $account) {
+            Log::warning('SyncWabaStatus skipped: account disappeared during sync', [
+                'account_id' => $this->whatsAppAccountId,
+            ]);
+
+            return;
+        }
+
         $data = $wabaDetails['data'] ?? [];
         $reviewStatus = MetaWabaService::extractAccountReviewStatus($data);
         $verificationStatus = $data['business_verification_status'] ?? null;
         $mappedVerificationStatus = is_string($verificationStatus)
             ? WhatsAppAccountVerificationStatusEnum::tryFromMetaVerificationStatus($verificationStatus)
             : null;
-
-        if ($reviewStatus === null && $mappedVerificationStatus === null) {
-            Log::warning('Meta API response missing both status fields, skipping update', [
-                'account_id' => $this->whatsAppAccountId,
-                'waba_id' => $account->waba_id,
-                'review_status' => $reviewStatus,
-                'verification_status' => $verificationStatus,
-                'has_name' => isset($data['name']),
-            ]);
-
-            return;
-        }
-
-        $syncedAt = now();
+        $mappedReviewStatus = WhatsAppAccountStatusEnum::fromMetaReviewStatus($reviewStatus);
 
         $attributes = [
             'waba_name' => $data['name'] ?? $account->waba_name,
-            'status' => WhatsAppAccountStatusEnum::fromMetaReviewStatus($reviewStatus),
-            'status_synced_at' => $syncedAt,
             'waba_status_synced_at' => $syncedAt,
         ];
+
+        $currentStatus = $account->status instanceof WhatsAppAccountStatusEnum
+            ? $account->status->value
+            : null;
+
+        if (! MetaAccountStateIngestion::isStale(
+            $account->status_synced_at,
+            $syncedAt->getTimestamp(),
+            $currentStatus,
+            $mappedReviewStatus->value,
+        )) {
+            $attributes['status'] = $mappedReviewStatus;
+            $attributes['status_synced_at'] = $syncedAt;
+        }
 
         $currentVerificationStatus = $account->verification_status instanceof WhatsAppAccountVerificationStatusEnum
             ? $account->verification_status->value

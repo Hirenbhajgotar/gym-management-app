@@ -232,6 +232,140 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_skips_unsupported_provider_statuses_with_masked_diagnostics_without_counting_unchanged(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.oddstatus1';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake(function () use ($messageId) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => '  FuTuRe_MeTa_StAtUs  ',
+            ], 200);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->status);
+        $this->assertNull($usageLog->delivered_at);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::SENT, $recipient->status);
+        $this->assertNull($recipient->delivered_at);
+        Queue::assertNothingPushed();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('unsupported_status', $skipped[0]['context']['reason'] ?? null);
+        $this->assertSame('future_meta_status', $skipped[0]['context']['status'] ?? null);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertStringContainsString('*', (string) ($skipped[0]['context']['message_id'] ?? ''));
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    #[Test]
+    public function it_skips_a_blank_provider_status_with_a_masked_diagnostic(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.blankstatus';
+        ['usageLog' => $usageLog] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake(function () use ($messageId) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => '   ',
+            ], 200);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->status);
+        Queue::assertNothingPushed();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    #[Test]
+    public function it_bounds_missing_provider_id_scanning_and_diagnostics_by_limit(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+
+        for ($index = 1; $index <= 4; $index++) {
+            WhatsAppUsageLog::query()->create([
+                'gym_id' => $gym->id,
+                'whatsapp_template_id' => null,
+                'twilio_message_sid' => null,
+                'recipient' => self::RECIPIENT_PHONE,
+                'credits_used' => 1,
+                'twilio_cost' => 0,
+                'status' => WhatsAppUsageLogStatusEnum::SENT,
+                'sent_at' => now()->subHours($index),
+            ]);
+        }
+
+        ['usageLog' => $eligibleLog] = $this->createSendScenario($gym, 'wamid.reconcile.limited001');
+
+        Http::fake();
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--limit' => 2])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 2')
+            ->assertSuccessful();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(2, $skipped);
+
+        foreach ($skipped as $record) {
+            $this->assertSame('missing_provider_message_id', $record['context']['reason'] ?? null);
+            $this->assertSame('skipped', $record['context']['outcome'] ?? null);
+        }
+
+        $this->assertSame(
+            5,
+            WhatsAppUsageLog::query()
+                ->where('gym_id', $gym->id)
+                ->where('status', WhatsAppUsageLogStatusEnum::SENT->value)
+                ->count(),
+        );
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $eligibleLog->fresh()->status);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
     public function it_fetches_meta_status_updates_both_records_and_requests_the_realtime_refresh(): void
     {
         $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);

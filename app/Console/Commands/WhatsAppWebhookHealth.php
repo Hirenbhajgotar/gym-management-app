@@ -20,8 +20,23 @@ final class WhatsAppWebhookHealth extends Command
     {
         $appSecret = (string) config('services.meta.app_secret');
         $verifyToken = (string) config('services.meta.webhook_verify_token');
-        $deliveryStatusSubscribed = (bool) config('services.meta.webhook_delivery_status_subscribed');
+        $rawDeliveryStatusSubscribed = config('services.meta.webhook_delivery_status_subscribed');
+        $deliveryStatusSubscribed = $rawDeliveryStatusSubscribed === null || $rawDeliveryStatusSubscribed === ''
+            ? null
+            : filter_var($rawDeliveryStatusSubscribed, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         $callbackUrl = (string) ($this->option('url') ?: url('/api/webhooks/whatsapp/templates-status'));
+
+        $deliveryStatusResult = match ($deliveryStatusSubscribed) {
+            true => 'SUBSCRIBED',
+            false => 'NOT SUBSCRIBED',
+            null => 'NOT RECORDED',
+        };
+
+        $deliveryStatusMeaning = match ($deliveryStatusSubscribed) {
+            true => 'The messages field is subscribed; delivery callbacks can arrive.',
+            false => 'Subscribe to the messages field in the Meta App Dashboard; delivery callbacks will not arrive otherwise. Also subscribe to message_template_status_update for templates.',
+            null => 'It is not recorded whether the messages field is subscribed; confirm in the Meta App Dashboard and set META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED after subscribing.',
+        };
 
         $this->table(['Check', 'Result', 'What it means'], [
             [
@@ -41,20 +56,20 @@ final class WhatsAppWebhookHealth extends Command
             ],
             [
                 'DELIVERY STATUS FIELD',
-                $deliveryStatusSubscribed ? 'SUBSCRIBED' : 'NOT SUBSCRIBED',
-                $deliveryStatusSubscribed
-                    ? 'The messages field is subscribed; delivery callbacks can arrive.'
-                    : 'Subscribe to the messages field in the Meta App Dashboard; delivery callbacks will not arrive otherwise. Also subscribe to message_template_status_update for templates.',
+                $deliveryStatusResult,
+                $deliveryStatusMeaning,
             ],
         ]);
 
-        if ($deliveryStatusSubscribed) {
+        if ($deliveryStatusSubscribed === true) {
             $this->info('Delivery status field (messages) is subscribed.');
-        } else {
+        } elseif ($deliveryStatusSubscribed === false) {
             $this->warn('Delivery status field (messages) is not subscribed; subscribe to the messages field in the Meta App Dashboard.');
+        } else {
+            $this->warn('Delivery status field (messages) subscription is not recorded; confirm in the Meta App Dashboard and set META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED.');
         }
 
-        $configHealthy = $appSecret !== '' && $verifyToken !== '' && $deliveryStatusSubscribed;
+        $configHealthy = $appSecret !== '' && $verifyToken !== '' && $deliveryStatusSubscribed === true;
 
         if (! $this->option('check')) {
             return $configHealthy ? self::SUCCESS : self::FAILURE;

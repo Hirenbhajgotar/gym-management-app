@@ -35,6 +35,7 @@ class MessageActivityBroadcast extends BasePage implements HasTable
     #[Locked]
     public string $broadcastTitle = '';
 
+    #[Locked]
     public string $backUrl = '';
 
     /**
@@ -164,10 +165,6 @@ class MessageActivityBroadcast extends BasePage implements HasTable
     {
         return WhatsAppBroadcastRecipient::query()
             ->where('whatsapp_broadcast_recipients.whatsapp_broadcast_id', $this->broadcastId)
-            ->whereIn('whatsapp_broadcast_recipients.whatsapp_broadcast_id', function ($query) use ($gymId): void {
-                $query->select('id')
-                    ->from('whatsapp_broadcasts')
-                    ->where('gym_id', $gymId);
-            });
+            ->whereIn('whatsapp_broadcast_recipients.whatsapp_broadcast_id', WhatsAppBroadcast::tenantScopedIdSubquery($gymId));
     }
 }
