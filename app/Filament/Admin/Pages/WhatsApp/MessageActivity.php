@@ -180,14 +180,6 @@ class MessageActivity extends BasePage implements HasTable
                                     '<=',
                                     (string) $data['until'],
                                 ),
-                            )
-                            ->when(
-                                filled($data['to'] ?? null),
-                                static fn (Builder $query): Builder => $query->whereDate(
-                                    'whatsapp_usage_logs.sent_at',
-                                    '<=',
-                                    (string) $data['to'],
-                                ),
                             );
                     }),
 
@@ -219,11 +211,7 @@ class MessageActivity extends BasePage implements HasTable
         return WhatsAppUsageLog::query()
             ->leftJoin('whatsapp_broadcast_recipients as recipient', function (JoinClause $join) use ($gymId): void {
                 $join->on('recipient.twilio_message_sid', '=', 'whatsapp_usage_logs.twilio_message_sid')
-                    ->whereIn('recipient.whatsapp_broadcast_id', function ($query) use ($gymId): void {
-                        $query->select('id')
-                            ->from('whatsapp_broadcasts')
-                            ->where('gym_id', $gymId);
-                    });
+                    ->whereIn('recipient.whatsapp_broadcast_id', WhatsAppBroadcast::tenantScopedIdSubquery($gymId));
             })
             ->leftJoin('whatsapp_broadcasts as broadcast', function (JoinClause $join) use ($gymId): void {
                 $join->on('broadcast.id', '=', 'recipient.whatsapp_broadcast_id')

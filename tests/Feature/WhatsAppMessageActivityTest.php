@@ -19,6 +19,7 @@ use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
 use App\Models\WhatsAppTemplate;
 use App\Models\WhatsAppUsageLog;
+use App\Services\RolesAndPermissionsService;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
@@ -95,6 +96,28 @@ final class WhatsAppMessageActivityTest extends TestCase
             'permission_id' => $permission->id,
             'role_id' => $tenantRoles[DefaultRole::TRAINER->value]->id,
         ]);
+    }
+
+    #[Test]
+    public function permission_discovery_keeps_the_drill_down_on_the_shared_message_activity_permission(): void
+    {
+        $service = resolve(RolesAndPermissionsService::class);
+        $discovered = $service->discoverFilamentPermissions();
+
+        $this->assertContains('page_message_activity', $discovered);
+        $this->assertNotContains('page_message_activity_broadcast', $discovered);
+
+        $assignments = $service->getDiscoveredDefaultRoleAssignments();
+
+        foreach ([
+            DefaultRole::GYM_OWNER->value,
+            DefaultRole::MANAGER->value,
+            DefaultRole::RECEPTIONIST->value,
+        ] as $roleName) {
+            $this->assertContains('page_message_activity', $assignments[$roleName] ?? []);
+        }
+
+        $this->assertNotContains('page_message_activity', $assignments[DefaultRole::TRAINER->value] ?? []);
     }
 
     #[Test]

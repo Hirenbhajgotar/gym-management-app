@@ -10,6 +10,7 @@ use App\Models\WhatsAppUsageLog;
 use App\Providers\MetaWhatsAppProvider;
 use App\Providers\TwilioWhatsAppProvider;
 use App\Providers\WhatsAppProviderFactory;
+use App\Services\WhatsApp\DeliveryStatus;
 use App\Services\WhatsApp\DeliveryStatusIngestion;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
@@ -42,7 +43,7 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
     public function handle(): int
     {
         $execute = $this->option('execute') === true;
-        $gymId = $this->parseGymOption();
+        $gymId = $this->parsePositiveIntOption('gym');
 
         if ($gymId === false) {
             return self::FAILURE;
@@ -54,7 +55,7 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
             return self::FAILURE;
         }
 
-        $limit = $this->parseLimitOption();
+        $limit = $this->parsePositiveIntOption('limit');
 
         if ($limit === false) {
             return self::FAILURE;
@@ -62,7 +63,7 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
 
         $baseQuery = $this->baseQuery($gymId, $since);
         $eligibleRows = $this->eligibleRows($baseQuery, $limit);
-        $missingIdRows = $this->missingProviderIdRows($baseQuery);
+        $missingIdRows = $this->missingProviderIdRows($baseQuery, $limit);
 
         $eligible = $eligibleRows->count();
         $changed = 0;
@@ -97,16 +98,16 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
         return self::SUCCESS;
     }
 
-    private function parseGymOption(): int|null|false
+    private function parsePositiveIntOption(string $name): int|null|false
     {
-        $value = $this->option('gym');
+        $value = $this->option($name);
 
         if ($value === null || $value === '') {
             return null;
         }
 
         if (filter_var($value, FILTER_VALIDATE_INT) === false || (int) $value <= 0) {
-            $this->error('The --gym option must be a positive integer.');
+            $this->error("The --{$name} option must be a positive integer.");
 
             return false;
         }
@@ -129,23 +130,6 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
 
             return false;
         }
-    }
-
-    private function parseLimitOption(): int|null|false
-    {
-        $value = $this->option('limit');
-
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if (filter_var($value, FILTER_VALIDATE_INT) === false || (int) $value <= 0) {
-            $this->error('The --limit option must be a positive integer.');
-
-            return false;
-        }
-
-        return (int) $value;
     }
 
     /**
@@ -190,15 +174,20 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
      * @param  Builder<WhatsAppUsageLog>  $baseQuery
      * @return Collection<int, WhatsAppUsageLog>
      */
-    private function missingProviderIdRows(Builder $baseQuery): Collection
+    private function missingProviderIdRows(Builder $baseQuery, ?int $limit): Collection
     {
-        return (clone $baseQuery)
+        $query = (clone $baseQuery)
             ->where(function (Builder $query): void {
                 $query->whereNull('twilio_message_sid')
                     ->orWhereRaw("TRIM(twilio_message_sid) = ''");
             })
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
     }
 
     /**
@@ -266,6 +255,21 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
             if ($providerStatus === null) {
                 $skipped++;
                 $this->logSkipped($usageLog, $messageId, null, 'unknown_message_id');
+
+                continue;
+            }
+
+            if (DeliveryStatus::fromProviderStatus($providerStatus) === null) {
+                $skipped++;
+                $this->logSkipped(
+                    $usageLog,
+                    $messageId,
+                    WhatsAppSanitizer::sanitizeError(
+                        $this->normaliseStatusForLog($providerStatus),
+                        [$messageId, (string) $usageLog->recipient],
+                    ),
+                    'unsupported_status',
+                );
 
                 continue;
             }

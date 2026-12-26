@@ -265,24 +265,18 @@ class TwilioMessagingService implements MessagingInterface
      */
     public function getMessageStatus(string $messageId): array
     {
+        $secrets = [$messageId];
+
         try {
             $credentials = $this->context->getRestCredentials();
-        } catch (Throwable $e) {
-            return [
-                'success' => false,
-                'error' => WhatsAppSanitizer::sanitizeError($e->getMessage(), [$messageId]),
-                'data' => null,
-            ];
-        }
+            $secrets[] = $credentials['auth_token'];
 
-        $url = sprintf(
-            'https://api.twilio.com/2010-04-01/Accounts/%s/Messages/%s.json',
-            rawurlencode($credentials['account_sid']),
-            rawurlencode($messageId),
-        );
-        $secrets = [$messageId, $credentials['auth_token']];
+            $url = sprintf(
+                'https://api.twilio.com/2010-04-01/Accounts/%s/Messages/%s.json',
+                rawurlencode($credentials['account_sid']),
+                rawurlencode($messageId),
+            );
 
-        try {
             $response = Http::withBasicAuth($credentials['account_sid'], $credentials['auth_token'])
                 ->acceptJson()
                 ->timeout(15)

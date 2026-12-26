@@ -72,9 +72,21 @@ trait DerivesPermissionsSlug
 
     public function derivePageSlug(ReflectionClass $reflection): string
     {
-        $prefix = $this->convertFromClassName($reflection->getShortName(), 'Page');
+        $slug = $this->convertFromClassName($reflection->getShortName(), 'Page');
 
-        return $this->generatePagePermission($prefix);
+        if ($reflection->hasMethod('getPagePermissionSlug')) {
+            $method = $reflection->getMethod('getPagePermissionSlug');
+
+            if ($method->isPublic() && ! $method->isStatic() && $method->getNumberOfRequiredParameters() === 0) {
+                $override = $method->invoke($reflection->newInstanceWithoutConstructor());
+
+                if (is_string($override) && trim($override) !== '') {
+                    $slug = trim($override);
+                }
+            }
+        }
+
+        return $this->generatePagePermission($slug);
     }
 
     public function deriveWidgetSlug(ReflectionClass $reflection): string
