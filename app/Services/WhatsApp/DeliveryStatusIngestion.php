@@ -181,7 +181,7 @@ final class DeliveryStatusIngestion
      * unmatched outcome; it never includes the raw payload, phone numbers,
      * secrets or an unmasked message id.
      *
-     * @param  string  $providerStatus  Raw provider status (sent, delivered, read, failed, undelivered)
+     * @param  string  $providerStatus  Provider status (sent, delivered, read, failed, undelivered), case and whitespace tolerant
      * @param  CarbonInterface|null  $occurredAt  Provider event time, or null to use now()
      * @param  string|null  $failureReason  Sanitised failure reason for the failure statuses
      * @param  int|null  $gymId  Tenant from the signed callback, used when no row carries the message id
@@ -208,10 +208,15 @@ final class DeliveryStatusIngestion
         $occurredAt ??= now();
 
         /** @var array{0: bool|null, 1: bool|null} $results */
-        $results = DB::transaction(fn (): array => [
-            $this->applyToRecipient($providerMessageId, $status, $occurredAt, $failureReason),
-            $this->applyToUsageLog($providerMessageId, $status, $occurredAt, $failureReason),
-        ]);
+        $results = DB::transaction(function () use ($providerMessageId, $status, $occurredAt, $failureReason): array {
+            $recipient = $this->lockRecipient($providerMessageId);
+            $usageLog = $this->lockUsageLog($providerMessageId);
+
+            return [
+                $this->applyToRecipient($recipient, $status, $occurredAt, $failureReason),
+                $this->applyToUsageLog($usageLog, $status, $occurredAt, $failureReason),
+            ];
+        });
 
         [$recipientResult, $usageLogResult] = $results;
 
@@ -276,9 +281,18 @@ final class DeliveryStatusIngestion
 
         $normalisedStatus = DeliveryStatus::fromProviderStatus($providerStatus);
 
+        if ($normalisedStatus === null) {
+            Log::warning('WhatsApp delivery status: unsupported status', [
+                'message_id' => WhatsAppSanitizer::maskMessageId($messageId),
+                'status' => strtolower(trim($providerStatus)),
+            ]);
+
+            return false;
+        }
+
         return $this->applyStatus(
             providerMessageId: $messageId,
-            providerStatus: $providerStatus,
+            providerStatus: $normalisedStatus->value,
             occurredAt: $this->resolveEventTime($status['timestamp'] ?? null),
             failureReason: $this->extractFailureReason(
                 $normalisedStatus,
@@ -358,19 +372,31 @@ final class DeliveryStatusIngestion
         return WhatsAppSanitizer::sanitizeError($reason);
     }
 
+    private function lockRecipient(string $providerMessageId): ?WhatsAppBroadcastRecipient
+    {
+        return WhatsAppBroadcastRecipient::query()
+            ->where('twilio_message_sid', $providerMessageId)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function lockUsageLog(string $providerMessageId): ?WhatsAppUsageLog
+    {
+        return WhatsAppUsageLog::query()
+            ->where('twilio_message_sid', $providerMessageId)
+            ->lockForUpdate()
+            ->first();
+    }
+
     /**
      * @return bool|null True when updated, false when unchanged, null when not found
      */
     private function applyToRecipient(
-        string $providerMessageId,
+        ?WhatsAppBroadcastRecipient $recipient,
         DeliveryStatus $status,
         CarbonInterface $occurredAt,
         ?string $failureReason,
     ): ?bool {
-        $recipient = WhatsAppBroadcastRecipient::query()
-            ->where('twilio_message_sid', $providerMessageId)
-            ->first();
-
         if ($recipient === null) {
             return null;
         }
@@ -405,15 +431,11 @@ final class DeliveryStatusIngestion
      * @return bool|null True when updated, false when unchanged, null when not found
      */
     private function applyToUsageLog(
-        string $providerMessageId,
+        ?WhatsAppUsageLog $usageLog,
         DeliveryStatus $status,
         CarbonInterface $occurredAt,
         ?string $failureReason,
     ): ?bool {
-        $usageLog = WhatsAppUsageLog::query()
-            ->where('twilio_message_sid', $providerMessageId)
-            ->first();
-
         if ($usageLog === null) {
             return null;
         }
