@@ -15,6 +15,7 @@ use App\Services\WhatsApp\WhatsAppBroadcastService;
 use App\Services\WhatsApp\WhatsAppCreditService;
 use App\Services\WhatsApp\WhatsAppSendCharge;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 use Twilio\Exceptions\RestException;
@@ -258,13 +259,64 @@ class TwilioMessagingService implements MessagingInterface
     }
 
     /**
-     * Get message status.
+     * Fetch the current Twilio message resource for a provider message SID.
+     *
+     * @return array{success: bool, status?: int|string|null, error?: string, data?: array<string, mixed>|null}
      */
     public function getMessageStatus(string $messageId): array
     {
+        $secrets = [$messageId];
+
+        try {
+            $credentials = $this->context->getRestCredentials();
+            $secrets[] = $credentials['auth_token'];
+
+            $url = sprintf(
+                'https://api.twilio.com/2010-04-01/Accounts/%s/Messages/%s.json',
+                rawurlencode($credentials['account_sid']),
+                rawurlencode($messageId),
+            );
+
+            $response = Http::withBasicAuth($credentials['account_sid'], $credentials['auth_token'])
+                ->acceptJson()
+                ->timeout(15)
+                ->get($url);
+        } catch (Throwable $e) {
+            return [
+                'success' => false,
+                'error' => WhatsAppSanitizer::sanitizeError($e->getMessage(), $secrets),
+                'data' => null,
+            ];
+        }
+
+        if ($response->failed()) {
+            $message = $response->json('message');
+            $error = is_string($message) && trim($message) !== ''
+                ? $message
+                : 'Twilio message lookup failed (HTTP ' . $response->status() . ')';
+
+            return [
+                'success' => false,
+                'status' => $response->status(),
+                'error' => WhatsAppSanitizer::sanitizeError($error, $secrets),
+                'data' => null,
+            ];
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data)) {
+            return [
+                'success' => false,
+                'error' => 'Invalid Twilio message response',
+                'data' => null,
+            ];
+        }
+
         return [
-            'success' => false,
-            'error' => 'Message status tracking via API is not supported. Use webhooks.',
+            'success' => true,
+            'status' => is_string($data['status'] ?? null) ? $data['status'] : null,
+            'data' => $data,
         ];
     }
 

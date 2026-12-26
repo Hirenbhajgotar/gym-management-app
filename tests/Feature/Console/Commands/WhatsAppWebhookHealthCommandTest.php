@@ -104,6 +104,46 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_reports_when_the_delivery_status_subscription_is_not_recorded(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', null);
+
+        $exitCode = Artisan::call('whatsapp:webhook-health');
+        $output = Artisan::output();
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('DELIVERY STATUS FIELD', $output);
+        $this->assertStringContainsString('NOT RECORDED', $output);
+        $this->assertStringContainsString('subscription is not recorded', $output);
+        $this->assertStringContainsString('META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED', $output);
+        $this->assertStringContainsString('Meta App Dashboard', $output);
+        $this->assertStringNotContainsString('is not subscribed', $output);
+        $this->assertStringNotContainsString('NOT SUBSCRIBED', $output);
+    }
+
+    #[Test]
+    public function it_fails_a_callback_check_when_the_delivery_status_subscription_is_not_recorded(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', null);
+
+        Http::fake(function ($request) {
+            return Http::response($request['hub_challenge'], 200);
+        });
+
+        $this->artisan('whatsapp:webhook-health', [
+            '--check' => true,
+            '--url' => 'https://example.test/api/webhooks/whatsapp/templates-status',
+        ])
+            ->assertFailed()
+            ->expectsOutputToContain('Verification OK')
+            ->expectsOutputToContain('Webhook health check FAILED');
+    }
+
+    #[Test]
     public function it_reports_when_the_delivery_status_field_is_subscribed(): void
     {
         Config::set('services.meta.app_secret', 'secret');

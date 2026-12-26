@@ -1,7 +1,7 @@
 ---
 feature: WhatsApp Filament Resources
 status: active
-last_updated: 2026-09-10
+last_updated: 2026-12-26
 related_docs:
   - whatsapp-overview.md
   - whatsapp-usage-logs-fields.md
@@ -15,7 +15,7 @@ related_docs:
 
 ## Overview
 
-The WhatsApp feature includes Filament Resources and custom pages across both Admin and SuperAdmin panels for managing onboarding/setup wizards, templates, usage logs, credit transactions, packages, and accounts.
+The WhatsApp feature includes Filament Resources and custom pages across both Admin and SuperAdmin panels for managing onboarding/setup wizards, templates, message activity, credit transactions, packages, and accounts. In the Admin panel, the read-only **Message Activity** page is the supported delivery-history surface; the legacy message-log resource remains registered but disabled.
 
 ---
 
@@ -46,11 +46,106 @@ Multi-step onboarding wizard for connecting WhatsApp providers (Meta WABA or Twi
 
 ---
 
-### WhatsAppUsageLogResource
+### MessageActivity Page
+
+**File:** `app/Filament/Admin/Pages/WhatsApp/MessageActivity.php`
+**View:** `resources/views/filament/tenant/pages/message-activity.blade.php`
+
+Read-only delivery-history page in the `WhatsApp` navigation group (label and title **Message Activity**, icon `heroicon-o-list-bullet`, navigation sort 7). One row represents one send attempt from the **WhatsApp usage log**, so broadcasts and non-broadcast sends appear together without duplicate rows.
+
+**Permission:**
+
+- Permission slug: `page_message_activity` (display name "Message Activity Page", category `communication`).
+- Created and granted by migration `database/migrations/2026_12_26_000000_create_message_activity_permissions.php`, which grants tenant role rows for the default roles below plus the global super admin role. Super admins and other elevated roles also pass `BasePage::canAccess()`.
+
+| Role | Access |
+|---|---|
+| Gym owner | Yes |
+| Manager | Yes |
+| Receptionist | Yes |
+| Trainer | No |
+
+**Data source and tenant scoping:**
+
+- Base query: `whatsapp_usage_logs` rows where `gym_id` is the current tenant's gym (one row per send attempt, per ADR-0022 DEC-001).
+- Left join to `whatsapp_broadcast_recipients` on `recipient.twilio_message_sid = whatsapp_usage_logs.twilio_message_sid`, restricted to recipients whose broadcast belongs to the current tenant's gym. `twilio_message_sid` is the provider message id column (Meta message id or Twilio message SID); the join is on the provider message id, not on timestamps or templates.
+- Left join to `whatsapp_broadcasts` constrained to the current gym, and left join to `gym_members` constrained to the current gym.
+- Only left joins are used. A usage-log row whose provider message id has no recipient match (for example an unlinked failed send with no provider id) still appears, with `—` for member name and broadcast run; no broadcast run is guessed.
+
+**Table columns:**
+
+| Column | Notes |
+|---|---|
+| Member | Member name from the joined gym member or the recipient snapshot; placeholder `—`; searchable by member name, member email or recipient member name |
+| Phone | Phone from the joined member, recipient snapshot or usage-log recipient; copyable; placeholder `—`; searchable |
+| Broadcast run | Broadcast run title, limited to 40 characters; links to the broadcast recipient drill-down when the row is linked; placeholder `—` |
+| Delivery status | Badge from `WhatsAppUsageLogStatusEnum` (`queued`, `sending`, `sent`, `delivered`, `failed`, `undelivered`; a read receipt is recorded as `delivered`) |
+| Sent | Sent timestamp, sortable, placeholder `—` |
+| Delivered | Delivered timestamp, placeholder `—` |
+| Error / failure reason | Error message, limited to 50 characters with full-message tooltip, danger color, placeholder `—` |
+| Credits used | Numeric, placeholder `—` |
+| Provider message ID | Provider message id (`twilio_message_sid`), copyable, placeholder `—`, searchable |
+
+**Filters:**
+
+- Delivery status select (`WhatsAppUsageLogStatusEnum`)
+- Sent date range (`from` and `until` on `sent_at`)
+- Member select (current tenant's members, searchable and preloaded)
+- Broadcast run select (current tenant's broadcasts, searchable and preloaded)
+
+**Search:** member name, member email, recipient name, member phone, recipient phone, usage-log recipient and provider message id.
+
+**Sorting and pagination:** Default sort is most recent send (`whatsapp_usage_logs.sent_at` descending). Page sizes are 10 (default), 25 and 50.
+
+**Actions:** None. The page is diagnostic and read-only: no create, edit, delete, resend, manual refresh-delivery-status action or bulk actions. Delivery state changes only through provider callbacks and the opt-in reconciliation command (ADR-0022 and ADR-0026).
+
+---
+
+### MessageActivityBroadcast Page (Broadcast Recipient Drill-down)
+
+**File:** `app/Filament/Admin/Pages/WhatsApp/MessageActivityBroadcast.php`
+**View:** `resources/views/filament/tenant/pages/message-activity-broadcast.blade.php`
+
+Read-only drill-down opened by clicking a broadcast run on the Message Activity page. It is not registered in the navigation. The URL slug is `message-activity/{broadcast}` (relative route name `message-activity.broadcast`), the title is `Broadcast: {title}`, and a link at the top returns to Message Activity.
+
+**Permission:** Shares the Message Activity permission instead of defining a second permission. `getPagePermissionSlug()` returns `message_activity`, so access is governed by `page_message_activity` and the same owner/manager/receptionist roles as the Message Activity page; trainers are denied.
+
+**Tenant guard and data source:**
+
+- `mount()` loads the broadcast by the route broadcast id scoped to the current tenant's `gym_id`; a missing broadcast or one belonging to another gym aborts with 404.
+- The recipient query reads `whatsapp_broadcast_recipients` for that broadcast run and also requires the broadcast to belong to the current tenant's gym, because recipient rows do not carry their own `gym_id`.
+- The table lists every recipient of the broadcast run across all statuses (`pending`, `sending`, `sent`, `delivered`, `read`, `failed`).
+
+**Table columns:**
+
+| Column | Notes |
+|---|---|
+| Member | Recipient member name, searchable |
+| Phone | Recipient phone number, copyable, searchable |
+| Delivery status | Badge from `WhatsAppBroadcastRecipientStatusEnum` |
+| Sent | Sent timestamp, placeholder `—` |
+| Delivered | Delivered timestamp, placeholder `—` |
+| Failure reason | Failure reason, limited to 50 characters with full-message tooltip, danger color, placeholder `—` |
+| Provider message ID | Provider message id (`twilio_message_sid`), copyable, placeholder `—`, searchable |
+
+**Filters and search:** Delivery status select (`WhatsAppBroadcastRecipientStatusEnum`); search over member name, phone number and provider message id.
+
+**Sorting and pagination:** Default sort by recipient id; page sizes 10 (default), 25 and 50.
+
+**Actions:** None. The page is read-only with no row actions, bulk actions or manual refresh action.
+
+---
+
+### WhatsAppUsageLogResource (Legacy — Disabled)
 
 **File:** `app/Filament/Admin/Resources/WhatsAppUsageLogResource.php`
 **Model:** `WhatsAppUsageLog`
-**Status:** Disabled (`canAccess()` returns `false`, `shouldRegisterNavigation()` returns `false`)
+**Navigation label:** Message Logs
+**Status:** Disabled (`canAccess()` always returns `false`)
+
+This legacy resource stays registered in code but disabled. Because `canAccess()` returns `false`, it is hidden from the WhatsApp navigation and cannot be accessed by any role. Its `defaultRolePermissions()` (manager `view`/`view_any`, receptionist and trainer none) remain in code but cannot grant access while `canAccess()` is false.
+
+Do not re-enable it alongside Message Activity: Message Activity is the single delivery-history surface. The legacy resource has no create/edit/delete actions; it was view-only with these table columns, filters and tenant scoping:
 
 **Table columns:**
 
@@ -238,9 +333,11 @@ selling_price = baseCost + margin
 
 ## Resource Comparison
 
-| Resource | Panel | CRUD | Scoping | Badge Cache |
+| Resource / Page | Panel | CRUD | Scoping | Badge Cache |
 |---|---|---|---|---|
-| WhatsAppUsageLogResource | Admin | Read-only | Tenant | N/A (disabled) |
+| MessageActivity | Admin | Read-only page | Tenant | N/A |
+| MessageActivityBroadcast | Admin | Read-only drill-down page (shares `page_message_activity`) | Tenant via broadcast run | N/A |
+| WhatsAppUsageLogResource | Admin | Disabled legacy resource | Tenant | N/A (disabled) |
 | WhatsAppTransactionResource | Admin | Read-only | Tenant | N/A |
 | WhatsAppAccountResource | SuperAdmin | View + Adjust Credits | Global | SWR 30m-1h |
 | WhatsAppPackageResource | SuperAdmin | Full CRUD | Global | SWR 10m-1h |

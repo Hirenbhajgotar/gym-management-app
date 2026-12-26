@@ -207,6 +207,152 @@ class WhatsAppDeliveryAuditTest extends TestCase
         $this->assertLogContainsNoSecretsOrRawPayload($records, $unknownSid);
     }
 
+    #[Test]
+    public function test_meta_callback_with_mixed_case_and_surrounding_whitespace_is_applied(): void
+    {
+        ['recipient' => $recipient, 'usageLog' => $usageLog] = $this->createDeliveryScenario('wamid.normalised000001');
+        $records = $this->captureLogs();
+
+        $response = $this->postSignedMetaPayload(
+            $this->metaStatusPayload('wamid.normalised000001', '  DeLiVeReD  ', self::EVENT_TIMESTAMP),
+        );
+
+        $response->assertOk();
+        $response->assertJson(['status' => 'success']);
+
+        $recipient->refresh();
+        $usageLog->refresh();
+
+        $deliveredAt = Carbon::createFromTimestamp(self::EVENT_TIMESTAMP)->toDateTimeString();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $recipient->status);
+        $this->assertSame($deliveredAt, $recipient->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $usageLog->status);
+        $this->assertSame($deliveredAt, $usageLog->delivered_at?->toDateTimeString());
+
+        $audit = $this->auditContext($records);
+
+        $this->assertNotNull($audit);
+        $this->assertSame($this->gym->id, $audit['gym_id'] ?? null);
+        $this->assertSame('delivered', $audit['status'] ?? null);
+        $this->assertSame('applied', $audit['outcome'] ?? null);
+        $this->assertStringContainsString('*', (string) ($audit['message_id'] ?? ''));
+        $this->assertLogContainsNoSecretsOrRawPayload($records, 'wamid.normalised000001');
+    }
+
+    #[Test]
+    public function test_twilio_callback_with_mixed_case_status_is_applied(): void
+    {
+        ['recipient' => $recipient, 'usageLog' => $usageLog] = $this->createDeliveryScenario('SMnormalised000000001');
+        $records = $this->captureLogs();
+
+        $response = $this->postSignedTwilioPayload([
+            'MessageSid' => 'SMnormalised000000001',
+            'MessageStatus' => 'DeLiVeReD',
+            'AccountSid' => 'ACaudittenant',
+            'From' => 'whatsapp:+14155551234',
+            'To' => 'whatsapp:' . self::RECIPIENT_PHONE,
+            'Timestamp' => (string) self::EVENT_TIMESTAMP,
+        ]);
+
+        $response->assertOk();
+        $response->assertJson(['success' => true]);
+
+        $recipient->refresh();
+        $usageLog->refresh();
+
+        $deliveredAt = Carbon::createFromTimestamp(self::EVENT_TIMESTAMP)->toDateTimeString();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $recipient->status);
+        $this->assertSame($deliveredAt, $recipient->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $usageLog->status);
+        $this->assertSame($deliveredAt, $usageLog->delivered_at?->toDateTimeString());
+
+        $audit = $this->auditContext($records);
+
+        $this->assertNotNull($audit);
+        $this->assertSame($this->gym->id, $audit['gym_id'] ?? null);
+        $this->assertSame('delivered', $audit['status'] ?? null);
+        $this->assertSame('applied', $audit['outcome'] ?? null);
+        $this->assertLogContainsNoSecretsOrRawPayload($records, 'SMnormalised000000001');
+    }
+
+    #[Test]
+    public function test_terminal_failure_blocks_a_later_delivered_callback_on_both_records(): void
+    {
+        ['recipient' => $recipient, 'usageLog' => $usageLog] = $this->createDeliveryScenario('wamid.terminal0000001');
+
+        $this->postSignedMetaPayload(
+            $this->metaStatusPayload('wamid.terminal0000001', 'failed', self::EVENT_TIMESTAMP, [
+                ['code' => 131026, 'title' => 'Message undeliverable'],
+            ]),
+        )->assertOk();
+
+        $recipient->refresh();
+        $usageLog->refresh();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::FAILED, $recipient->status);
+        $this->assertSame('131026: Message undeliverable', $recipient->failure_reason);
+        $this->assertNull($recipient->delivered_at);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::FAILED, $usageLog->status);
+        $this->assertSame('131026: Message undeliverable', $usageLog->error_message);
+        $this->assertNull($usageLog->delivered_at);
+
+        $records = $this->captureLogs();
+
+        $this->postSignedMetaPayload(
+            $this->metaStatusPayload('wamid.terminal0000001', '  DELIVERED ', self::EVENT_TIMESTAMP + 600),
+        )->assertOk();
+
+        $recipient->refresh();
+        $usageLog->refresh();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::FAILED, $recipient->status);
+        $this->assertNull($recipient->delivered_at);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::FAILED, $usageLog->status);
+        $this->assertNull($usageLog->delivered_at);
+
+        $audit = $this->auditContext($records);
+
+        $this->assertNotNull($audit);
+        $this->assertSame('delivered', $audit['status'] ?? null);
+        $this->assertSame('unchanged', $audit['outcome'] ?? null);
+    }
+
+    #[Test]
+    public function test_late_sent_callback_does_not_downgrade_a_read_receipt(): void
+    {
+        ['recipient' => $recipient, 'usageLog' => $usageLog] = $this->createDeliveryScenario('wamid.readorder000001');
+
+        $this->postSignedMetaPayload(
+            $this->metaStatusPayload('wamid.readorder000001', '  READ ', self::EVENT_TIMESTAMP),
+        )->assertOk();
+
+        $deliveredAt = $recipient->fresh()->delivered_at?->toDateTimeString();
+        $this->assertNotNull($deliveredAt);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::READ, $recipient->fresh()->status);
+
+        $records = $this->captureLogs();
+
+        $this->postSignedMetaPayload(
+            $this->metaStatusPayload('wamid.readorder000001', 'sent', self::EVENT_TIMESTAMP + 600),
+        )->assertOk();
+
+        $recipient->refresh();
+        $usageLog->refresh();
+
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::READ, $recipient->status);
+        $this->assertSame($deliveredAt, $recipient->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $usageLog->status);
+        $this->assertSame($deliveredAt, $usageLog->delivered_at?->toDateTimeString());
+
+        $audit = $this->auditContext($records);
+
+        $this->assertNotNull($audit);
+        $this->assertSame('sent', $audit['status'] ?? null);
+        $this->assertSame('unchanged', $audit['outcome'] ?? null);
+    }
+
     /**
      * @return array{recipient: WhatsAppBroadcastRecipient, usageLog: WhatsAppUsageLog}
      */

@@ -127,10 +127,18 @@ return [
 
         // Meta does not expose a webhook subscription's state to the app. An
         // operator confirms the `messages` field in the Meta App Dashboard and
-        // records it here; whatsapp:webhook-health reports the result. The
-        // default is deliberately false so a missing delivery-status
-        // subscription is visible rather than silently assumed.
-        'webhook_delivery_status_subscribed' => (bool) env('META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED', false),
+        // records it here; whatsapp:webhook-health reports the result. Leave
+        // this unset until recorded so the report can distinguish "not
+        // recorded" from an explicitly recorded false.
+        'webhook_delivery_status_subscribed' => match (true) {
+            env('META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED') === null,
+            env('META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED') === '' => null,
+            default => filter_var(
+                env('META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED'),
+                FILTER_VALIDATE_BOOLEAN,
+                FILTER_NULL_ON_FAILURE,
+            ),
+        },
 
         // Public webhook abuse protection. The global limit applies to every
         // provider POST per IP; the invalid limit only counts failed signature

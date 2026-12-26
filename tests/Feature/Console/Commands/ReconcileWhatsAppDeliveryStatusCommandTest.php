@@ -1,0 +1,725 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Console\Commands;
+
+use App\Enums\WhatsAppAccountStatusEnum;
+use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppUsageLogStatusEnum;
+use App\Jobs\PublishWhatsAppStats;
+use App\Models\Gym;
+use App\Models\GymMember;
+use App\Models\WhatsAppAccount;
+use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppBroadcastRecipient;
+use App\Models\WhatsAppTemplate;
+use App\Models\WhatsAppUsageLog;
+use ArrayObject;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\ReusesMigratedTestDatabase;
+use Tests\TestCase;
+
+final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
+{
+    use ReusesMigratedTestDatabase;
+
+    private const RECIPIENT_PHONE = '+919876543210';
+
+    #[Test]
+    public function it_reports_counts_without_writing_or_calling_the_provider_by_default(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+
+        ['usageLog' => $sentLog] = $this->createSendScenario($gym, 'wamid.reconcile.dryrun001');
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => null,
+            'twilio_message_sid' => null,
+            'recipient' => self::RECIPIENT_PHONE,
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => WhatsAppUsageLogStatusEnum::SENT,
+            'error_message' => null,
+            'sent_at' => now()->subHour(),
+        ]);
+
+        $terminal = $this->createSendScenario($gym, 'wamid.reconcile.terminal001');
+        $terminal['usageLog']->update([
+            'status' => WhatsAppUsageLogStatusEnum::DELIVERED,
+            'delivered_at' => now()->subMinutes(30),
+        ]);
+        $terminal['recipient']->update([
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'delivered_at' => now()->subMinutes(30),
+        ]);
+
+        Http::fake();
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status')
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        Http::assertNothingSent();
+        Queue::assertNothingPushed();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $sentLog->fresh()->status);
+        $this->assertNull($sentLog->fresh()->delivered_at);
+    }
+
+    #[Test]
+    public function it_skips_missing_ids_unknown_ids_api_failures_and_terminal_rows_with_masked_diagnostics(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $unknownId = 'wamid.reconcile.unknown001';
+        $apiFailureId = 'wamid.reconcile.apifail001';
+        $terminalId = 'wamid.reconcile.terminal01';
+        $failedId = 'wamid.reconcile.failed0001';
+
+        ['usageLog' => $unknownLog] = $this->createSendScenario($gym, $unknownId);
+        ['usageLog' => $apiFailureLog] = $this->createSendScenario($gym, $apiFailureId);
+        ['usageLog' => $terminalLog, 'recipient' => $terminalRecipient] = $this->createSendScenario($gym, $terminalId);
+        ['usageLog' => $failedLog, 'recipient' => $failedRecipient] = $this->createSendScenario($gym, $failedId);
+
+        WhatsAppUsageLog::query()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => null,
+            'twilio_message_sid' => null,
+            'recipient' => self::RECIPIENT_PHONE,
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => WhatsAppUsageLogStatusEnum::SENT,
+            'sent_at' => now()->subDay(),
+        ]);
+
+        $terminalDeliveredAt = now()->subMinutes(15)->startOfSecond();
+
+        Http::fake(function (ClientRequest $request) use (
+            $unknownId,
+            $apiFailureId,
+            $terminalId,
+            $failedId,
+            $terminalLog,
+            $terminalRecipient,
+            $terminalDeliveredAt,
+        ) {
+            $url = $request->url();
+
+            if (str_contains($url, $unknownId)) {
+                return Http::response([
+                    'error' => ['message' => "Message {$unknownId} for " . self::RECIPIENT_PHONE . ' was not found'],
+                ], 404);
+            }
+
+            if (str_contains($url, $apiFailureId)) {
+                return Http::response([
+                    'error' => ['message' => 'Meta service temporarily unavailable'],
+                ], 500);
+            }
+
+            if (str_contains($url, $terminalId)) {
+                $terminalLog->update([
+                    'status' => WhatsAppUsageLogStatusEnum::DELIVERED,
+                    'delivered_at' => $terminalDeliveredAt,
+                ]);
+                $terminalRecipient->update([
+                    'status' => WhatsAppBroadcastRecipientStatusEnum::READ,
+                    'delivered_at' => $terminalDeliveredAt,
+                ]);
+
+                return Http::response(['id' => $terminalId, 'status' => 'delivered'], 200);
+            }
+
+            if (str_contains($url, $failedId)) {
+                return Http::response([
+                    'id' => $failedId,
+                    'status' => 'failed',
+                    'timestamp' => '1767225600',
+                    'errors' => [
+                        ['code' => 131026, 'title' => 'Message undeliverable'],
+                    ],
+                ], 200);
+            }
+
+            return Http::response(['error' => ['message' => 'unexpected request']], 500);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 4')
+            ->expectsOutputToContain('Changed: 1')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 4')
+            ->assertSuccessful();
+
+        $unknownLog->refresh();
+        $apiFailureLog->refresh();
+        $terminalLog->refresh();
+        $terminalRecipient->refresh();
+        $failedLog->refresh();
+        $failedRecipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $unknownLog->status);
+        $this->assertNull($unknownLog->delivered_at);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $apiFailureLog->status);
+        $this->assertNull($apiFailureLog->delivered_at);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $terminalLog->status);
+        $this->assertSame($terminalDeliveredAt->toDateTimeString(), $terminalLog->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::READ, $terminalRecipient->status);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::FAILED, $failedLog->status);
+        $this->assertSame('131026: Message undeliverable', $failedLog->error_message);
+        $this->assertNull($failedLog->delivered_at);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::FAILED, $failedRecipient->status);
+        $this->assertSame('131026: Message undeliverable', $failedRecipient->failure_reason);
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id,
+        );
+
+        $skipped = $this->skippedDiagnostics($records);
+
+        $this->assertCount(4, $skipped);
+
+        $byReason = collect($skipped)->keyBy(fn (array $record): string => (string) ($record['context']['reason'] ?? ''));
+
+        $this->assertTrue($byReason->has('missing_provider_message_id'));
+        $this->assertTrue($byReason->has('unknown_message_id'));
+        $this->assertTrue($byReason->has('provider_api_error'));
+        $this->assertTrue($byReason->has('terminal_status'));
+
+        foreach ($skipped as $record) {
+            $context = $record['context'];
+
+            $this->assertSame($gym->id, $context['gym_id'] ?? null);
+            $this->assertFalse($context['changed'] ?? null);
+            $this->assertSame('skipped', $context['outcome'] ?? null);
+            $this->assertArrayHasKey('status', $context);
+            $this->assertArrayHasKey('message_id', $context);
+
+            if ($context['message_id'] !== null) {
+                $this->assertStringContainsString('*', (string) $context['message_id']);
+            }
+        }
+
+        $terminalRecord = $byReason->get('terminal_status');
+        $this->assertSame('delivered', $terminalRecord['context']['status'] ?? null);
+        $this->assertSame('delivered', $terminalRecord['context']['current_status'] ?? null);
+
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $unknownId,
+            $apiFailureId,
+            $terminalId,
+            $failedId,
+            self::RECIPIENT_PHONE,
+            '+919876543210',
+            'reconcile_meta_token',
+        ]);
+    }
+
+    #[Test]
+    public function it_skips_unsupported_provider_statuses_with_masked_diagnostics_without_counting_unchanged(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.oddstatus1';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake(function () use ($messageId) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => '  FuTuRe_MeTa_StAtUs  ',
+            ], 200);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->status);
+        $this->assertNull($usageLog->delivered_at);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::SENT, $recipient->status);
+        $this->assertNull($recipient->delivered_at);
+        Queue::assertNothingPushed();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('unsupported_status', $skipped[0]['context']['reason'] ?? null);
+        $this->assertSame('future_meta_status', $skipped[0]['context']['status'] ?? null);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertStringContainsString('*', (string) ($skipped[0]['context']['message_id'] ?? ''));
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    #[Test]
+    public function it_skips_a_blank_provider_status_with_a_masked_diagnostic(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.blankstatus';
+        ['usageLog' => $usageLog] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake(function () use ($messageId) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => '   ',
+            ], 200);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->status);
+        Queue::assertNothingPushed();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    #[Test]
+    public function it_bounds_missing_provider_id_scanning_and_diagnostics_by_limit(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+
+        for ($index = 1; $index <= 4; $index++) {
+            WhatsAppUsageLog::query()->create([
+                'gym_id' => $gym->id,
+                'whatsapp_template_id' => null,
+                'twilio_message_sid' => null,
+                'recipient' => self::RECIPIENT_PHONE,
+                'credits_used' => 1,
+                'twilio_cost' => 0,
+                'status' => WhatsAppUsageLogStatusEnum::SENT,
+                'sent_at' => now()->subHours($index),
+            ]);
+        }
+
+        ['usageLog' => $eligibleLog] = $this->createSendScenario($gym, 'wamid.reconcile.limited001');
+
+        Http::fake();
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--limit' => 2])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 2')
+            ->assertSuccessful();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(2, $skipped);
+
+        foreach ($skipped as $record) {
+            $this->assertSame('missing_provider_message_id', $record['context']['reason'] ?? null);
+            $this->assertSame('skipped', $record['context']['outcome'] ?? null);
+        }
+
+        $this->assertSame(
+            5,
+            WhatsAppUsageLog::query()
+                ->where('gym_id', $gym->id)
+                ->where('status', WhatsAppUsageLogStatusEnum::SENT->value)
+                ->count(),
+        );
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $eligibleLog->fresh()->status);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function it_fetches_meta_status_updates_both_records_and_requests_the_realtime_refresh(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.meta000001';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+        $eventTimestamp = 1767225600;
+
+        Http::fake(function (ClientRequest $request) use ($messageId, $eventTimestamp) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => '  DeLiVeReD  ',
+                'timestamp' => (string) $eventTimestamp,
+            ], 200);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 1')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        $deliveredAt = Carbon::createFromTimestamp($eventTimestamp)->toDateTimeString();
+
+        $usageLog->refresh();
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $usageLog->status);
+        $this->assertSame($deliveredAt, $usageLog->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $recipient->status);
+        $this->assertSame($deliveredAt, $recipient->delivered_at?->toDateTimeString());
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id,
+        );
+
+        Http::assertSent(function (ClientRequest $request) use ($messageId): bool {
+            return $request->url() === 'https://graph.facebook.com/'
+                . config('services.whatsapp.api_version')
+                . '/' . $messageId
+                && $request->hasHeader('Authorization', 'Bearer reconcile_meta_token');
+        });
+    }
+
+    #[Test]
+    public function it_fetches_twilio_message_resource_updates_both_records_and_uses_provider_event_time(): void
+    {
+        $authToken = 'twilio-secret-token';
+
+        Config::set('services.twilio.master_sid', 'ACreconcilermaster000000000000001');
+        Config::set('services.twilio.master_token', 'master-secret-token');
+        Config::set('services.twilio.use_sandbox', false);
+
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::TWILIO);
+        $accountSid = 'ACreconcile' . str_pad((string) $gym->id, 23, '0', STR_PAD_LEFT);
+        $messageId = 'SMreconciletwilio0000000000000001';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+        $eventTime = '2026-12-20T10:15:30+00:00';
+
+        Http::fake(function (ClientRequest $request) use ($messageId, $eventTime) {
+            return Http::response([
+                'sid' => $messageId,
+                'status' => 'delivered',
+                'error_code' => null,
+                'error_message' => null,
+                'date_updated' => $eventTime,
+            ], 200);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 1')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        $deliveredAt = Carbon::parse($eventTime)->toDateTimeString();
+
+        $usageLog->refresh();
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $usageLog->status);
+        $this->assertSame($deliveredAt, $usageLog->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $recipient->status);
+        $this->assertSame($deliveredAt, $recipient->delivered_at?->toDateTimeString());
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id,
+        );
+
+        Http::assertSent(function (ClientRequest $request) use ($accountSid, $messageId, $authToken): bool {
+            return $request->url() === 'https://api.twilio.com/2010-04-01/Accounts/'
+                . $accountSid
+                . '/Messages/'
+                . $messageId
+                . '.json'
+                && $request->hasHeader('Authorization', 'Basic ' . base64_encode($accountSid . ':' . $authToken));
+        });
+    }
+
+    /**
+     * @return ArrayObject<int, array{level: string, message: string, context: array<string, mixed>}>
+     */
+    private function captureLogs(): ArrayObject
+    {
+        $records = new ArrayObject();
+
+        foreach (['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'] as $level) {
+            Log::shouldReceive($level)->andReturnUsing(
+                function (...$args) use ($records, $level): void {
+                    $records->append([
+                        'level' => $level,
+                        'message' => (string) ($args[0] ?? ''),
+                        'context' => is_array($args[1] ?? null) ? $args[1] : [],
+                    ]);
+                },
+            );
+        }
+
+        return $records;
+    }
+
+    /**
+     * @param  ArrayObject<int, array{level: string, message: string, context: array<string, mixed>}>  $records
+     * @return array<int, array{level: string, message: string, context: array<string, mixed>}>
+     */
+    private function skippedDiagnostics(ArrayObject $records): array
+    {
+        $skipped = [];
+
+        foreach ($records as $record) {
+            if ($record['message'] === 'WhatsApp delivery status reconciliation skipped') {
+                $skipped[] = $record;
+            }
+        }
+
+        return $skipped;
+    }
+
+    /**
+     * @param  ArrayObject<int, array{level: string, message: string, context: array<string, mixed>}>  $records
+     * @param  array<int, string>  $forbidden
+     */
+    private function assertLogsContainNoRawIdentifiersOrPhoneNumbers(ArrayObject $records, array $forbidden): void
+    {
+        $encoded = json_encode($records->getArrayCopy());
+
+        $this->assertIsString($encoded);
+
+        foreach ($forbidden as $secret) {
+            $this->assertStringNotContainsString($secret, $encoded);
+        }
+    }
+
+    #[Test]
+    public function it_is_idempotent_on_a_second_execute_and_preserves_the_first_delivered_timestamp(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.idempotent1';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+        $eventTimestamp = 1767225600;
+
+        Http::fake(function () use ($messageId, $eventTimestamp) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => 'delivered',
+                'timestamp' => (string) $eventTimestamp,
+            ], 200);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 1')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $deliveredAt = $usageLog->delivered_at?->toDateTimeString();
+
+        $this->assertNotNull($deliveredAt);
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 0')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        Http::assertSentCount(1);
+        Queue::assertPushed(PublishWhatsAppStats::class, 1);
+        $this->assertSame($deliveredAt, $usageLog->fresh()->delivered_at?->toDateTimeString());
+        $this->assertSame($deliveredAt, $recipient->fresh()->delivered_at?->toDateTimeString());
+    }
+
+    #[Test]
+    public function it_treats_a_provider_sent_status_as_unchanged_without_downgrading_state_or_publishing(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.latesent01';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+        $deliveredAt = now()->subMinutes(20)->startOfSecond();
+
+        $recipient->update([
+            'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            'delivered_at' => $deliveredAt,
+        ]);
+
+        Http::fake(function () use ($messageId) {
+            return Http::response([
+                'id' => $messageId,
+                'status' => 'sent',
+                'timestamp' => '1767226200',
+            ], 200);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 1')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        $usageLog->refresh();
+        $recipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->status);
+        $this->assertNull($usageLog->delivered_at);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $recipient->status);
+        $this->assertSame($deliveredAt->toDateTimeString(), $recipient->delivered_at?->toDateTimeString());
+        Queue::assertNothingPushed();
+    }
+
+    #[Test]
+    public function it_bounds_work_by_gym_since_and_limit_in_deterministic_order(): void
+    {
+        $gymA = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $gymB = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+
+        $oldId = 'wamid.reconcile.old0000001';
+        $middleId = 'wamid.reconcile.mid0000001';
+        $newestId = 'wamid.reconcile.new0000001';
+        $otherGymId = 'wamid.reconcile.othergym01';
+
+        ['usageLog' => $oldLog] = $this->createSendScenario($gymA, $oldId, now()->subDays(10));
+        ['usageLog' => $middleLog, 'recipient' => $middleRecipient] = $this->createSendScenario($gymA, $middleId, now()->subDays(5));
+        ['usageLog' => $newestLog] = $this->createSendScenario($gymA, $newestId, now()->subDay());
+        ['usageLog' => $otherGymLog] = $this->createSendScenario($gymB, $otherGymId, now()->subDay());
+
+        Http::fake(function (ClientRequest $request) {
+            $status = str_contains($request->url(), 'mid0000001') ? 'delivered' : 'read';
+
+            return Http::response([
+                'id' => basename($request->url()),
+                'status' => $status,
+                'timestamp' => '1767225600',
+            ], 200);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', [
+            '--execute' => true,
+            '--gym' => $gymA->id,
+            '--since' => now()->subDays(7)->toDateTimeString(),
+            '--limit' => 1,
+        ])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 1')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/' . $middleId));
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $middleLog->fresh()->status);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $middleRecipient->fresh()->status);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $oldLog->fresh()->status);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $newestLog->fresh()->status);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $otherGymLog->fresh()->status);
+
+        Queue::assertPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gymA->id,
+        );
+        Queue::assertNotPushed(
+            PublishWhatsAppStats::class,
+            fn (PublishWhatsAppStats $job): bool => $job->gymId === $gymB->id,
+        );
+    }
+
+    private function createGym(WhatsAppProviderTypeEnum $providerType): Gym
+    {
+        $gym = Gym::factory()->create();
+
+        WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'provider_type' => $providerType,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'meta_access_token' => 'reconcile_meta_token',
+            'waba_id' => 'reconcile_waba',
+            'twilio_account_sid' => 'ACreconcile' . str_pad((string) $gym->id, 23, '0', STR_PAD_LEFT),
+            'twilio_auth_token' => 'twilio-secret-token',
+        ]);
+
+        return $gym;
+    }
+
+    /**
+     * @return array{usageLog: WhatsAppUsageLog, recipient: WhatsAppBroadcastRecipient}
+     */
+    private function createSendScenario(Gym $gym, string $messageId, ?Carbon $sentAt = null): array
+    {
+        $sentAt ??= now()->subDay();
+        $member = GymMember::factory()->create(['gym_id' => $gym->id]);
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $gym->id]);
+        $broadcast = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+        ]);
+
+        $recipient = WhatsAppBroadcastRecipient::factory()->create([
+            'whatsapp_broadcast_id' => $broadcast->id,
+            'member_id' => $member->id,
+            'phone_number' => self::RECIPIENT_PHONE,
+            'status' => WhatsAppBroadcastRecipientStatusEnum::SENT,
+            'twilio_message_sid' => $messageId,
+            'sent_at' => $sentAt,
+            'delivered_at' => null,
+        ]);
+
+        $usageLog = WhatsAppUsageLog::query()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'twilio_message_sid' => $messageId,
+            'recipient' => self::RECIPIENT_PHONE,
+            'credits_used' => 1,
+            'twilio_cost' => 0,
+            'status' => WhatsAppUsageLogStatusEnum::SENT,
+            'sent_at' => $sentAt,
+            'delivered_at' => null,
+        ]);
+
+        return ['usageLog' => $usageLog, 'recipient' => $recipient];
+    }
+}

@@ -172,6 +172,19 @@ class WhatsAppBroadcast extends Model
     // Helper Methods
     // =========================
 
+    /**
+     * Id subquery for broadcasts owned by one gym, shared by tenant-scoped
+     * recipient joins and drill-down queries.
+     *
+     * @return Builder<static>
+     */
+    public static function tenantScopedIdSubquery(int $gymId): Builder
+    {
+        return static::query()
+            ->select('id')
+            ->where('gym_id', $gymId);
+    }
+
     public function isDraft(): bool
     {
         return $this->status === WhatsAppBroadcastStatusEnum::DRAFT;
