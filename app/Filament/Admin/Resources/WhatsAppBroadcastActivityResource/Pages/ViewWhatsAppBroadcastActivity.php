@@ -34,7 +34,7 @@ class ViewWhatsAppBroadcastActivity extends ViewRecord
 
         return [
             Action::make('otherSends')
-                ->label('Other sends')
+                ->label('Other Sends')
                 ->icon('heroicon-o-list-bullet')
                 ->url($tenant === null ? null : MessageActivity::getUrl([], true, 'admin', $tenant)),
         ];

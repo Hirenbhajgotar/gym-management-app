@@ -355,9 +355,17 @@ class MetaMessagingService implements MessagingInterface
 
         $responseData = $response['data'] ?? null;
         $entries = is_array($responseData) ? ($responseData['data'] ?? null) : null;
-        $event = $this->latestMessageHistoryEvent(is_array($entries) ? $entries : [], $messageId);
+        $selection = $this->selectLatestMessageHistoryEvent(is_array($entries) ? $entries : [], $messageId);
+        $event = $selection['latest'];
 
         if ($event === null) {
+            if ($selection['matched']) {
+                return [
+                    'success' => true,
+                    'status' => '',
+                ];
+            }
+
             return [
                 'success' => false,
                 'status' => 404,
@@ -399,12 +407,13 @@ class MetaMessagingService implements MessagingInterface
 
     /**
      * @param  array<int|string, mixed>  $entries
-     * @return array<string, mixed>|null
+     * @return array{matched: bool, latest: array<string, mixed>|null}
      */
-    private function latestMessageHistoryEvent(array $entries, string $messageId): ?array
+    private function selectLatestMessageHistoryEvent(array $entries, string $messageId): array
     {
         $latest = null;
         $latestRank = PHP_INT_MIN;
+        $matched = false;
 
         foreach ($entries as $entry) {
             if (! is_array($entry)) {
@@ -416,6 +425,8 @@ class MetaMessagingService implements MessagingInterface
             if (is_string($entryMessageId) && trim($entryMessageId) !== '' && $entryMessageId !== $messageId) {
                 continue;
             }
+
+            $matched = true;
 
             $events = $entry['events'] ?? null;
             $rows = is_array($events) && is_array($events['data'] ?? null) ? $events['data'] : [];
@@ -440,13 +451,15 @@ class MetaMessagingService implements MessagingInterface
             }
         }
 
-        return $latest;
+        return ['matched' => $matched, 'latest' => $latest];
     }
 
     private function parseHistoryTimestamp(mixed $value): ?int
     {
-        if (is_numeric($value) && (int) $value > 0) {
-            return (int) $value;
+        if (is_numeric($value)) {
+            $timestamp = (int) $value;
+
+            return $timestamp > 0 ? $timestamp : null;
         }
 
         if (is_string($value) && trim($value) !== '') {

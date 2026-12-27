@@ -107,7 +107,13 @@ class WhatsAppBroadcastActivityResource extends BaseResource
         $tenant = Filament::getTenant();
 
         return $table
-            ->defaultSort('started_at', 'desc')
+            ->defaultSort(static function (Builder $query, string $direction): Builder {
+                $sortDirection = $direction === 'desc' ? 'desc' : 'asc';
+
+                return $query
+                    ->orderByRaw("COALESCE(whatsapp_broadcasts.started_at, whatsapp_broadcasts.created_at) {$sortDirection}")
+                    ->orderBy('whatsapp_broadcasts.id', $sortDirection);
+            }, 'desc')
             ->defaultPaginationPageOption(10)
             ->paginated([10, 25, 50])
             ->columns([

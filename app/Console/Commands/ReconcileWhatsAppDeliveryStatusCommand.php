@@ -254,7 +254,7 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
 
             if ($providerStatus === null) {
                 $skipped++;
-                $this->logSkipped($usageLog, $messageId, null, 'unknown_message_id');
+                $this->logSkipped($usageLog, $messageId, null, 'blank_provider_status');
 
                 continue;
             }
@@ -347,8 +347,14 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
             }
 
             try {
-                if (is_numeric($value) && (int) $value > 0) {
-                    return Carbon::createFromTimestamp((int) $value);
+                if (is_numeric($value)) {
+                    $timestamp = (int) $value;
+
+                    if ($timestamp <= 0) {
+                        continue;
+                    }
+
+                    return Carbon::createFromTimestamp($timestamp);
                 }
 
                 if (is_string($value) && trim($value) !== '') {

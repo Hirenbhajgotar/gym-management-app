@@ -311,12 +311,109 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
 
         $skipped = $this->skippedDiagnostics($records);
         $this->assertCount(1, $skipped);
+        $this->assertSame('blank_provider_status', $skipped[0]['context']['reason'] ?? null);
         $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
         $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertStringContainsString('*', (string) ($skipped[0]['context']['message_id'] ?? ''));
         $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
             $messageId,
             self::RECIPIENT_PHONE,
         ]);
+    }
+
+    #[Test]
+    public function it_skips_message_history_entries_for_another_message_id_as_unknown_message_id(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $messageId = 'wamid.reconcile.requested01';
+        $otherMessageId = 'wamid.reconcile.other00001';
+        ['usageLog' => $usageLog] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake(function () use ($otherMessageId) {
+            return Http::response($this->messageHistoryResponse($otherMessageId, [
+                ['delivery_status' => 'DELIVERED', 'timestamp' => '1767225600'],
+            ]), 200);
+        });
+
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->fresh()->status);
+        Queue::assertNothingPushed();
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('unknown_message_id', $skipped[0]['context']['reason'] ?? null);
+        $this->assertSame(404, $skipped[0]['context']['status_code'] ?? null);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertStringContainsString('*', (string) ($skipped[0]['context']['message_id'] ?? ''));
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            $otherMessageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    #[Test]
+    public function it_ignores_zero_and_negative_provider_timestamps_and_falls_back_to_processing_time(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-27 12:00:00'));
+
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        $negativeTimestampId = 'wamid.reconcile.negativets1';
+        $zeroTimestampId = 'wamid.reconcile.zerots00001';
+        ['usageLog' => $negativeLog, 'recipient' => $negativeRecipient] = $this->createSendScenario($gym, $negativeTimestampId);
+        ['usageLog' => $zeroLog, 'recipient' => $zeroRecipient] = $this->createSendScenario($gym, $zeroTimestampId);
+
+        Http::fake(function (ClientRequest $request) use ($negativeTimestampId, $zeroTimestampId) {
+            $messageId = (string) ($this->messageHistoryQuery($request)['message_id'] ?? '');
+
+            if ($messageId === $negativeTimestampId) {
+                return Http::response($this->messageHistoryResponse($messageId, [
+                    ['delivery_status' => 'DELIVERED', 'timestamp' => '-100'],
+                ]), 200);
+            }
+
+            if ($messageId === $zeroTimestampId) {
+                return Http::response($this->messageHistoryResponse($messageId, [
+                    ['delivery_status' => 'DELIVERED', 'timestamp' => '0'],
+                ]), 200);
+            }
+
+            return Http::response(['error' => ['message' => 'unexpected request']], 500);
+        });
+
+        Queue::fake();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 2')
+            ->expectsOutputToContain('Changed: 2')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 0')
+            ->assertSuccessful();
+
+        $processingTime = '2026-12-27 12:00:00';
+
+        $negativeLog->refresh();
+        $negativeRecipient->refresh();
+        $zeroLog->refresh();
+        $zeroRecipient->refresh();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $negativeLog->status);
+        $this->assertSame($processingTime, $negativeLog->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $negativeRecipient->status);
+        $this->assertSame($processingTime, $negativeRecipient->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $zeroLog->status);
+        $this->assertSame($processingTime, $zeroLog->delivered_at?->toDateTimeString());
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $zeroRecipient->status);
+        $this->assertSame($processingTime, $zeroRecipient->delivered_at?->toDateTimeString());
     }
 
     #[Test]
