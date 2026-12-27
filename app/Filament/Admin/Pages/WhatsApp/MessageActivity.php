@@ -220,16 +220,13 @@ class MessageActivity extends BasePage implements HasTable
                             return $query;
                         }
 
-                        $phone = GymMember::query()
-                            ->where('gym_id', $gymId)
-                            ->whereKey($memberId)
-                            ->value('phone');
-
-                        if (! is_string($phone) || $phone === '') {
-                            return $query->whereRaw('1 = 0');
-                        }
-
-                        return $query->where('whatsapp_usage_logs.recipient', $phone);
+                        return $query->whereIn(
+                            'whatsapp_usage_logs.recipient',
+                            GymMember::query()
+                                ->where('gym_id', $gymId)
+                                ->whereKey($memberId)
+                                ->select('phone'),
+                        );
                     }),
             ])
             ->actions([])
@@ -251,8 +248,14 @@ class MessageActivity extends BasePage implements HasTable
             ->where('whatsapp_usage_logs.gym_id', $gymId)
             ->whereNull('recipient.id')
             ->select('whatsapp_usage_logs.*')
-            ->selectRaw('NULL as member_name')
-            ->selectRaw('whatsapp_usage_logs.recipient as member_phone');
+            ->selectRaw('whatsapp_usage_logs.recipient as member_phone')
+            ->addSelect([
+                'member_name' => GymMember::query()
+                    ->select('name')
+                    ->whereColumn('gym_members.phone', 'whatsapp_usage_logs.recipient')
+                    ->where('gym_members.gym_id', $gymId)
+                    ->limit(1),
+            ]);
     }
 
     private function getTenantGymId(): ?int

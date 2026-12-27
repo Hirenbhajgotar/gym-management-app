@@ -76,11 +76,11 @@ interface MessagingInterface
      * @param  string  $messageId  Message SID or ID
      * @return array{
      *     success: bool,
-     *     status?: string,
-     *     delivered_at?: ?string,
-     *     read_at?: ?string,
+     *     status?: int|string|null,
+     *     timestamp?: string,
+     *     error_message?: string,
      *     error?: string,
-     *     data?: array<array-key, mixed>
+     *     data?: array<string, mixed>|null
      * }
      */
     public function getMessageStatus(string $messageId): array;

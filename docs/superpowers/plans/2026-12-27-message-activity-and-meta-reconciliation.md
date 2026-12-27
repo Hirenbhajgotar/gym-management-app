@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the overlapping Message Activity pages with a one-row-per-broadcast Filament Resource plus a dedicated recipient drill-down and an "Other sends" surface, make filter options lazy, and fix Meta reconciliation to use Meta's supported Message History API.
+**Goal:** Replace the overlapping Message Activity pages with a one-row-per-broadcast Filament Resource plus a dedicated recipient drill-down and an "Other Sends" surface, make filter options lazy, and fix Meta reconciliation to use Meta's supported Message History API.
 
 **Architecture:** Tenant-scoped read-only Filament admin surfaces backed by `WhatsAppBroadcast` (broadcast runs), `WhatsAppBroadcastRecipient` (recipient drill-down), and `WhatsAppUsageLog` (non-broadcast sends); all delivery-state writes still go through `DeliveryStatusIngestion`. Meta reconciliation resolves the tenant's `phone_number_id` via `MetaContext` and queries `/{phone_number_id}/message_history`.
 
@@ -24,8 +24,8 @@
 ## Review Focus
 
 - **5-year-old gym with tens of thousands of members/broadcasts:** filter dropdowns must issue bounded search-time queries only — Task 2 asserts no eager `pluck()->all()` / `preload()` and query counts stay constant when data grows.
-- **Cross-tenant crafted ids:** Resource records, recipient drill-down, and Other sends must exclude another gym's data — Task 1 and Task 2 assert 404/empty for a foreign broadcast id.
-- **Non-broadcast sends disappearing after the Resource switch:** Task 2 asserts an unlinked usage-log row appears exactly once in Other sends and never in the broadcast list.
+- **Cross-tenant crafted ids:** Resource records, recipient drill-down, and Other Sends must exclude another gym's data — Task 1 and Task 2 assert 404/empty for a foreign broadcast id.
+- **Non-broadcast sends disappearing after the Resource switch:** Task 2 asserts an unlinked usage-log row appears exactly once in Other Sends and never in the broadcast list.
 - **Meta `GET /{wamid}` 400 (#100 subcode 33) repeating:** Task 3 asserts the provider calls `/{phone_number_id}/message_history` with `message_id` and maps `DELIVERED` events (with event timestamp) into both persisted rows via `DeliveryStatusIngestion`.
 - **Permissions discoverable by `permissions:sync`:** Task 1 asserts the new Resource permissions are granted to active owner/manager/receptionist and denied to trainer.
 

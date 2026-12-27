@@ -788,6 +788,259 @@ class MetaMessagingServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_normalizes_error_to_failed_and_masks_the_failed_event_description(): void
+    {
+        $phoneNumberId = '1163624323508414';
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+        $recipientPhone = '+919876543210';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    [
+                                        'delivery_status' => 'ERROR',
+                                        'timestamp' => '1767225600',
+                                        'error_description' => "Delivery failed for {$messageId} to {$recipientPhone}",
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock, $phoneNumberId);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('failed', $result['status'] ?? null);
+        $this->assertSame('1767225600', $result['timestamp'] ?? null);
+        $this->assertIsString($result['error_message'] ?? null);
+        $this->assertStringNotContainsString($messageId, (string) $result['error_message']);
+        $this->assertStringNotContainsString($recipientPhone, (string) $result['error_message']);
+        $this->assertStringContainsString('[PII_MASKED]', (string) $result['error_message']);
+        $this->assertStringContainsString('[PHONE_MASKED]', (string) $result['error_message']);
+    }
+
+    #[Test]
+    public function it_breaks_equal_timestamp_ties_in_favour_of_the_later_event(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTly';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'SENT', 'timestamp' => '1767225600'],
+                                    ['delivery_status' => 'DELIVERED', 'timestamp' => '1767225600'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('delivered', $result['status'] ?? null);
+    }
+
+    #[Test]
+    public function it_accepts_iso_event_timestamps_when_selecting_the_latest_event(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'DELIVERED', 'timestamp' => '2026-12-20T10:15:30+00:00'],
+                                    ['delivery_status' => 'SENT', 'timestamp' => '2026-12-20T10:14:30+00:00'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('delivered', $result['status'] ?? null);
+        $this->assertSame('2026-12-20T10:15:30+00:00', $result['timestamp'] ?? null);
+    }
+
+    #[Test]
+    public function it_skips_message_history_entries_for_other_message_ids(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'SENT', 'timestamp' => '1767225500'],
+                                ],
+                            ],
+                        ],
+                        [
+                            'message_id' => 'wamid.some-other-message',
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'DELIVERED', 'timestamp' => '1767225600'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('sent', $result['status'] ?? null);
+        $this->assertSame('1767225500', $result['timestamp'] ?? null);
+    }
+
+    #[Test]
+    public function it_returns_not_found_when_no_message_history_entry_matches(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => 'wamid.some-other-message',
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'DELIVERED', 'timestamp' => '1767225600'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(404, $result['status'] ?? null);
+        $this->assertSame('Message not found in Meta message history', $result['error'] ?? null);
+    }
+
+    #[Test]
+    public function it_returns_a_blank_status_when_a_matching_entry_has_no_usable_delivery_status(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => '   ', 'timestamp' => '1767225600'],
+                                    ['timestamp' => '1767225600'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertArrayHasKey('status', $result);
+        $this->assertSame('', $result['status']);
+        $this->assertArrayNotHasKey('error', $result);
+    }
+
+    #[Test]
+    public function it_treats_non_positive_numeric_event_timestamps_as_missing(): void
+    {
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    ['delivery_status' => 'DELIVERED', 'timestamp' => '-100'],
+                                    ['delivery_status' => 'SENT'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $service = $this->metaServiceWithMessageHistoryPhoneNumber($apiMock);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('sent', $result['status'] ?? null);
+    }
+
+    #[Test]
     public function it_normalizes_bare_en_to_default_meta_locale_on_send_template_message(): void
     {
         $gym = Gym::factory()->create();
@@ -926,6 +1179,36 @@ class MetaMessagingServiceTest extends TestCase
         $result = $service->sendTemplateMessage('+919876543210', 'spanish_template');
 
         $this->assertTrue($result['success']);
+    }
+
+    private function metaServiceWithMessageHistoryPhoneNumber(
+        MetaApiClient $apiMock,
+        string $phoneNumberId = '1163624323508414',
+    ): MetaMessagingService {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gymId,
+            'waba_id' => '1057724660050086',
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+        ]);
+
+        WhatsAppPhoneNumber::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => '+918469290865',
+            'country_code' => 'IN',
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ]);
+
+        $context = new MetaContext($gymId);
+        $credits = new WhatsAppCreditService($gymId);
+
+        return new MetaMessagingService($context, $apiMock, $credits);
     }
 
     /**

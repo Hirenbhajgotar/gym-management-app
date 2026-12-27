@@ -44,14 +44,14 @@ Gym staff need a trustworthy delivery-history surface that matches how broadcast
 - Model `WhatsAppBroadcast`; navigation group `WhatsApp`, label `Message Activity`, sort 7.
 - `getPermissionSlug(): 'message_activity'` so permissions are `view_any_message_activity` / `view_message_activity`; a migration creates and grants them to active owners, managers, and receptionists (and global super-admin) alongside the existing `page_message_activity` grant.
 - List page: tenant-scoped `where('gym_id', $gymId)`, paginated (10/25/50), default sort `started_at desc` (fallback `created_at desc`), search on title, status filter and started-date range filter.
-- Columns: title (links to the recipients page), status badge, scheduled/started/completed times, target/sent/failed counts, credits used, skip reason, and a header/link action to the read-only "Other sends" page.
+- Columns: title (links to the recipients page), status badge, scheduled/started/completed times, target/sent/failed counts, credits used, skip reason, and a header/link action to the read-only "Other Sends" page.
 - View page (read-only) for broadcast details, including a link to the recipient list; no create/edit/delete actions (`canCreate()`, `canEdit()`, `canDelete()` all false).
 
 ### 2. Broadcast recipients page (read-only drill-down)
 - Keep `MessageActivityBroadcast` at `/message-activity/{broadcast}` as the dedicated recipient page, now reachable from the Resource row and Resource View page, with a back link to the Resource list.
 - Verifies broadcast belongs to the authenticated tenant (`abort(404)` otherwise), shares `view_message_activity` permission, lists all `WhatsAppBroadcastRecipient` rows of that run with member name, phone, status, sent/delivered times, failure reason, and provider message id; status filter, search, pagination; no actions.
 
-### 3. Other sends page (read-only)
+### 3. Other Sends page (read-only)
 - Repurpose `MessageActivity` (or a sibling page) as "Other Sends" under the same permission, showing only usage-log rows whose `twilio_message_sid` does not match any tenant-scoped broadcast recipient (anti-join on left join where recipient id is null), plus failed/unlinked rows with `—` broadcast attribution. Same columns/filters as today minus broadcast-run filter. No duplicate of broadcast runs.
 
 ### 4. Lazy filter options (issue 2)

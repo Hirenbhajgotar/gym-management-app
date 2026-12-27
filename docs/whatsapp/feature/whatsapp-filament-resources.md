@@ -70,17 +70,18 @@ Read-only delivery-history resource in the `WhatsApp` navigation group (navigati
 
 **List page (`ListWhatsAppBroadcastActivities`):**
 
+- Page title is **Message Activity**, matching the navigation label and breadcrumb.
 - Query is tenant-scoped (`whatsapp_broadcasts.gym_id` equals the current tenant's gym) and returns one row per broadcast run.
 - **Columns:** broadcast run title (searchable, sortable, bold, limited to 40 characters, links to the recipients drill-down page); run status badge (`WhatsAppBroadcastStatusEnum`, sortable); scheduled, started and completed timestamps (sortable, placeholder `—`); targeted count (`target_count`, numeric); sent count (`sent_count`, numeric); failed count (`failed_count`, numeric, danger color when greater than zero); credits used (numeric); skip reason (toggleable, limited to 50 characters with full-message tooltip, warning color, placeholder `—`); and a **Details** column with a **View** link to the resource's View page.
 - **Filters:** run status select (`WhatsAppBroadcastStatusEnum`) and a started date range (`from` and `until` on `started_at`).
 - **Search:** broadcast run title.
-- **Sorting and pagination:** default sort is `started_at` descending; page sizes are 10 (default), 25 and 50.
-- **Actions:** no row actions or bulk actions. The only header action is **Other sends**, linking to the read-only Other Sends page. Create, edit, delete and delete-any are disabled. Empty state reads "No broadcast activity yet".
+- **Sorting and pagination:** default sort orders by `COALESCE(whatsapp_broadcasts.started_at, whatsapp_broadcasts.created_at)` descending with a secondary `whatsapp_broadcasts.id` descending tie-breaker, so scheduled, skipped and draft runs without a `started_at` stay in date order instead of sinking to the last page; page sizes are 10 (default), 25 and 50.
+- **Actions:** no row actions or bulk actions. The only header action is **Other Sends**, linking to the read-only Other Sends page. Create, edit, delete and delete-any are disabled. Empty state reads "No broadcast activity yet".
 
 **View page (`ViewWhatsAppBroadcastActivity`):**
 
 - Read-only infolist for one broadcast run with three sections: **Broadcast run** (title linking to the recipients drill-down, run status, scheduled/started/completed timestamps, skip reason), **Outcome** (targeted, sent, failed, credits used) and **Recipients** (a **View broadcast recipients** link to the drill-down).
-- No edit or delete actions. The header action is **Other sends**, linking to the read-only Other Sends page.
+- No edit or delete actions. The header action is **Other Sends**, linking to the read-only Other Sends page.
 
 ---
 
@@ -124,7 +125,7 @@ Read-only broadcast recipient drill-down reached from the Message Activity resou
 **File:** `app/Filament/Admin/Pages/WhatsApp/MessageActivity.php`
 **View:** `resources/views/filament/tenant/pages/message-activity.blade.php`
 
-Read-only companion page in the `WhatsApp` navigation group (label and title **Other Sends**, icon `heroicon-o-list-bullet`, navigation sort 7) that is hidden from the sidebar (`$shouldRegisterNavigation = false`). It is reached from the **Other sends** header action on the Message Activity resource list and view pages; a **Back to Message Activity** link at the top returns to the resource list. Its subheading describes it as a read-only log of non-broadcast WhatsApp sends with no matching broadcast recipient.
+Read-only companion page in the `WhatsApp` navigation group (label and title **Other Sends**, icon `heroicon-o-list-bullet`, navigation sort 7) that is hidden from the sidebar (`$shouldRegisterNavigation = false`). It is reached from the **Other Sends** header action on the Message Activity resource list and view pages; a **Back to Message Activity** link at the top returns to the resource list. Its subheading describes it as a read-only log of non-broadcast WhatsApp sends with no matching broadcast recipient.
 
 **Permission:**
 
@@ -144,13 +145,13 @@ Read-only companion page in the `WhatsApp` navigation group (label and title **O
 - Anti-join to `whatsapp_broadcast_recipients` (alias `recipient`) on `recipient.twilio_message_sid = whatsapp_usage_logs.twilio_message_sid`, restricted to recipients whose broadcast belongs to the current tenant's gym via `WhatsAppBroadcast::tenantScopedIdSubquery($gymId)`, with `WHERE recipient.id IS NULL`.
 - `twilio_message_sid` is the provider message id column (Meta message id or Twilio message SID); the join is on the provider message id, not on timestamps or templates.
 - Only usage-log rows with no matching tenant broadcast recipient appear. Broadcast-linked rows are owned by the Message Activity resource (no duplicate rows and no broadcast run column on this page), while rows without a provider id and failed rows with no recipient match remain visible. A recipient row from another gym reusing the same provider id cannot hide this gym's row.
-- Selected columns are the usage-log columns plus `NULL as member_name` and `whatsapp_usage_logs.recipient as member_phone`; no member or broadcast joins are performed.
+- The usage-log columns are selected plus `whatsapp_usage_logs.recipient as member_phone` and a gym-scoped scalar subquery resolving `member_name` from `gym_members` where `gym_members.gym_id` equals the tenant and `gym_members.phone` equals the usage-log recipient. Phone matches are unique per gym; a recipient with no matching current-gym member renders the `—` placeholder, and a member from another gym cannot supply a name.
 
 **Table columns:**
 
 | Column | Notes |
 |---|---|
-| Member | Always shows placeholder `—` (Other Sends rows have no member join); searchable by usage-log recipient or by a current-gym member whose phone matches the usage-log recipient and whose name or email matches the search |
+| Member | Gym-scoped member display name resolved by matching the usage-log recipient phone; placeholder `—` when no current-gym member matches; searchable by usage-log recipient or by a current-gym member whose phone matches the usage-log recipient and whose name or email matches the search |
 | Phone | Usage-log recipient; copyable; placeholder `—`; searchable |
 | Delivery status | Badge from `WhatsAppUsageLogStatusEnum` (`queued`, `sending`, `sent`, `delivered`, `failed`, `undelivered`; a read receipt is recorded as `delivered`) |
 | Sent | Sent timestamp, sortable, placeholder `—` |
@@ -163,7 +164,7 @@ Read-only companion page in the `WhatsApp` navigation group (label and title **O
 
 - Delivery status select (`WhatsAppUsageLogStatusEnum`).
 - Sent date range (`from` and `until` on `sent_at`).
-- Member select (lazy, gym-scoped and bounded): no `preload()`, no eager `pluck()->all()`, `getOptions()` returns no preloaded options and the options limit is 25. `getSearchResultsUsing()` queries the current gym's `gym_members` matching name, email or phone with `like`, ordered by name and limited to 25; `getOptionLabelUsing()` performs a single gym-scoped lookup for the selected id; the filter resolves the selected member's phone gym-scoped and matches `whatsapp_usage_logs.recipient` (an unknown or foreign member matches no rows).
+- Member select (lazy, gym-scoped and bounded): options are not preloaded; search queries are gym-scoped and capped at 25. `getSearchResultsUsing()` queries the current gym's `gym_members` matching name, email or phone with `like`, ordered by name and limited to 25; `getOptionLabelUsing()` performs a single gym-scoped lookup for the selected id; the filter applies a gym-scoped `whereIn('whatsapp_usage_logs.recipient', gym_members.phone subquery)` so an unknown or foreign member id returns zero rows without a separate PHP lookup.
 - No broadcast run filter is exposed; broadcast runs live in the Message Activity resource.
 
 **Search:** member (as described above), phone (usage-log recipient) and provider message id.
