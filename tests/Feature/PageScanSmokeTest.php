@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Admin\Clusters\Reports\Pages\MemberReports;
-use App\Filament\Admin\Pages\WhatsApp\MessageActivity;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
 use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
 use App\Filament\Admin\Resources\GymMemberResource\Pages\EditGymMember;
@@ -408,13 +407,6 @@ class PageScanSmokeTest extends TestCase
             ],
             ViewBroadcastSeries::class => [
                 'url' => ViewBroadcastSeries::getUrl([$series], true, 'admin', $this->gym),
-                'panel' => 'admin',
-                'tenant' => $this->gym,
-                'userId' => $this->ownerUser->id,
-                'kind' => 'filament',
-            ],
-            MessageActivity::class => [
-                'url' => MessageActivity::getUrl([], true, 'admin', $this->gym),
                 'panel' => 'admin',
                 'tenant' => $this->gym,
                 'userId' => $this->ownerUser->id,

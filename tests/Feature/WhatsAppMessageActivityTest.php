@@ -588,6 +588,7 @@ final class WhatsAppMessageActivityTest extends TestCase
 
         $this->assertSame('WhatsApp', MessageActivity::getNavigationGroup());
         $this->assertSame('Other Sends', MessageActivity::getNavigationLabel());
+        $this->assertFalse(MessageActivity::shouldRegisterNavigation());
 
         foreach ([
             DefaultRole::GYM_OWNER->value,
@@ -1107,17 +1108,22 @@ final class WhatsAppMessageActivityTest extends TestCase
 
         $recipientUrl = MessageActivityBroadcast::getUrl(['broadcast' => $completed->id], true, 'admin', $gym);
         $viewUrl = WhatsAppBroadcastActivityResource::getUrl('view', ['record' => $completed->id], true, 'admin', $gym);
+        $otherSendsUrl = MessageActivity::getUrl([], true, 'admin', $gym);
 
         $component->assertSeeText('Alpha Broadcast Run')
             ->assertSeeText('Beta Skipped Run')
             ->assertSeeText('Completed')
             ->assertSeeText('Skipped')
             ->assertSeeText(BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED->value)
+            ->assertSeeText('Other sends')
             ->assertSee($recipientUrl, false)
-            ->assertSee($viewUrl, false);
+            ->assertSee($viewUrl, false)
+            ->assertSee($otherSendsUrl, false);
 
         $this->get(WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $gym))
             ->assertOk()
+            ->assertSeeText('Other sends')
+            ->assertSee($otherSendsUrl, false)
             ->assertSee($recipientUrl, false)
             ->assertSee($viewUrl, false);
 
@@ -1125,6 +1131,8 @@ final class WhatsAppMessageActivityTest extends TestCase
             ->assertOk()
             ->assertSeeText('Alpha Broadcast Run')
             ->assertSeeText('Completed')
+            ->assertSeeText('Other sends')
+            ->assertSee($otherSendsUrl, false)
             ->assertSee($recipientUrl, false);
     }
 
@@ -1171,13 +1179,24 @@ final class WhatsAppMessageActivityTest extends TestCase
         $this->assertFalse(WhatsAppBroadcastActivityResource::canDelete($broadcast));
         $this->assertFalse(WhatsAppBroadcastActivityResource::canDeleteAny());
 
+        $otherSendsUrl = MessageActivity::getUrl([], true, 'admin', $gym);
+
         $list = Livewire::test(ListWhatsAppBroadcastActivities::class)->assertSuccessful();
         $table = $list->instance()->getTable();
 
         $this->assertSame([], $table->getActions());
         $this->assertSame([], $table->getBulkActions());
         $this->assertSame([], $table->getHeaderActions());
-        $list->assertDontSeeText('New message activity')
+
+        $getListHeaderActions = new ReflectionMethod($list->instance(), 'getHeaderActions');
+        $getListHeaderActions->setAccessible(true);
+        $listHeaderActions = $getListHeaderActions->invoke($list->instance());
+        $this->assertCount(1, $listHeaderActions);
+        $this->assertSame('otherSends', $listHeaderActions[0]->getName());
+        $this->assertSame($otherSendsUrl, $listHeaderActions[0]->getUrl());
+        $list->assertSeeText('Other sends')
+            ->assertSee($otherSendsUrl, false)
+            ->assertDontSeeText('New message activity')
             ->assertDontSeeText('Resend')
             ->assertDontSeeText('Refresh delivery status');
 
@@ -1186,8 +1205,13 @@ final class WhatsAppMessageActivityTest extends TestCase
 
         $getHeaderActions = new ReflectionMethod($view->instance(), 'getHeaderActions');
         $getHeaderActions->setAccessible(true);
-        $this->assertSame([], $getHeaderActions->invoke($view->instance()));
-        $view->assertDontSeeText('Edit')
+        $viewHeaderActions = $getHeaderActions->invoke($view->instance());
+        $this->assertCount(1, $viewHeaderActions);
+        $this->assertSame('otherSends', $viewHeaderActions[0]->getName());
+        $this->assertSame($otherSendsUrl, $viewHeaderActions[0]->getUrl());
+        $view->assertSeeText('Other sends')
+            ->assertSee($otherSendsUrl, false)
+            ->assertDontSeeText('Edit')
             ->assertDontSeeText('Delete')
             ->assertDontSeeText('Resend')
             ->assertDontSeeText('Refresh delivery status');

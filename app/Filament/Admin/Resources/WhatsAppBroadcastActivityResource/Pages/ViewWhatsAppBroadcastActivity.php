@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource\Pages;
 
 use App\Enums\WhatsAppBroadcastStatusEnum;
+use App\Filament\Admin\Pages\WhatsApp\MessageActivity;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
 use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource;
 use App\Models\WhatsAppBroadcast;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Infolists\Components\Grid;
 use Filament\Infolists\Components\Section;
@@ -24,11 +26,18 @@ class ViewWhatsAppBroadcastActivity extends ViewRecord
     protected static string $resource = WhatsAppBroadcastActivityResource::class;
 
     /**
-     * @return array<int, mixed>
+     * @return array<int, Action>
      */
     protected function getHeaderActions(): array
     {
-        return [];
+        $tenant = Filament::getTenant();
+
+        return [
+            Action::make('otherSends')
+                ->label('Other sends')
+                ->icon('heroicon-o-list-bullet')
+                ->url($tenant === null ? null : MessageActivity::getUrl([], true, 'admin', $tenant)),
+        ];
     }
 
     public function infolist(Infolist $infolist): Infolist
