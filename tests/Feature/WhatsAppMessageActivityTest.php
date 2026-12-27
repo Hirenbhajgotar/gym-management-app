@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\BroadcastRunSkipReasonEnum;
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Enums\WhatsAppBroadcastStatusEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivity;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource\Pages\ListWhatsAppBroadcastActivities;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource\Pages\ViewWhatsAppBroadcastActivity;
 use App\Filament\Admin\Resources\WhatsAppUsageLogResource;
 use App\Models\Gym;
 use App\Models\GymMember;
@@ -23,6 +28,7 @@ use App\Services\RolesAndPermissionsService;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionMethod;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -835,6 +841,239 @@ final class WhatsAppMessageActivityTest extends TestCase
             ->assertDontSeeText('Send again')
             ->assertDontSeeText('Retry')
             ->assertDontSeeText('Delete')
+            ->assertDontSeeText('Refresh delivery status');
+    }
+
+    #[Test]
+    public function broadcast_activity_permission_migration_grants_view_abilities_to_tenant_staff_roles(): void
+    {
+        $gym = Gym::factory()->create();
+
+        $globalSuperAdmin = Role::query()->firstOrCreate([
+            'name' => DefaultRole::SUPER_ADMIN->value,
+            'guard_name' => 'web',
+        ]);
+
+        $tenantRoles = [];
+        foreach ([
+            DefaultRole::GYM_OWNER->value,
+            DefaultRole::MANAGER->value,
+            DefaultRole::RECEPTIONIST->value,
+            DefaultRole::TRAINER->value,
+        ] as $name) {
+            $tenantRoles[$name] = Role::query()->firstOrCreate([
+                'name' => $name,
+                'guard_name' => 'web',
+                'gym_id' => $gym->id,
+            ]);
+        }
+
+        $migrationPath = database_path('migrations/2026_12_27_000000_create_message_activity_resource_permissions.php');
+        $this->assertFileExists($migrationPath);
+
+        $migration = require $migrationPath;
+        $migration->up();
+
+        foreach ([
+            'view_any_message_activity' => 'View Any Message Activity',
+            'view_message_activity' => 'View Message Activity',
+        ] as $name => $displayName) {
+            $permission = Permission::query()
+                ->where('name', $name)
+                ->where('guard_name', 'web')
+                ->first();
+
+            $this->assertNotNull($permission);
+            $this->assertSame($displayName, $permission->display_name);
+            $this->assertSame('communication', $permission->category?->value);
+
+            foreach ([
+                $globalSuperAdmin,
+                $tenantRoles[DefaultRole::GYM_OWNER->value],
+                $tenantRoles[DefaultRole::MANAGER->value],
+                $tenantRoles[DefaultRole::RECEPTIONIST->value],
+            ] as $role) {
+                $this->assertDatabaseHas('role_has_permissions', [
+                    'permission_id' => $permission->id,
+                    'role_id' => $role->id,
+                ]);
+            }
+
+            $this->assertDatabaseMissing('role_has_permissions', [
+                'permission_id' => $permission->id,
+                'role_id' => $tenantRoles[DefaultRole::TRAINER->value]->id,
+            ]);
+        }
+
+        $this->assertSame('message_activity', (new WhatsAppBroadcastActivityResource())->getPermissionSlug());
+        $this->assertSame('WhatsApp', WhatsAppBroadcastActivityResource::getNavigationGroup());
+        $this->assertSame('Message Activity', WhatsAppBroadcastActivityResource::getNavigationLabel());
+
+        $discovered = resolve(RolesAndPermissionsService::class)->discoverFilamentPermissions();
+        $this->assertContains('view_any_message_activity', $discovered);
+        $this->assertContains('view_message_activity', $discovered);
+
+        $assignments = resolve(RolesAndPermissionsService::class)->getDiscoveredDefaultRoleAssignments();
+        foreach ([DefaultRole::MANAGER->value, DefaultRole::RECEPTIONIST->value] as $roleName) {
+            $this->assertContains('view_any_message_activity', $assignments[$roleName] ?? []);
+            $this->assertContains('view_message_activity', $assignments[$roleName] ?? []);
+        }
+        $this->assertNotContains('view_any_message_activity', $assignments[DefaultRole::TRAINER->value] ?? []);
+    }
+
+    #[Test]
+    public function broadcast_activity_resource_lists_one_row_per_broadcast_with_outcome_and_recipient_links(): void
+    {
+        $gym = Gym::factory()->create();
+        $owner = $this->createTenantUser($gym, DefaultRole::GYM_OWNER->value);
+        (require database_path('migrations/2026_12_27_000000_create_message_activity_resource_permissions.php'))->up();
+        $this->authenticateInTenant($gym, $owner);
+
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $gym->id]);
+        $completed = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'title' => 'Alpha Broadcast Run',
+            'status' => WhatsAppBroadcastStatusEnum::COMPLETED,
+            'scheduled_at' => '2026-12-20 09:00:00',
+            'started_at' => '2026-12-20 09:05:00',
+            'completed_at' => '2026-12-20 09:10:00',
+            'target_count' => 3,
+            'sent_count' => 2,
+            'failed_count' => 1,
+            'credits_used' => 2,
+            'skip_reason' => null,
+        ]);
+        $skipped = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $gym->id,
+            'whatsapp_template_id' => $template->id,
+            'title' => 'Beta Skipped Run',
+            'status' => WhatsAppBroadcastStatusEnum::SKIPPED,
+            'scheduled_at' => '2026-12-21 10:00:00',
+            'started_at' => '2026-12-21 10:01:00',
+            'completed_at' => '2026-12-21 10:01:00',
+            'target_count' => 4,
+            'sent_count' => 0,
+            'failed_count' => 0,
+            'credits_used' => 0,
+            'skip_reason' => BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED->value,
+        ]);
+
+        foreach (range(1, 3) as $index) {
+            WhatsAppBroadcastRecipient::factory()->create([
+                'whatsapp_broadcast_id' => $completed->id,
+                'member_name' => 'Broadcast Recipient ' . $index,
+                'phone_number' => '+155560000' . $index,
+                'status' => WhatsAppBroadcastRecipientStatusEnum::DELIVERED,
+            ]);
+        }
+
+        $component = Livewire::test(ListWhatsAppBroadcastActivities::class)->assertSuccessful();
+        $records = $component->instance()->getTableRecords();
+
+        $this->assertSame(2, $records->count());
+        $this->assertEqualsCanonicalizing([$completed->id, $skipped->id], $records->pluck('id')->all());
+
+        $recordById = $records->keyBy('id');
+        $this->assertSame('Alpha Broadcast Run', $recordById[$completed->id]->title);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::COMPLETED, $recordById[$completed->id]->status);
+        $this->assertSame('2026-12-20 09:00:00', $recordById[$completed->id]->scheduled_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-20 09:05:00', $recordById[$completed->id]->started_at?->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-20 09:10:00', $recordById[$completed->id]->completed_at?->format('Y-m-d H:i:s'));
+        $this->assertSame(3, $recordById[$completed->id]->target_count);
+        $this->assertSame(2, $recordById[$completed->id]->sent_count);
+        $this->assertSame(1, $recordById[$completed->id]->failed_count);
+        $this->assertSame(2, $recordById[$completed->id]->credits_used);
+        $this->assertNull($recordById[$completed->id]->skip_reason);
+
+        $this->assertSame(BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED->value, $recordById[$skipped->id]->skip_reason);
+        $this->assertSame(WhatsAppBroadcastStatusEnum::SKIPPED, $recordById[$skipped->id]->status);
+
+        $recipientUrl = MessageActivityBroadcast::getUrl(['broadcast' => $completed->id], true, 'admin', $gym);
+        $viewUrl = WhatsAppBroadcastActivityResource::getUrl('view', ['record' => $completed->id], true, 'admin', $gym);
+
+        $component->assertSeeText('Alpha Broadcast Run')
+            ->assertSeeText('Beta Skipped Run')
+            ->assertSeeText('Completed')
+            ->assertSeeText('Skipped')
+            ->assertSeeText(BroadcastRunSkipReasonEnum::DAILY_LIMIT_REACHED->value)
+            ->assertSee($recipientUrl, false)
+            ->assertSee($viewUrl, false);
+
+        $this->get(WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $gym))
+            ->assertOk()
+            ->assertSee($recipientUrl, false)
+            ->assertSee($viewUrl, false);
+
+        $this->get($viewUrl)
+            ->assertOk()
+            ->assertSeeText('Alpha Broadcast Run')
+            ->assertSeeText('Completed')
+            ->assertSee($recipientUrl, false);
+    }
+
+    #[Test]
+    public function broadcast_activity_resource_is_tenant_scoped_for_list_and_view(): void
+    {
+        $gymA = Gym::factory()->create(['slug' => 'broadcast-activity-a']);
+        $gymB = Gym::factory()->create(['slug' => 'broadcast-activity-b']);
+        $ownerA = $this->createTenantUser($gymA, DefaultRole::GYM_OWNER->value);
+        (require database_path('migrations/2026_12_27_000000_create_message_activity_resource_permissions.php'))->up();
+        $this->authenticateInTenant($gymA, $ownerA);
+
+        $broadcastA = $this->createBroadcast($gymA, 'Gym A Broadcast Activity');
+        $broadcastB = $this->createBroadcast($gymB, 'Gym B Private Broadcast');
+
+        $component = Livewire::test(ListWhatsAppBroadcastActivities::class)->assertSuccessful();
+        $this->assertSame([$broadcastA->id], $component->instance()->getTableRecords()->pluck('id')->all());
+
+        $listUrl = WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $gymA);
+        $this->get($listUrl)
+            ->assertOk()
+            ->assertSeeText('Gym A Broadcast Activity')
+            ->assertDontSeeText('Gym B Private Broadcast');
+
+        $crossTenantViewUrl = WhatsAppBroadcastActivityResource::getUrl('view', ['record' => $broadcastB->id], true, 'admin', $gymA);
+        $response = $this->get($crossTenantViewUrl);
+
+        $this->assertContains($response->status(), [403, 404]);
+        $response->assertDontSeeText('Gym B Private Broadcast');
+    }
+
+    #[Test]
+    public function broadcast_activity_resource_has_no_create_edit_or_delete_actions(): void
+    {
+        $gym = Gym::factory()->create();
+        $owner = $this->createTenantUser($gym, DefaultRole::GYM_OWNER->value);
+        (require database_path('migrations/2026_12_27_000000_create_message_activity_resource_permissions.php'))->up();
+        $this->authenticateInTenant($gym, $owner);
+
+        $broadcast = $this->createBroadcast($gym, 'Read Only Broadcast Activity');
+
+        $this->assertFalse(WhatsAppBroadcastActivityResource::canCreate());
+        $this->assertFalse(WhatsAppBroadcastActivityResource::canEdit($broadcast));
+        $this->assertFalse(WhatsAppBroadcastActivityResource::canDelete($broadcast));
+        $this->assertFalse(WhatsAppBroadcastActivityResource::canDeleteAny());
+
+        $list = Livewire::test(ListWhatsAppBroadcastActivities::class)->assertSuccessful();
+        $table = $list->instance()->getTable();
+
+        $this->assertSame([], $table->getActions());
+        $this->assertSame([], $table->getBulkActions());
+        $this->assertSame([], $table->getHeaderActions());
+        $list->assertDontSeeText('New message activity')
+            ->assertDontSeeText('Resend')
+            ->assertDontSeeText('Refresh delivery status');
+
+        $view = Livewire::test(ViewWhatsAppBroadcastActivity::class, ['record' => $broadcast->id])
+            ->assertSuccessful();
+
+        $getHeaderActions = new ReflectionMethod($view->instance(), 'getHeaderActions');
+        $getHeaderActions->setAccessible(true);
+        $this->assertSame([], $getHeaderActions->invoke($view->instance()));
+        $view->assertDontSeeText('Edit')
+            ->assertDontSeeText('Delete')
+            ->assertDontSeeText('Resend')
             ->assertDontSeeText('Refresh delivery status');
     }
 

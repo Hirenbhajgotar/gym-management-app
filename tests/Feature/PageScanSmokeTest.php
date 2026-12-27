@@ -8,6 +8,7 @@ use App\Filament\Admin\Clusters\Reports\Pages\MemberReports;
 use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
 use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
 use App\Filament\Admin\Resources\GymMemberResource\Pages\EditGymMember;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource\Pages\ViewWhatsAppBroadcastActivity;
 use App\Models\Blog;
 use App\Models\BroadcastSeries;
 use App\Models\CmsPage;
@@ -139,6 +140,8 @@ class PageScanSmokeTest extends TestCase
             'App\\Filament\\Admin\\Pages\\Dashboard',
             'App\\Filament\\Admin\\Pages\\WhatsApp\\MessageActivity',
             'App\\Filament\\Admin\\Pages\\WhatsApp\\MessageActivityBroadcast',
+            'App\\Filament\\Admin\\Resources\\WhatsAppBroadcastActivityResource\\Pages\\ListWhatsAppBroadcastActivities',
+            'App\\Filament\\Admin\\Resources\\WhatsAppBroadcastActivityResource\\Pages\\ViewWhatsAppBroadcastActivity',
             'App\\Filament\\Admin\\Pages\\Tenancy\\EditGymProfile',
             'App\\Filament\\Admin\\Pages\\Tenancy\\RegisterGym',
             'App\\Filament\\Staff\\Pages\\Dashboard',
@@ -411,6 +414,13 @@ class PageScanSmokeTest extends TestCase
             ],
             MessageActivityBroadcast::class => [
                 'url' => MessageActivityBroadcast::getUrl(['broadcast' => $broadcast->id], true, 'admin', $this->gym),
+                'panel' => 'admin',
+                'tenant' => $this->gym,
+                'userId' => $this->ownerUser->id,
+                'kind' => 'filament',
+            ],
+            ViewWhatsAppBroadcastActivity::class => [
+                'url' => ViewWhatsAppBroadcastActivity::getUrl(['record' => $broadcast->id], true, 'admin', $this->gym),
                 'panel' => 'admin',
                 'tenant' => $this->gym,
                 'userId' => $this->ownerUser->id,
