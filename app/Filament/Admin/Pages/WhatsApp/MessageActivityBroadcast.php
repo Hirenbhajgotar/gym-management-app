@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Pages\WhatsApp;
 
+use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource;
 use App\Filament\BasePages\BasePage;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
@@ -39,8 +41,8 @@ class MessageActivityBroadcast extends BasePage implements HasTable
     public string $backUrl = '';
 
     /**
-     * The drill-down shares the Message Activity permission instead of
-     * introducing a second read-only delivery-history permission.
+     * The drill-down shares the Message Activity resource's read-only view
+     * ability instead of introducing a second delivery-history permission.
      *
      * @return array<string, array<int, string>>
      */
@@ -49,9 +51,25 @@ class MessageActivityBroadcast extends BasePage implements HasTable
         return [];
     }
 
+    /**
+     * Keep permission discovery anchored to the existing Message Activity page
+     * slug; route access is authorized against view_message_activity below.
+     */
     public function getPagePermissionSlug(): string
     {
         return 'message_activity';
+    }
+
+    public static function canAccess(array $parameters = []): bool
+    {
+        $user = auth()->user();
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->hasAnyRole(DefaultRole::elevatedRoleValues())
+            || $user->can('view_message_activity');
     }
 
     public static function getRoutePath(): string
@@ -85,7 +103,7 @@ class MessageActivityBroadcast extends BasePage implements HasTable
 
         $this->broadcastId = (int) $record->getKey();
         $this->broadcastTitle = (string) $record->title;
-        $this->backUrl = MessageActivity::getUrl([], true, 'admin', $tenant);
+        $this->backUrl = WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $tenant);
     }
 
     public function getTitle(): string

@@ -663,25 +663,66 @@ class MetaMessagingServiceTest extends TestCase
     }
 
     #[Test]
-    public function it_fetches_message_status_successfully(): void
+    public function it_fetches_message_status_from_meta_message_history_successfully(): void
     {
         $gym = Gym::factory()->create();
-        $context = new MetaContext($gym->id);
+        $gymId = $gym->id;
+        $phoneNumberId = '1163624323508414';
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gymId,
+            'waba_id' => '1057724660050086',
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+        ]);
+
+        WhatsAppPhoneNumber::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => '+918469290865',
+            'country_code' => 'IN',
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ]);
+
+        $context = new MetaContext($gymId);
         /** @var MetaApiClient&Mockery\MockInterface $apiMock */
         $apiMock = Mockery::mock(MetaApiClient::class);
-        $credits = new WhatsAppCreditService($gym->id);
+        $credits = new WhatsAppCreditService($gymId);
 
         $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
 
         /** @var Expectation $expectation */
         $expectation = $apiMock->shouldReceive('get');
         $expectation
-            ->with("/{$messageId}")
+            ->with("/{$phoneNumberId}/message_history", [
+                'message_id' => $messageId,
+                'fields' => 'id,message_id,events{delivery_status,timestamp,error_description}',
+                'limit' => 25,
+            ])
             ->once()
             ->andReturn([
                 'success' => true,
                 'data' => [
-                    'status' => 'delivered',
+                    'data' => [
+                        [
+                            'message_id' => $messageId,
+                            'events' => [
+                                'data' => [
+                                    [
+                                        'delivery_status' => 'DELIVERED',
+                                        'timestamp' => '1767225600',
+                                        'error_description' => null,
+                                    ],
+                                    [
+                                        'delivery_status' => 'SENT',
+                                        'timestamp' => '1767225500',
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
                 ],
             ]);
 
@@ -689,8 +730,61 @@ class MetaMessagingServiceTest extends TestCase
         $result = $service->getMessageStatus($messageId);
 
         $this->assertTrue($result['success']);
-        $responseData = is_array($result['data'] ?? null) ? $result['data'] : [];
-        $this->assertEquals('delivered', $responseData['status'] ?? '');
+        $this->assertSame('delivered', $result['status'] ?? null);
+        $this->assertSame('1767225600', $result['timestamp'] ?? null);
+    }
+
+    #[Test]
+    public function it_returns_a_sanitized_failure_when_message_history_cannot_be_queried(): void
+    {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+        $phoneNumberId = '1163624323508414';
+        $messageId = 'wamid.HBgLOTE5ODc2NTQzMjEwFQIAERgSQTIz';
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gymId,
+            'waba_id' => '1057724660050086',
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+        ]);
+
+        WhatsAppPhoneNumber::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => '+918469290865',
+            'country_code' => 'IN',
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ]);
+
+        $context = new MetaContext($gymId);
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $credits = new WhatsAppCreditService($gymId);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$phoneNumberId}/message_history", Mockery::on(function (array $query) use ($messageId): bool {
+                return ($query['message_id'] ?? null) === $messageId;
+            }))
+            ->once()
+            ->andReturn([
+                'success' => false,
+                'status' => 400,
+                'error' => "Unsupported request for {$messageId} from +919876543210",
+            ]);
+
+        $service = new MetaMessagingService($context, $apiMock, $credits);
+        $result = $service->getMessageStatus($messageId);
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(400, $result['status']);
+        $this->assertIsString($result['error'] ?? null);
+        $this->assertStringNotContainsString($messageId, (string) $result['error']);
+        $this->assertStringNotContainsString('+919876543210', (string) $result['error']);
     }
 
     #[Test]

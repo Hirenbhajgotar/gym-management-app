@@ -1,7 +1,7 @@
 ---
 feature: WhatsApp Services, Controllers & Commands
 status: active
-last_updated: 2026-09-10
+last_updated: 2026-12-27
 related_docs:
   - whatsapp-overview.md
   - whatsapp-templates-fields.md
@@ -296,7 +296,12 @@ Reports broadcast recipients that carry a provider message id and have no usage-
 **File:** `app/Console/Commands/ReconcileWhatsAppDeliveryStatusCommand.php`
 **Signature:** `whatsapp:reconcile-delivery-status {--execute} {--gym=} {--since=} {--limit=}`
 
-Opt-in safety net for sends whose delivery callback was missed. Resolves each gym's provider through `WhatsAppProviderFactory`, selects `whatsapp_usage_logs` rows still in `sent` with a provider message id, and fetches the current status from Meta's message-status endpoint or Twilio's message resource. Without `--execute` it reports eligible, changed, unchanged and skipped counts and writes nothing. With `--execute` every transition is applied through `DeliveryStatusIngestion`, updating both the usage log and the broadcast recipient, using the provider event time when available and requesting the existing coalesced realtime refresh for the gym. `--gym`, `--since` and `--limit` bound the work. Rows without a provider message id, unknown ids, unsupported or blank provider statuses, provider API failures and rows that became terminal are skipped with masked diagnostics; `--limit` bounds both the eligible scan and the missing-id scan. It is idempotent, forward-only, never sends messages and is not scheduled. Twilio status callbacks still omit a timestamp and fall back to processing time for `delivered_at`; that existing limitation is unchanged.
+Opt-in safety net for sends whose delivery callback was missed. Resolves each gym's provider through `WhatsAppProviderFactory`, selects `whatsapp_usage_logs` rows still in `sent` with a provider message id, and fetches the current status from the source matching the gym's provider:
+
+- **Meta:** `MetaMessagingService::getMessageStatus()` calls the WhatsApp Message History API at `GET /{version}/{phone_number_id}/message_history` with query parameters `message_id={wamid}`, `fields=id,message_id,events{delivery_status,timestamp,error_description}` and `limit=25`, using the tenant's phone number id from `MetaContext` (Meta Graph API has no `GET /{wamid}` message node). It selects the latest event by timestamp, maps `DELIVERED`, `READ`, `SENT`, `FAILED` and `ERROR` (and other statuses case-normalised) into the shared `{success, status, timestamp, error_message?}` result, and keeps `error_description` only for failed events. A missing phone number id, Meta API error or missing history entry returns a sanitized failure result, so the command records a masked skip diagnostic (status code is propagated so a 404 is reported as `unknown_message_id`; other failures as `provider_api_error`) without exposing provider message ids, phone numbers or tokens.
+- **Twilio:** `TwilioMessagingService::getMessageStatus()` still reads the tenant-scoped message resource; the Twilio path is unchanged.
+
+Without `--execute` it reports eligible, changed, unchanged and skipped counts and writes nothing. With `--execute` every transition is applied through `DeliveryStatusIngestion`, updating both the usage log and the broadcast recipient, using the provider event time when available and requesting the existing coalesced realtime refresh for the gym. `--gym`, `--since` and `--limit` bound the work. Rows without a provider message id, unknown ids, unsupported or blank provider statuses, provider API failures (including sanitized Meta failures) and rows that became terminal are skipped with masked diagnostics; `--limit` bounds both the eligible scan and the missing-id scan. It is idempotent, forward-only, never sends messages and is not scheduled. Twilio status callbacks still omit a timestamp and fall back to processing time for `delivered_at`; that existing limitation is unchanged.
 
 ### WhatsAppWebhookHealth
 

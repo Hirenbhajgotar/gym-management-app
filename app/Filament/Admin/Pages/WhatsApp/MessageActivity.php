@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Pages\WhatsApp;
 
 use App\Enums\DefaultRole;
 use App\Enums\WhatsAppUsageLogStatusEnum;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource;
 use App\Filament\BasePages\BasePage;
 use App\Models\GymMember;
 use App\Models\WhatsAppBroadcast;
@@ -19,23 +20,30 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
+use Livewire\Attributes\Locked;
 
 class MessageActivity extends BasePage implements HasTable
 {
     use InteractsWithTable;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationIcon = 'heroicon-o-list-bullet';
 
-    protected static ?string $navigationLabel = 'Message Activity';
+    protected static ?string $navigationLabel = 'Other Sends';
 
-    protected static ?string $title = 'Message Activity';
+    protected static ?string $title = 'Other Sends';
 
     protected static ?string $navigationGroup = 'WhatsApp';
 
     protected static ?int $navigationSort = 7;
 
     protected static string $view = 'filament.tenant.pages.message-activity';
+
+    #[Locked]
+    public string $backUrl = '';
 
     /**
      * @return array<string, array<int, string>>
@@ -50,27 +58,23 @@ class MessageActivity extends BasePage implements HasTable
         ];
     }
 
+    public function mount(): void
+    {
+        $tenant = Filament::getTenant();
+
+        $this->backUrl = $tenant === null
+            ? ''
+            : WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $tenant);
+    }
+
     public function getSubheading(): ?string
     {
-        return 'Read-only ledger of WhatsApp send attempts and delivery outcomes.';
+        return 'Read-only log of non-broadcast WhatsApp sends with no matching broadcast recipient.';
     }
 
     public function table(Table $table): Table
     {
         $gymId = $this->getTenantGymId() ?? 0;
-        $tenant = Filament::getTenant();
-
-        $memberOptions = GymMember::query()
-            ->where('gym_id', $gymId)
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
-
-        $broadcastOptions = WhatsAppBroadcast::query()
-            ->where('gym_id', $gymId)
-            ->orderByDesc('created_at')
-            ->pluck('title', 'id')
-            ->all();
 
         return $table
             ->query($this->messageActivityQuery($gymId))
@@ -82,10 +86,20 @@ class MessageActivity extends BasePage implements HasTable
                     ->label('Member')
                     ->placeholder('—')
                     ->searchable(query: static fn (Builder $query, string $search): Builder => $query->where(
-                        static function (Builder $nested) use ($search): void {
-                            $nested->where('member.name', 'like', "%{$search}%")
-                                ->orWhere('recipient.member_name', 'like', "%{$search}%")
-                                ->orWhere('member.email', 'like', "%{$search}%");
+                        static function (Builder $nested) use ($search, $gymId): void {
+                            $like = "%{$search}%";
+
+                            $nested->where('whatsapp_usage_logs.recipient', 'like', $like)
+                                ->orWhereExists(static function (QueryBuilder $memberQuery) use ($like, $gymId): void {
+                                    $memberQuery->selectRaw('1')
+                                        ->from('gym_members as member_lookup')
+                                        ->whereColumn('member_lookup.phone', 'whatsapp_usage_logs.recipient')
+                                        ->where('member_lookup.gym_id', $gymId)
+                                        ->where(static function (QueryBuilder $searchQuery) use ($like): void {
+                                            $searchQuery->where('member_lookup.name', 'like', $like)
+                                                ->orWhere('member_lookup.email', 'like', $like);
+                                        });
+                                });
                         },
                     )),
 
@@ -94,25 +108,10 @@ class MessageActivity extends BasePage implements HasTable
                     ->placeholder('—')
                     ->copyable()
                     ->searchable(query: static fn (Builder $query, string $search): Builder => $query->where(
-                        static function (Builder $nested) use ($search): void {
-                            $nested->where('member.phone', 'like', "%{$search}%")
-                                ->orWhere('recipient.phone_number', 'like', "%{$search}%")
-                                ->orWhere('whatsapp_usage_logs.recipient', 'like', "%{$search}%");
-                        },
+                        'whatsapp_usage_logs.recipient',
+                        'like',
+                        "%{$search}%",
                     )),
-
-                TextColumn::make('broadcast_title')
-                    ->label('Broadcast run')
-                    ->placeholder('—')
-                    ->limit(40)
-                    ->url(fn (WhatsAppUsageLog $record): ?string => $record->broadcast_id === null
-                        ? null
-                        : MessageActivityBroadcast::getUrl(
-                            ['broadcast' => $record->broadcast_id],
-                            true,
-                            'admin',
-                            $tenant,
-                        )),
 
                 TextColumn::make('status')
                     ->label('Delivery status')
@@ -185,22 +184,58 @@ class MessageActivity extends BasePage implements HasTable
 
                 SelectFilter::make('member_id')
                     ->label('Member')
-                    ->attribute('member.id')
-                    ->options($memberOptions)
                     ->searchable()
-                    ->preload(),
+                    ->optionsLimit(25)
+                    ->getSearchResultsUsing(static function (string $search) use ($gymId): array {
+                        $like = "%{$search}%";
 
-                SelectFilter::make('broadcast_id')
-                    ->label('Broadcast run')
-                    ->attribute('broadcast.id')
-                    ->options($broadcastOptions)
-                    ->searchable()
-                    ->preload(),
+                        return GymMember::query()
+                            ->where('gym_id', $gymId)
+                            ->where(static function (Builder $query) use ($like): void {
+                                $query->where('name', 'like', $like)
+                                    ->orWhere('email', 'like', $like)
+                                    ->orWhere('phone', 'like', $like);
+                            })
+                            ->orderBy('name')
+                            ->limit(25)
+                            ->pluck('name', 'id')
+                            ->all();
+                    })
+                    ->getOptionLabelUsing(static function (mixed $value) use ($gymId): ?string {
+                        if (blank($value)) {
+                            return null;
+                        }
+
+                        $name = GymMember::query()
+                            ->where('gym_id', $gymId)
+                            ->whereKey($value)
+                            ->value('name');
+
+                        return is_string($name) ? $name : null;
+                    })
+                    ->query(static function (Builder $query, array $data) use ($gymId): Builder {
+                        $memberId = $data['value'] ?? null;
+
+                        if (blank($memberId)) {
+                            return $query;
+                        }
+
+                        $phone = GymMember::query()
+                            ->where('gym_id', $gymId)
+                            ->whereKey($memberId)
+                            ->value('phone');
+
+                        if (! is_string($phone) || $phone === '') {
+                            return $query->whereRaw('1 = 0');
+                        }
+
+                        return $query->where('whatsapp_usage_logs.recipient', $phone);
+                    }),
             ])
             ->actions([])
             ->bulkActions([])
-            ->emptyStateHeading('No message activity yet')
-            ->emptyStateDescription('WhatsApp sends and delivery outcomes will appear here.');
+            ->emptyStateHeading('No other sends yet')
+            ->emptyStateDescription('Non-broadcast WhatsApp sends and delivery outcomes will appear here.');
     }
 
     /**
@@ -213,20 +248,11 @@ class MessageActivity extends BasePage implements HasTable
                 $join->on('recipient.twilio_message_sid', '=', 'whatsapp_usage_logs.twilio_message_sid')
                     ->whereIn('recipient.whatsapp_broadcast_id', WhatsAppBroadcast::tenantScopedIdSubquery($gymId));
             })
-            ->leftJoin('whatsapp_broadcasts as broadcast', function (JoinClause $join) use ($gymId): void {
-                $join->on('broadcast.id', '=', 'recipient.whatsapp_broadcast_id')
-                    ->where('broadcast.gym_id', '=', $gymId);
-            })
-            ->leftJoin('gym_members as member', function (JoinClause $join) use ($gymId): void {
-                $join->on('member.id', '=', 'recipient.member_id')
-                    ->where('member.gym_id', '=', $gymId);
-            })
             ->where('whatsapp_usage_logs.gym_id', $gymId)
+            ->whereNull('recipient.id')
             ->select('whatsapp_usage_logs.*')
-            ->selectRaw('COALESCE(member.name, recipient.member_name) as member_name')
-            ->selectRaw('COALESCE(member.phone, recipient.phone_number, whatsapp_usage_logs.recipient) as member_phone')
-            ->selectRaw('broadcast.id as broadcast_id')
-            ->selectRaw('broadcast.title as broadcast_title');
+            ->selectRaw('NULL as member_name')
+            ->selectRaw('whatsapp_usage_logs.recipient as member_phone');
     }
 
     private function getTenantGymId(): ?int
