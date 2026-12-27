@@ -6,6 +6,8 @@ namespace Tests\Feature\Console\Commands;
 
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
+use App\Enums\WhatsAppPhoneNumberStatusEnum;
+use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppUsageLogStatusEnum;
 use App\Jobs\PublishWhatsAppStats;
@@ -14,6 +16,7 @@ use App\Models\GymMember;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
+use App\Models\WhatsAppPhoneNumber;
 use App\Models\WhatsAppTemplate;
 use App\Models\WhatsAppUsageLog;
 use ArrayObject;
@@ -32,6 +35,8 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
     use ReusesMigratedTestDatabase;
 
     private const RECIPIENT_PHONE = '+919876543210';
+
+    private const PHONE_NUMBER_ID = 'reconcile_phone_number_id';
 
     #[Test]
     public function it_reports_counts_without_writing_or_calling_the_provider_by_default(): void
@@ -139,18 +144,19 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
                     'delivered_at' => $terminalDeliveredAt,
                 ]);
 
-                return Http::response(['id' => $terminalId, 'status' => 'delivered'], 200);
+                return Http::response($this->messageHistoryResponse($terminalId, [
+                    ['delivery_status' => 'DELIVERED', 'timestamp' => '1767225600'],
+                ]), 200);
             }
 
             if (str_contains($url, $failedId)) {
-                return Http::response([
-                    'id' => $failedId,
-                    'status' => 'failed',
-                    'timestamp' => '1767225600',
-                    'errors' => [
-                        ['code' => 131026, 'title' => 'Message undeliverable'],
+                return Http::response($this->messageHistoryResponse($failedId, [
+                    [
+                        'delivery_status' => 'FAILED',
+                        'timestamp' => '1767225600',
+                        'error_description' => 'Message undeliverable',
                     ],
-                ], 200);
+                ]), 200);
             }
 
             return Http::response(['error' => ['message' => 'unexpected request']], 500);
@@ -181,10 +187,10 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         $this->assertSame($terminalDeliveredAt->toDateTimeString(), $terminalLog->delivered_at?->toDateTimeString());
         $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::READ, $terminalRecipient->status);
         $this->assertSame(WhatsAppUsageLogStatusEnum::FAILED, $failedLog->status);
-        $this->assertSame('131026: Message undeliverable', $failedLog->error_message);
+        $this->assertSame('Message undeliverable', $failedLog->error_message);
         $this->assertNull($failedLog->delivered_at);
         $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::FAILED, $failedRecipient->status);
-        $this->assertSame('131026: Message undeliverable', $failedRecipient->failure_reason);
+        $this->assertSame('Message undeliverable', $failedRecipient->failure_reason);
 
         Queue::assertPushed(
             PublishWhatsAppStats::class,
@@ -239,10 +245,9 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
 
         Http::fake(function () use ($messageId) {
-            return Http::response([
-                'id' => $messageId,
-                'status' => '  FuTuRe_MeTa_StAtUs  ',
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => '  FuTuRe_MeTa_StAtUs  ', 'timestamp' => '1767225600'],
+            ]), 200);
         });
 
         Queue::fake();
@@ -285,10 +290,9 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         ['usageLog' => $usageLog] = $this->createSendScenario($gym, $messageId);
 
         Http::fake(function () use ($messageId) {
-            return Http::response([
-                'id' => $messageId,
-                'status' => '   ',
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => '   ', 'timestamp' => '1767225600'],
+            ]), 200);
         });
 
         Queue::fake();
@@ -374,11 +378,10 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         $eventTimestamp = 1767225600;
 
         Http::fake(function (ClientRequest $request) use ($messageId, $eventTimestamp) {
-            return Http::response([
-                'id' => $messageId,
-                'status' => '  DeLiVeReD  ',
-                'timestamp' => (string) $eventTimestamp,
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => 'DELIVERED', 'timestamp' => (string) $eventTimestamp],
+                ['delivery_status' => 'SENT', 'timestamp' => (string) ($eventTimestamp - 60)],
+            ]), 200);
         });
 
         Queue::fake();
@@ -405,12 +408,8 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
             fn (PublishWhatsAppStats $job): bool => $job->gymId === $gym->id,
         );
 
-        Http::assertSent(function (ClientRequest $request) use ($messageId): bool {
-            return $request->url() === 'https://graph.facebook.com/'
-                . config('services.whatsapp.api_version')
-                . '/' . $messageId
-                && $request->hasHeader('Authorization', 'Bearer reconcile_meta_token');
-        });
+        Http::assertSent(fn (ClientRequest $request): bool => $this->isMetaMessageHistoryRequest($request, $messageId)
+            && $request->hasHeader('Authorization', 'Bearer reconcile_meta_token'));
     }
 
     #[Test]
@@ -535,11 +534,9 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         $eventTimestamp = 1767225600;
 
         Http::fake(function () use ($messageId, $eventTimestamp) {
-            return Http::response([
-                'id' => $messageId,
-                'status' => 'delivered',
-                'timestamp' => (string) $eventTimestamp,
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => 'DELIVERED', 'timestamp' => (string) $eventTimestamp],
+            ]), 200);
         });
 
         Queue::fake();
@@ -583,11 +580,9 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         ]);
 
         Http::fake(function () use ($messageId) {
-            return Http::response([
-                'id' => $messageId,
-                'status' => 'sent',
-                'timestamp' => '1767226200',
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => 'SENT', 'timestamp' => '1767226200'],
+            ]), 200);
         });
 
         Queue::fake();
@@ -626,13 +621,13 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         ['usageLog' => $otherGymLog] = $this->createSendScenario($gymB, $otherGymId, now()->subDay());
 
         Http::fake(function (ClientRequest $request) {
-            $status = str_contains($request->url(), 'mid0000001') ? 'delivered' : 'read';
+            $query = $this->messageHistoryQuery($request);
+            $messageId = (string) ($query['message_id'] ?? '');
+            $status = str_contains($messageId, 'mid0000001') ? 'DELIVERED' : 'READ';
 
-            return Http::response([
-                'id' => basename($request->url()),
-                'status' => $status,
-                'timestamp' => '1767225600',
-            ], 200);
+            return Http::response($this->messageHistoryResponse($messageId, [
+                ['delivery_status' => $status, 'timestamp' => '1767225600'],
+            ]), 200);
         });
 
         Queue::fake();
@@ -650,7 +645,7 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
             ->assertSuccessful();
 
         Http::assertSentCount(1);
-        Http::assertSent(fn (ClientRequest $request): bool => str_ends_with($request->url(), '/' . $middleId));
+        Http::assertSent(fn (ClientRequest $request): bool => $this->isMetaMessageHistoryRequest($request, $middleId));
 
         $this->assertSame(WhatsAppUsageLogStatusEnum::DELIVERED, $middleLog->fresh()->status);
         $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::DELIVERED, $middleRecipient->fresh()->status);
@@ -668,11 +663,50 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
         );
     }
 
-    private function createGym(WhatsAppProviderTypeEnum $providerType): Gym
+    #[Test]
+    public function it_skips_meta_rows_with_masked_diagnostics_when_phone_number_id_is_missing(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA, withPhoneNumber: false);
+        $messageId = 'wamid.reconcile.nophone0001';
+        ['usageLog' => $usageLog, 'recipient' => $recipient] = $this->createSendScenario($gym, $messageId);
+
+        Http::fake();
+        Queue::fake();
+        $records = $this->captureLogs();
+
+        $this->artisan('whatsapp:reconcile-delivery-status', ['--execute' => true])
+            ->expectsOutputToContain('Eligible: 1')
+            ->expectsOutputToContain('Changed: 0')
+            ->expectsOutputToContain('Unchanged: 0')
+            ->expectsOutputToContain('Skipped: 1')
+            ->assertSuccessful();
+
+        Http::assertNothingSent();
+        Queue::assertNothingPushed();
+
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->fresh()->status);
+        $this->assertNull($usageLog->fresh()->delivered_at);
+        $this->assertSame(WhatsAppBroadcastRecipientStatusEnum::SENT, $recipient->fresh()->status);
+        $this->assertNull($recipient->fresh()->delivered_at);
+
+        $skipped = $this->skippedDiagnostics($records);
+        $this->assertCount(1, $skipped);
+        $this->assertSame('provider_api_error', $skipped[0]['context']['reason'] ?? null);
+        $this->assertSame('skipped', $skipped[0]['context']['outcome'] ?? null);
+        $this->assertFalse($skipped[0]['context']['changed'] ?? null);
+        $this->assertSame('Phone number not configured', $skipped[0]['context']['error'] ?? null);
+        $this->assertStringContainsString('*', (string) ($skipped[0]['context']['message_id'] ?? ''));
+        $this->assertLogsContainNoRawIdentifiersOrPhoneNumbers($records, [
+            $messageId,
+            self::RECIPIENT_PHONE,
+        ]);
+    }
+
+    private function createGym(WhatsAppProviderTypeEnum $providerType, bool $withPhoneNumber = true): Gym
     {
         $gym = Gym::factory()->create();
 
-        WhatsAppAccount::query()->create([
+        $account = WhatsAppAccount::query()->create([
             'gym_id' => $gym->id,
             'provider_type' => $providerType,
             'status' => WhatsAppAccountStatusEnum::ACTIVE,
@@ -682,7 +716,65 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
             'twilio_auth_token' => 'twilio-secret-token',
         ]);
 
+        if ($withPhoneNumber) {
+            WhatsAppPhoneNumber::query()->create([
+                'whatsapp_account_id' => $account->id,
+                'waba_phone_number_id' => self::PHONE_NUMBER_ID,
+                'phone_number' => '+9198' . str_pad((string) $gym->id, 8, '0', STR_PAD_LEFT),
+                'country_code' => 'IN',
+                'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+                'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+            ]);
+        }
+
         return $gym;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $events
+     * @return array<string, mixed>
+     */
+    private function messageHistoryResponse(string $messageId, array $events): array
+    {
+        return [
+            'data' => [
+                [
+                    'message_id' => $messageId,
+                    'events' => [
+                        'data' => $events,
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function messageHistoryQuery(ClientRequest $request): array
+    {
+        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+        return is_array($query) ? $query : [];
+    }
+
+    private function isMetaMessageHistoryRequest(ClientRequest $request, string $messageId): bool
+    {
+        $expectedPrefix = 'https://graph.facebook.com/'
+            . config('services.whatsapp.api_version')
+            . '/'
+            . self::PHONE_NUMBER_ID
+            . '/message_history?';
+
+        if (! str_starts_with($request->url(), $expectedPrefix)) {
+            return false;
+        }
+
+        $query = $this->messageHistoryQuery($request);
+
+        return ($query['message_id'] ?? null) === $messageId
+            && ($query['fields'] ?? null) === 'id,message_id,events{delivery_status,timestamp,error_description}'
+            && (string) ($query['limit'] ?? '') === '25';
     }
 
     /**
