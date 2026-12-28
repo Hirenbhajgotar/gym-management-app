@@ -150,7 +150,9 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
         Config::set('services.meta.webhook_verify_token', 'verify-token');
         Config::set('services.meta.webhook_delivery_status_subscribed', true);
 
-        $this->artisan('whatsapp:webhook-health')
+        $this->artisan('whatsapp:webhook-health', [
+            '--url' => 'https://example.test/api/webhooks/whatsapp/templates-status',
+        ])
             ->assertSuccessful()
             ->expectsOutputToContain('DELIVERY STATUS FIELD')
             ->expectsOutputToContain('Delivery status field (messages) is subscribed.')
@@ -182,5 +184,23 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
         $this->assertStringContainsString(ConnectionException::class, $output);
         $this->assertStringContainsString('Details suppressed', $output);
         $this->assertStringNotContainsString('super-secret-token', $output);
+    }
+
+    #[Test]
+    public function it_flags_a_localhost_callback_url_as_unreachable_by_meta(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', true);
+
+        $exitCode = Artisan::call('whatsapp:webhook-health', [
+            '--url' => 'http://127.0.0.1:8000/api/webhooks/whatsapp/templates-status',
+        ]);
+        $output = Artisan::output();
+
+        $this->assertSame(1, $exitCode);
+        $this->assertStringContainsString('CALLBACK REACHABILITY', $output);
+        $this->assertStringContainsString('LOCALHOST (NOT PUBLIC)', $output);
+        $this->assertStringContainsString('Meta cannot deliver webhooks to localhost', $output);
     }
 }

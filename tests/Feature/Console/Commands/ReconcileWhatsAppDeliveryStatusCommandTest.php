@@ -22,6 +22,7 @@ use App\Models\WhatsAppUsageLog;
 use ArrayObject;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -797,6 +798,55 @@ final class ReconcileWhatsAppDeliveryStatusCommandTest extends TestCase
             $messageId,
             self::RECIPIENT_PHONE,
         ]);
+    }
+
+    #[Test]
+    public function it_reports_skip_reasons_and_actionable_guidance_when_meta_history_is_empty(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        ['usageLog' => $usageLog] = $this->createSendScenario($gym, 'wamid.reconcile.emptyhistory001');
+
+        Http::fake([
+            '*/message_history*' => Http::response(['data' => []], 200),
+        ]);
+
+        $exitCode = Artisan::call('whatsapp:reconcile-delivery-status', [
+            '--gym' => $gym->id,
+            '--execute' => true,
+        ]);
+        $output = Artisan::output();
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('Eligible: 1', $output);
+        $this->assertStringContainsString('Skipped: 1', $output);
+        $this->assertStringContainsString('Skipped by reason: unknown_message_id=1', $output);
+        $this->assertStringContainsString('Meta message history returned no entries', $output);
+        $this->assertStringContainsString('messages', $output);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->fresh()->status);
+        $this->assertNull($usageLog->fresh()->delivered_at);
+    }
+
+    #[Test]
+    public function it_reports_actionable_guidance_when_local_connection_errors_block_provider_lookup(): void
+    {
+        $gym = $this->createGym(WhatsAppProviderTypeEnum::WABA);
+        ['usageLog' => $usageLog] = $this->createSendScenario($gym, 'wamid.reconcile.connection001');
+
+        Http::fake(function (): never {
+            throw new \Illuminate\Http\Client\ConnectionException('getaddrinfo for redis failed');
+        });
+
+        $exitCode = Artisan::call('whatsapp:reconcile-delivery-status', [
+            '--gym' => $gym->id,
+            '--execute' => true,
+        ]);
+        $output = Artisan::output();
+
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('Skipped by reason: provider_api_error=1', $output);
+        $this->assertStringContainsString('local connection error', $output);
+        $this->assertStringContainsString('REDIS_HOST', $output);
+        $this->assertSame(WhatsAppUsageLogStatusEnum::SENT, $usageLog->fresh()->status);
     }
 
     private function createGym(WhatsAppProviderTypeEnum $providerType, bool $withPhoneNumber = true): Gym

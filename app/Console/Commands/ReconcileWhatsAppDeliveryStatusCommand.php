@@ -40,6 +40,11 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
 
     protected $description = 'Reconcile WhatsApp delivery status for sent usage-log rows with the gym provider';
 
+    /** @var array<string, int> */
+    private array $skipReasons = [];
+
+    private int $connectionErrors = 0;
+
     public function handle(): int
     {
         $execute = $this->option('execute') === true;
@@ -69,6 +74,8 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
         $changed = 0;
         $unchanged = 0;
         $skipped = $missingIdRows->count();
+        $this->skipReasons = $skipped > 0 ? ['missing_provider_message_id' => $skipped] : [];
+        $this->connectionErrors = 0;
 
         $this->logMissingProviderIdRows($missingIdRows);
 
@@ -79,6 +86,9 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
             $skipped += $counts['skipped'];
         }
 
+        $skipReasons = $this->skipReasons;
+        $metaHistoryEmpty = $skipReasons['unknown_message_id'] ?? 0;
+
         $this->info($execute
             ? 'WhatsApp delivery-status reconciliation (execute)'
             : 'WhatsApp delivery-status reconciliation (report-only; pass --execute to apply)');
@@ -87,12 +97,44 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
         $this->info("Unchanged: {$unchanged}");
         $this->info("Skipped: {$skipped}");
 
+        if ($skipReasons !== []) {
+            ksort($skipReasons);
+            $parts = [];
+            foreach ($skipReasons as $reason => $count) {
+                $parts[] = "{$reason}={$count}";
+            }
+
+            $this->line('Skipped by reason: ' . implode(', ', $parts));
+        }
+
+        if ($metaHistoryEmpty > 0) {
+            $this->warn('Meta message history returned no entries for the configured phone number; confirm the sends used this phone number, the messages webhook field is subscribed and the callback URL is public, and the phone registration is verified.');
+
+            Log::warning('WhatsApp delivery-status reconciliation: Meta message history returned no entries', [
+                'gym_id' => $gymId,
+                'eligible' => $eligible,
+                'unknown_message_id_count' => $metaHistoryEmpty,
+            ]);
+        }
+
+        if ($this->connectionErrors > 0) {
+            $this->warn('A local connection error blocked provider lookup; check that cache/queue/session hosts (for example REDIS_HOST) resolve where this command runs. Docker service hostnames only resolve inside the app container.');
+
+            Log::warning('WhatsApp delivery-status reconciliation blocked by local connection errors', [
+                'gym_id' => $gymId,
+                'eligible' => $eligible,
+                'connection_error_count' => $this->connectionErrors,
+            ]);
+        }
+
         Log::info('WhatsApp delivery-status reconciliation completed', [
             'execute' => $execute,
+            'gym_id' => $gymId,
             'eligible' => $eligible,
             'changed' => $changed,
             'unchanged' => $unchanged,
             'skipped' => $skipped,
+            'skip_reasons' => $skipReasons,
         ]);
 
         return self::SUCCESS;
@@ -422,6 +464,14 @@ final class ReconcileWhatsAppDeliveryStatusCommand extends Command
         ?string $currentStatus = null,
         ?int $statusCode = null,
     ): void {
+        $this->skipReasons[$reason] = ($this->skipReasons[$reason] ?? 0) + 1;
+
+        if ($reason === 'provider_api_error'
+            && $error !== null
+            && preg_match('/getaddrinfo|could not resolve|connection refused|failed to connect/i', $error) === 1) {
+            $this->connectionErrors++;
+        }
+
         $context = [
             'gym_id' => $usageLog->gym_id,
             'message_id' => WhatsAppSanitizer::maskMessageId($messageId),

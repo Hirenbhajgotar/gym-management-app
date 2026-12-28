@@ -25,6 +25,8 @@ final class WhatsAppWebhookHealth extends Command
             ? null
             : filter_var($rawDeliveryStatusSubscribed, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         $callbackUrl = (string) ($this->option('url') ?: url('/api/webhooks/whatsapp/templates-status'));
+        $callbackHost = strtolower((string) parse_url($callbackUrl, PHP_URL_HOST));
+        $callbackIsLocalhost = in_array($callbackHost, ['localhost', '127.0.0.1', '::1', '0.0.0.0'], true);
 
         $deliveryStatusResult = match ($deliveryStatusSubscribed) {
             true => 'SUBSCRIBED',
@@ -55,11 +57,22 @@ final class WhatsAppWebhookHealth extends Command
                 'Set this in Meta App Dashboard -> WhatsApp -> Configuration.',
             ],
             [
+                'CALLBACK REACHABILITY',
+                $callbackIsLocalhost ? 'LOCALHOST (NOT PUBLIC)' : 'PUBLIC (NOT CHECKED)',
+                $callbackIsLocalhost
+                    ? 'Meta cannot deliver webhooks to localhost; use a public HTTPS callback URL or a tunnel.'
+                    : 'Set this public URL in Meta App Dashboard -> WhatsApp -> Configuration.',
+            ],
+            [
                 'DELIVERY STATUS FIELD',
                 $deliveryStatusResult,
                 $deliveryStatusMeaning,
             ],
         ]);
+
+        if ($callbackIsLocalhost) {
+            $this->warn('Callback URL is localhost; Meta cannot deliver webhooks to localhost. Configure a public HTTPS URL or a tunnel.');
+        }
 
         if ($deliveryStatusSubscribed === true) {
             $this->info('Delivery status field (messages) is subscribed.');
@@ -69,7 +82,10 @@ final class WhatsAppWebhookHealth extends Command
             $this->warn('Delivery status field (messages) subscription is not recorded; confirm in the Meta App Dashboard and set META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED.');
         }
 
-        $configHealthy = $appSecret !== '' && $verifyToken !== '' && $deliveryStatusSubscribed === true;
+        $configHealthy = $appSecret !== ''
+            && $verifyToken !== ''
+            && $deliveryStatusSubscribed === true
+            && ! $callbackIsLocalhost;
 
         if (! $this->option('check')) {
             return $configHealthy ? self::SUCCESS : self::FAILURE;
