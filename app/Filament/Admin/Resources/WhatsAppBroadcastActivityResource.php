@@ -13,12 +13,16 @@ use App\Filament\BaseResources\BaseResource;
 use App\Models\WhatsAppBroadcast;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Support\Enums\IconPosition;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Read-only broadcast-level delivery history: one row per WhatsAppBroadcast
@@ -64,7 +68,12 @@ class WhatsAppBroadcastActivityResource extends BaseResource
      */
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()
+            ->with([
+                'template' => static fn (BelongsTo $relation): BelongsTo => $relation
+                    ->withTrashed()
+                    ->select(['id', 'gym_id', 'name', 'display_name', 'body', 'status', 'variable_placeholder', 'deleted_at']),
+            ]);
         $tenantId = static::getTenantKey();
 
         if ($tenantId !== null) {
@@ -107,6 +116,7 @@ class WhatsAppBroadcastActivityResource extends BaseResource
         $tenant = Filament::getTenant();
 
         return $table
+            ->striped()
             ->defaultSort(static function (Builder $query, string $direction): Builder {
                 $sortDirection = $direction === 'desc' ? 'desc' : 'asc';
 
@@ -123,6 +133,10 @@ class WhatsAppBroadcastActivityResource extends BaseResource
                     ->sortable()
                     ->weight('bold')
                     ->limit(40)
+                    ->tooltip(fn (WhatsAppBroadcast $record): ?string => mb_strlen($record->title) > 40 ? $record->title : null)
+                    ->description(fn (WhatsAppBroadcast $record): ?string => filled($record->template?->display_name)
+                        ? $record->template->display_name
+                        : $record->template?->name)
                     ->url(fn (WhatsAppBroadcast $record): ?string => $tenant === null
                         ? null
                         : MessageActivityBroadcast::getUrl(
@@ -142,7 +156,8 @@ class WhatsAppBroadcastActivityResource extends BaseResource
                     ->label('Scheduled')
                     ->dateTime('M d, Y g:i A')
                     ->placeholder('—')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('started_at')
                     ->label('Started')
@@ -154,40 +169,51 @@ class WhatsAppBroadcastActivityResource extends BaseResource
                     ->label('Completed')
                     ->dateTime('M d, Y g:i A')
                     ->placeholder('—')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('target_count')
                     ->label('Targeted')
                     ->numeric()
+                    ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('sent_count')
                     ->label('Sent')
                     ->numeric()
+                    ->alignEnd()
+                    ->color(fn (int $state): string => $state > 0 ? 'success' : 'gray')
                     ->sortable(),
 
                 TextColumn::make('failed_count')
                     ->label('Failed')
                     ->numeric()
+                    ->alignEnd()
                     ->color(fn (int $state): string => $state > 0 ? 'danger' : 'gray')
                     ->sortable(),
 
                 TextColumn::make('credits_used')
                     ->label('Credits used')
                     ->numeric()
+                    ->alignEnd()
                     ->sortable(),
 
                 TextColumn::make('skip_reason')
                     ->label('Skip reason')
                     ->placeholder('—')
-                    ->limit(50)
+                    ->limit(40)
                     ->tooltip(fn (WhatsAppBroadcast $record): ?string => $record->skip_reason)
-                    ->color('warning')
+                    ->color(fn (?string $state): string => filled($state) ? 'warning' : 'gray')
                     ->toggleable(),
 
                 TextColumn::make('id')
                     ->label('Details')
+                    ->alignEnd()
                     ->formatStateUsing(fn (): string => 'View')
+                    ->icon('heroicon-m-chevron-right')
+                    ->iconPosition(IconPosition::After)
+                    ->color('primary')
+                    ->weight('medium')
                     ->url(fn (WhatsAppBroadcast $record): ?string => $tenant === null
                         ? null
                         : static::getUrl('view', ['record' => $record->getKey()], true, 'admin', $tenant)),
@@ -195,6 +221,7 @@ class WhatsAppBroadcastActivityResource extends BaseResource
             ->filters([
                 SelectFilter::make('status')
                     ->label('Run status')
+                    ->native(false)
                     ->options(WhatsAppBroadcastStatusEnum::class),
 
                 Filter::make('started_at')
@@ -203,6 +230,21 @@ class WhatsAppBroadcastActivityResource extends BaseResource
                         DatePicker::make('from')->label('From'),
                         DatePicker::make('until')->label('Until'),
                     ])
+                    ->indicateUsing(static function (array $data): array {
+                        $indicators = [];
+
+                        if (filled($data['from'] ?? null)) {
+                            $indicators[] = Indicator::make('Started from ' . Carbon::parse((string) $data['from'])->toFormattedDateString())
+                                ->removeField('from');
+                        }
+
+                        if (filled($data['until'] ?? null)) {
+                            $indicators[] = Indicator::make('Started until ' . Carbon::parse((string) $data['until'])->toFormattedDateString())
+                                ->removeField('until');
+                        }
+
+                        return $indicators;
+                    })
                     ->query(static function (Builder $query, array $data): Builder {
                         return $query
                             ->when(
@@ -225,6 +267,7 @@ class WhatsAppBroadcastActivityResource extends BaseResource
             ])
             ->actions([])
             ->bulkActions([])
+            ->emptyStateIcon('heroicon-o-chat-bubble-left-ellipsis')
             ->emptyStateHeading('No broadcast activity yet')
             ->emptyStateDescription('Broadcast runs and their delivery outcomes will appear here.');
     }
