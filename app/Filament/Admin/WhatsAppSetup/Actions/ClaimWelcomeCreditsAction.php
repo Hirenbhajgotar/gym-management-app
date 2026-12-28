@@ -6,7 +6,6 @@ namespace App\Filament\Admin\WhatsAppSetup\Actions;
 
 use App\Actions\WhatsAppAccount\RejectSelfManagedWelcomeCreditsAction;
 use App\Enums\WhatsAppAccountStatusEnum;
-use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Models\WhatsAppMessageCredit;
 use App\Services\WhatsAppBillingService;
 use Exception;
@@ -45,8 +44,6 @@ class ClaimWelcomeCreditsAction
         if ($this->page->whatsappAccount) {
             $this->page->whatsappAccount->update([
                 'status' => WhatsAppAccountStatusEnum::ACTIVE,
-                'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
-                'verified_at' => now(),
             ]);
             $this->page->whatsappAccount->refresh();
         }

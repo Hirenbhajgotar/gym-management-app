@@ -98,7 +98,7 @@ final class MetaAccountStateIngestion
         $newValue = self::normalise($mappedValue);
         $syncedAt = $model->getAttribute($syncedAtColumn);
 
-        if ($this->isStale(
+        if (self::isStale(
             $syncedAt instanceof Carbon ? $syncedAt : null,
             $change->time,
             $currentValue,
@@ -159,7 +159,7 @@ final class MetaAccountStateIngestion
      * raw Meta values match their stored enum representation without dropping
      * a different fact that arrived in the same second.
      */
-    private function isStale(?Carbon $syncedAt, int $eventTime, ?string $currentValue, ?string $newValue): bool
+    public static function isStale(?Carbon $syncedAt, int $eventTime, ?string $currentValue, ?string $newValue): bool
     {
         if ($syncedAt === null) {
             return false;

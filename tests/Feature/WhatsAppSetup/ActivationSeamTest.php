@@ -54,7 +54,7 @@ class ActivationSeamTest extends WhatsAppSetupTestCase
     }
 
     #[Test]
-    public function welcome_credits_activation_dispatches_the_default_template_import(): void
+    public function welcome_credits_activation_does_not_verify_the_account(): void
     {
         Queue::fake();
 
@@ -89,10 +89,9 @@ class ActivationSeamTest extends WhatsAppSetupTestCase
 
         $account->refresh();
         $this->assertSame(WhatsAppAccountStatusEnum::ACTIVE, $account->status);
-        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
-        Queue::assertPushed(ImportDefaultWhatsAppTemplatesJob::class, function (ImportDefaultWhatsAppTemplatesJob $job) use ($account): bool {
-            return $job->gymId === $account->gym_id;
-        });
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::PENDING, $account->verification_status);
+        $this->assertNull($account->verified_at);
+        Queue::assertNotPushed(ImportDefaultWhatsAppTemplatesJob::class);
         Queue::assertNotPushed(ImportWhatsAppTemplatesJob::class);
     }
 

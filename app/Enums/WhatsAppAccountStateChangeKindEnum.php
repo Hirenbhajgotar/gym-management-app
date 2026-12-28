@@ -49,7 +49,7 @@ enum WhatsAppAccountStateChangeKindEnum: string
     {
         return match ($this) {
             self::REVIEW_VERDICT => WhatsAppAccountStatusEnum::fromMetaReviewStatus($value),
-            self::VERIFICATION => WhatsAppAccountVerificationStatusEnum::fromMetaVerificationStatus($value),
+            self::VERIFICATION => WhatsAppAccountVerificationStatusEnum::tryFromMetaVerificationStatus($value),
             self::MESSAGING_LIMIT => WhatsAppMessagingLimitTierEnum::fromMetaValue($value),
             self::PHONE_NAME => $value,
             self::QUALITY_RATING => WhatsAppPhoneNumberQualityRatingEnum::fromMetaValue($value),
