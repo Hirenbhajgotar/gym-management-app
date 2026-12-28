@@ -1041,7 +1041,7 @@ class MetaMessagingServiceTest extends TestCase
     }
 
     #[Test]
-    public function it_normalizes_bare_en_to_default_meta_locale_on_send_template_message(): void
+    public function it_preserves_bare_en_language_code_on_send_template_message(): void
     {
         $gym = Gym::factory()->create();
         $gymId = $gym->id;
@@ -1092,8 +1092,9 @@ class MetaMessagingServiceTest extends TestCase
         $expectation = $apiMock->shouldReceive('post');
         $expectation
             ->with("/{$phoneNumberId}/messages", Mockery::on(function (array $payload) {
-                // Must normalize bare 'en' to 'en_US'
-                return data_get($payload, 'template.language.code') === 'en_US';
+                // Meta treats 'en' and 'en_US' as distinct approved template
+                // languages; preserving the stored code avoids 132001 failures.
+                return data_get($payload, 'template.language.code') === 'en';
             }))
             ->once()
             ->andReturn([
