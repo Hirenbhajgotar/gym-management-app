@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Services\Meta\MetaWebhookDiagnostics;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -12,7 +13,9 @@ final class WhatsAppWebhookHealth extends Command
 {
     protected $signature = 'whatsapp:webhook-health
         {--url= : Callback URL to check instead of the configured application URL}
-        {--check : Perform a GET verification request against the callback URL}';
+        {--check : Perform a GET verification request against the callback URL}
+        {--meta : Report read-only Meta phone verification, message history availability, and token scopes}
+        {--gym= : Gym id for --meta diagnostics (defaults to the first WABA account)}';
 
     protected $description = 'Report Meta WhatsApp webhook configuration and optionally verify the callback URL.';
 
@@ -87,6 +90,10 @@ final class WhatsAppWebhookHealth extends Command
             && $deliveryStatusSubscribed === true
             && ! $callbackIsLocalhost;
 
+        if ($this->option('meta')) {
+            $this->reportMetaDiagnostics();
+        }
+
         if (! $this->option('check')) {
             return $configHealthy ? self::SUCCESS : self::FAILURE;
         }
@@ -132,5 +139,22 @@ final class WhatsAppWebhookHealth extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function reportMetaDiagnostics(): void
+    {
+        $gymOption = $this->option('gym');
+        $gymId = $gymOption !== null ? filter_var($gymOption, FILTER_VALIDATE_INT) : null;
+
+        $rows = resolve(MetaWebhookDiagnostics::class)->describe(is_int($gymId) ? $gymId : null);
+
+        $this->table(['Meta check', 'Result', 'Details'], array_map(
+            static fn (array $row): array => [
+                'Meta check' => $row[0],
+                'Result' => $row[1],
+                'Details' => $row[2],
+            ],
+            $rows,
+        ));
     }
 }

@@ -306,9 +306,9 @@ Without `--execute` it reports eligible, changed, unchanged and skipped counts a
 ### WhatsAppWebhookHealth
 
 **File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
-**Signature:** `whatsapp:webhook-health {--url=} {--check}`
+**Signature:** `whatsapp:webhook-health {--url=} {--check} {--meta} {--gym=}`
 
-Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app, flags loopback/localhost callback URLs as unreachable by Meta (`CALLBACK REACHABILITY: LOCALHOST (NOT PUBLIC)`, failing the health check), and reports the operator record for the `messages` delivery-status field: subscribed, explicitly not subscribed, or not recorded when `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED` is unset. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app, flags loopback/localhost callback URLs as unreachable by Meta (`CALLBACK REACHABILITY: LOCALHOST (NOT PUBLIC)`, failing the health check), and reports the operator record for the `messages` delivery-status field: subscribed, explicitly not subscribed, or not recorded when `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED` is unset. With `--meta` (optionally `--gym=`; defaults to the first WABA account) it adds read-only, masked Meta diagnostics: phone `code_verification_status`, `message_history` availability, token validity and scopes/WABA targets; no access token, full phone number, or message id is printed. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
 
 ---
 

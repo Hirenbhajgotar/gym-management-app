@@ -62,6 +62,7 @@ jobs:
           fi
           php scripts/check-inline-comments.php --base="$base"
           php scripts/check-filament-styling.php --base="$base"
+          php scripts/check-test-fillable.php --base="$base"
 
       - name: Run PHPStan (Biometrics DTOs)
         run: vendor/bin/phpstan analyse -c phpstan-dtos.neon --no-progress --memory-limit=1024M
