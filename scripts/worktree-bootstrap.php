@@ -13,6 +13,8 @@ declare(strict_types=1);
  * with multi-threaded robocopy because a directory junction is followed by
  * `git worktree remove`, which can delete the primary checkout's vendor tree.
  * On Unix it symlinks vendor, and `git worktree remove` safely unlinks the link.
+ * It also warms `bootstrap/cache/blade-icons.php` so the first test boot does
+ * not rescan every SVG icon set (~100s per test on Windows without the cache).
  *
  * Consequence for Composer: a Windows worktree owns its copied vendor, so run
  * `composer dump-autoload` there. A Unix worktree shares the primary vendor, so
@@ -86,6 +88,15 @@ if (is_dir($sourceVendor) && ! file_exists($targetVendor)) {
         // not the primary vendor directory.
         symlink($sourceVendor, $targetVendor);
     }
+}
+
+passthru(
+    sprintf('%s %s icons:cache --env=testing', escapeshellarg(PHP_BINARY), escapeshellarg($worktreePath . DIRECTORY_SEPARATOR . 'artisan')),
+    $iconsExit,
+);
+
+if ($iconsExit !== 0) {
+    fwrite(STDERR, "Could not warm the blade-icons cache; the first test boot will be slower.\n");
 }
 
 echo "Worktree ready: {$worktreePath}\n";

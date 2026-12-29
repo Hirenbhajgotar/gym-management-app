@@ -43,6 +43,16 @@ jobs:
         tests/Feature/WhatsAppSetup/BillingModeStepTest.php
         tests/Feature/WhatsAppSetup/SetupReadinessTest.php
         tests/Feature/Filament/WhatsAppSetupFlowTest.php
+        tests/Feature/Console/Commands/ReconcileWhatsAppDeliveryStatusCommandTest.php
+        tests/Feature/Console/Commands/WhatsAppWebhookHealthCommandTest.php
+        tests/Feature/Services/Meta/MetaMessagingServiceTest.php
+        tests/Feature/Services/WhatsApp/DeliveryStatusIngestionTest.php
+        tests/Feature/Http/Controllers/Api/WhatsAppDeliveryAuditTest.php
+        tests/Feature/Http/Controllers/Api/WhatsAppAccountStateWebhookTest.php
+        tests/Feature/Notifications/WhatsAppAccountStateNotificationTest.php
+        tests/Feature/SyncWabaStatusTest.php
+        tests/Feature/WhatsAppMessageActivityTest.php
+        tests/Feature/Guardrails/StrictModelAttributesTest.php
 
     services:
       mysql:
