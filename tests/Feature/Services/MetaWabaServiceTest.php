@@ -1330,7 +1330,9 @@ class MetaWabaServiceTest extends TestCase
         $this->assertDatabaseHas('whatsapp_accounts', [
             'id' => $account->id,
             'status' => WhatsAppAccountStatusEnum::ACTIVE->value,
-            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED->value,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::PENDING->value,
+            'verified_at' => null,
+            'verification_status_synced_at' => null,
         ]);
     }
 

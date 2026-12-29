@@ -8,9 +8,11 @@ use App\Enums\DefaultRole;
 use App\Enums\NotificationType;
 use App\Enums\UserStatus;
 use App\Enums\WhatsAppAccountStateChangeKindEnum;
+use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
+use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Jobs\ProcessMetaAccountStateWebhook;
 use App\Jobs\SyncWabaStatus;
@@ -324,6 +326,153 @@ class WhatsAppAccountStateNotificationTest extends TestCase
             fn ($notification, array $channels): bool => $channels === ['database'],
         );
         Notification::assertNotSentTo($this->trainer, WhatsAppAccountStateChangedNotification::class);
+    }
+
+    #[Test]
+    public function a_complete_sync_cycle_and_phone_registration_sync_do_not_oscillate_or_notify(): void
+    {
+        $lastVerifiedAt = now()->subHour()->startOfSecond();
+        $this->account->forceFill([
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'waba_name' => 'FitZone WABA',
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $lastVerifiedAt,
+            'verified_at' => $lastVerifiedAt,
+            'waba_status_synced_at' => null,
+        ])->save();
+
+        Notification::fake();
+
+        $phone = $this->createPhone([
+            'waba_phone_number_id' => 'waba_state_notice_phone',
+            'phone_number' => '+15551234567',
+            'friendly_name' => '+15551234567',
+        ]);
+
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+        $apiMock->shouldReceive('get')
+            ->twice()
+            ->with('/waba_state_notice/phone_numbers', Mockery::type('array'), 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'data' => [
+                        [
+                            'id' => 'waba_state_notice_phone',
+                            'display_phone_number' => '+1 555 123 4567',
+                            'status' => 'PENDING',
+                        ],
+                    ],
+                ],
+            ]);
+        $apiMock->shouldReceive('post')
+            ->twice()
+            ->with('/waba_state_notice_phone/register', Mockery::type('array'), 'EAABTESTTOKEN')
+            ->andReturn(['success' => true, 'data' => ['success' => true]]);
+
+        $phoneSync = new MetaWabaService(new MetaContext($this->gym->id), $apiMock);
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $provider */
+        $provider = Mockery::mock(MetaWhatsAppProvider::class);
+        $provider->shouldReceive('getWabaDetails')
+            ->twice()
+            ->with('waba_state_notice', 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                ],
+            ]);
+        $provider->shouldReceive('syncWabaPhoneNumbers')
+            ->twice()
+            ->andReturnUsing(fn (): array => $phoneSync->syncWabaPhoneNumbers(
+                $this->gym->id,
+                'waba_state_notice',
+                'EAABTESTTOKEN',
+            ));
+        WhatsAppProviderFactory::setTestProvider($this->gym->id, $provider);
+
+        for ($cycle = 0; $cycle < 2; $cycle++) {
+            DB::transaction(fn () => (new SyncWabaStatus($this->account->id))->handle());
+
+            $this->account->refresh();
+            $this->assertSame(WhatsAppAccountStatusEnum::ACTIVE, $this->account->status);
+            $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $this->account->verification_status);
+            $this->assertSame(
+                $lastVerifiedAt->getTimestamp(),
+                $this->account->verification_status_synced_at?->getTimestamp(),
+            );
+            $phone->refresh();
+            $this->assertSame(WhatsAppPhoneNumberStatusEnum::ACTIVE, $phone->status);
+        }
+
+        $this->assertSame(
+            $lastVerifiedAt->getTimestamp(),
+            $this->account->verified_at?->getTimestamp(),
+        );
+        Notification::assertNothingSent();
+    }
+
+    #[Test]
+    public function a_genuine_meta_reported_verification_change_notifies_once_through_the_existing_diff_path(): void
+    {
+        $lastVerifiedAt = now()->subHour()->startOfSecond();
+        $this->account->forceFill([
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'waba_status_synced_at' => null,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verification_status_synced_at' => $lastVerifiedAt,
+        ])->save();
+
+        Notification::fake();
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $provider */
+        $provider = Mockery::mock(MetaWhatsAppProvider::class);
+        $provider->shouldReceive('getWabaDetails')
+            ->twice()
+            ->with('waba_state_notice', 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+        $provider->shouldReceive('syncWabaPhoneNumbers')->twice()->andReturn(['success' => true]);
+        WhatsAppProviderFactory::setTestProvider($this->gym->id, $provider);
+
+        DB::transaction(fn () => (new SyncWabaStatus($this->account->id))->handle());
+
+        $this->assertSame(
+            WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED,
+            $this->account->refresh()->verification_status,
+        );
+        Notification::assertSentTo(
+            $this->owner,
+            WhatsAppAccountStateChangedNotification::class,
+            fn ($notification, array $channels): bool => $channels === ['mail', 'database']
+                && str_contains(implode(' ', $notification->toMail($this->owner)->introLines), 'WABA verification'),
+        );
+        Notification::assertSentTo(
+            $this->manager,
+            WhatsAppAccountStateChangedNotification::class,
+            fn ($notification, array $channels): bool => $channels === ['database'],
+        );
+        Notification::assertSentTo(
+            $this->receptionist,
+            WhatsAppAccountStateChangedNotification::class,
+            fn ($notification, array $channels): bool => $channels === ['database'],
+        );
+        Notification::assertNotSentTo($this->trainer, WhatsAppAccountStateChangedNotification::class);
+
+        DB::transaction(fn () => (new SyncWabaStatus($this->account->id))->handle());
+
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 1);
+        Notification::assertSentToTimes($this->manager, WhatsAppAccountStateChangedNotification::class, 1);
     }
 
     #[Test]

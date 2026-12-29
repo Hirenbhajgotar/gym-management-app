@@ -1,7 +1,7 @@
 ---
 feature: WhatsApp Services, Controllers & Commands
 status: active
-last_updated: 2026-09-10
+last_updated: 2026-12-27
 related_docs:
   - whatsapp-overview.md
   - whatsapp-templates-fields.md
@@ -291,12 +291,24 @@ Migrates existing tenants from a shared WABA (WhatsApp Business Account) to indi
 
 Reports broadcast recipients that carry a provider message id and have no usage-log row. With `--execute` it creates the missing ledger rows in chunks. Without that option it writes nothing. Reruns do not duplicate rows.
 
+### ReconcileWhatsAppDeliveryStatusCommand
+
+**File:** `app/Console/Commands/ReconcileWhatsAppDeliveryStatusCommand.php`
+**Signature:** `whatsapp:reconcile-delivery-status {--execute} {--gym=} {--since=} {--limit=}`
+
+Opt-in safety net for sends whose delivery callback was missed. Resolves each gym's provider through `WhatsAppProviderFactory`, selects `whatsapp_usage_logs` rows still in `sent` with a provider message id, and fetches the current status from the source matching the gym's provider:
+
+- **Meta:** `MetaMessagingService::getMessageStatus()` calls the WhatsApp Message History API at `GET /{version}/{phone_number_id}/message_history` with query parameters `message_id={wamid}`, `fields=id,message_id,events{delivery_status,timestamp,error_description}` and `limit=25`, using the tenant's phone number id from `MetaContext` (Meta Graph API has no `GET /{wamid}` message node). It selects the latest event by timestamp (non-positive numeric timestamps are treated as missing, equal timestamps favour the later event), maps `DELIVERED`, `READ`, `SENT`, `FAILED` and `ERROR` (and other statuses case-normalised) into the shared `{success, status, timestamp, error_message?}` result, and keeps `error_description` sanitized only for failed events. A missing phone number id returns a static failure (`Phone number not configured`), a Meta API error returns a sanitized failure, and no matching history entry returns a 404 not-found result, so the command records a masked skip diagnostic (404 as `unknown_message_id`; other failures as `provider_api_error`). A matching entry with no usable `delivery_status` returns `success: true` with a blank status so the command logs a `blank_provider_status` skip instead of conflating it with a missing message. Provider message ids, phone numbers and tokens are never exposed.
+- **Twilio:** `TwilioMessagingService::getMessageStatus()` still reads the tenant-scoped message resource; the Twilio path is unchanged.
+
+Without `--execute` it reports eligible, changed, unchanged and skipped counts and writes nothing. With `--execute` every transition is applied through `DeliveryStatusIngestion`, updating both the usage log and the broadcast recipient, using the provider event time when available and requesting the existing coalesced realtime refresh for the gym. `--gym`, `--since` and `--limit` bound the work. Rows without a provider message id, unknown ids, unsupported or blank provider statuses (`blank_provider_status`), provider API failures (including sanitized Meta failures) and rows that became terminal are skipped with masked diagnostics; the console prints a `Skipped by reason:` breakdown and actionable warnings when Meta message history is empty for the configured phone number or a local connection error (such as an unresolvable `REDIS_HOST` on the Windows host) blocks provider lookup. `--limit` bounds both the eligible scan and the missing-id scan. It is idempotent, forward-only, never sends messages and is not scheduled. Twilio status callbacks still omit a timestamp and fall back to processing time for `delivered_at`; that existing limitation is unchanged.
+
 ### WhatsAppWebhookHealth
 
 **File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
 **Signature:** `whatsapp:webhook-health {--url=} {--check}`
 
-Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app and reports whether the operator has recorded the `messages` delivery-status field as subscribed via `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED`. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app, flags loopback/localhost callback URLs as unreachable by Meta (`CALLBACK REACHABILITY: LOCALHOST (NOT PUBLIC)`, failing the health check), and reports the operator record for the `messages` delivery-status field: subscribed, explicitly not subscribed, or not recorded when `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED` is unset. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
 
 ---
 
