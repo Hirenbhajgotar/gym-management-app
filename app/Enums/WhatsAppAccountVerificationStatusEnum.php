@@ -88,6 +88,21 @@ enum WhatsAppAccountVerificationStatusEnum: string implements HasColor, HasIcon,
     }
 
     /**
+     * Map a recognised Meta WABA verification status, or null when the provider
+     * value is absent or outside the known vocabulary.
+     */
+    public static function tryFromMetaVerificationStatus(?string $status): ?self
+    {
+        $normalised = strtoupper(trim((string) $status));
+
+        if ($normalised === '' || $normalised === 'NONE') {
+            return null;
+        }
+
+        return self::META_VERIFICATION_STATUS_MAP[$normalised] ?? null;
+    }
+
+    /**
      * Map Meta WABA verification status to WhatsAppAccountVerificationStatusEnum.
      */
     public static function fromMetaVerificationStatus(?string $status): self

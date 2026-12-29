@@ -590,7 +590,7 @@ class RolesAndPermissionsService
                     continue;
                 }
 
-                $prefix = $this->convertFromClassName($reflection->getShortName(), 'Page');
+                $slug = $this->derivePageSlug($reflection);
 
                 $instance = $reflection->newInstanceWithoutConstructor();
                 $defaultRolePerms = $instance->defaultRolePermissions();
@@ -599,7 +599,7 @@ class RolesAndPermissionsService
                     $roleName = $role instanceof DefaultRole ? $role->value : (string) $role;
 
                     if (filled($actions)) {
-                        $assignments[$roleName][] = "page_{$prefix}";
+                        $assignments[$roleName][] = $slug;
                     }
                 }
             }

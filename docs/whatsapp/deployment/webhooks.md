@@ -18,7 +18,7 @@ WHATSAPP_WEBHOOK_THROTTLE_PER_MINUTE=600
 WHATSAPP_WEBHOOK_INVALID_THROTTLE_PER_MINUTE=20
 ```
 
-Set `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED=true` only after subscribing to the `messages` field in the Meta App Dashboard. `whatsapp:webhook-health` reports this operator record as subscribed or not subscribed; the app cannot query the subscription state from Meta.
+Set `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED=true` only after subscribing to the `messages` field in the Meta App Dashboard. Leave it unset until the subscription status is recorded; `whatsapp:webhook-health` reports whether the operator record is subscribed, explicitly not subscribed, or not recorded. The app cannot query the subscription state from Meta.
 
 ## Verify
 

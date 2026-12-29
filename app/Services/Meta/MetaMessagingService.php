@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Meta;
 
+use App\Helpers\WhatsAppSanitizer;
 use App\Interfaces\MessagingInterface;
 use App\Models\Gym;
 use App\Models\WhatsAppPhoneNumber;
@@ -13,6 +14,8 @@ use App\Services\WhatsApp\WhatsAppBroadcastService;
 use App\Services\WhatsApp\WhatsAppCreditService;
 use App\Services\WhatsApp\WhatsAppSendCharge;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Throwable;
 
 /**
  * Meta Messaging Service.
@@ -302,13 +305,182 @@ class MetaMessagingService implements MessagingInterface
     }
 
     /**
-     * Get message status.
+     * Fetch the latest delivery event for a provider message id from Meta's
+     * WhatsApp Message History API.
      *
-     * @param  string  $messageId  Message SID or ID
-     * @return array{success: bool, status?: string, delivered_at?: ?string, read_at?: ?string, error?: string, data?: array<array-key, mixed>}
+     * Graph API has no GET /{wamid} node; message history is queried through
+     * the sending phone number id with a message_id filter. The response
+     * carries events under `data[].events.data[]`, so this normalises the
+     * latest event by timestamp into the status shape the reconciliation
+     * command and DeliveryStatusIngestion already understand.
+     *
+     * @param  string  $messageId  Provider message id (wamid)
+     * @return array{
+     *     success: bool,
+     *     status: int|string|null,
+     *     timestamp?: string,
+     *     error_message?: string,
+     *     error?: string
+     * }
      */
     public function getMessageStatus(string $messageId): array
     {
-        return $this->api->get("/{$messageId}");
+        $phoneNumberId = $this->context->getPhoneNumberId();
+
+        if (! is_string($phoneNumberId) || trim($phoneNumberId) === '') {
+            return [
+                'success' => false,
+                'status' => null,
+                'error' => 'Phone number not configured',
+            ];
+        }
+
+        $response = $this->api->get('/' . trim($phoneNumberId) . '/message_history', [
+            'message_id' => $messageId,
+            'fields' => 'id,message_id,events{delivery_status,timestamp,error_description}',
+            'limit' => 25,
+        ]);
+
+        if (($response['success'] ?? false) !== true) {
+            $error = is_string($response['error'] ?? null)
+                ? $response['error']
+                : 'Meta message history lookup failed';
+
+            return [
+                'success' => false,
+                'status' => is_int($response['status'] ?? null) ? $response['status'] : null,
+                'error' => WhatsAppSanitizer::sanitizeError($error, [$messageId]),
+            ];
+        }
+
+        $responseData = $response['data'] ?? null;
+        $entries = is_array($responseData) ? ($responseData['data'] ?? null) : null;
+        $selection = $this->selectLatestMessageHistoryEvent(is_array($entries) ? $entries : [], $messageId);
+        $event = $selection['latest'];
+
+        if ($event === null) {
+            if ($selection['matched']) {
+                return [
+                    'success' => true,
+                    'status' => '',
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => 404,
+                'error' => 'Message not found in Meta message history',
+            ];
+        }
+
+        $rawStatus = $event['delivery_status'] ?? null;
+        $normalisedStatus = $this->normaliseHistoryStatus(is_string($rawStatus) ? $rawStatus : '');
+
+        $result = [
+            'success' => true,
+            'status' => $normalisedStatus,
+        ];
+
+        $timestamp = $event['timestamp'] ?? null;
+
+        if (is_string($timestamp) || is_int($timestamp) || is_float($timestamp)) {
+            $timestampText = trim((string) $timestamp);
+
+            if ($timestampText !== '') {
+                $result['timestamp'] = $timestampText;
+            }
+        }
+
+        if ($normalisedStatus === 'failed') {
+            $description = $event['error_description'] ?? null;
+
+            if (is_string($description) && trim($description) !== '') {
+                $result['error_message'] = WhatsAppSanitizer::sanitizeError(
+                    trim($description),
+                    [$messageId],
+                );
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $entries
+     * @return array{matched: bool, latest: array<string, mixed>|null}
+     */
+    private function selectLatestMessageHistoryEvent(array $entries, string $messageId): array
+    {
+        $latest = null;
+        $latestRank = PHP_INT_MIN;
+        $matched = false;
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $entryMessageId = $entry['message_id'] ?? null;
+
+            if (is_string($entryMessageId) && trim($entryMessageId) !== '' && $entryMessageId !== $messageId) {
+                continue;
+            }
+
+            $matched = true;
+
+            $events = $entry['events'] ?? null;
+            $rows = is_array($events) && is_array($events['data'] ?? null) ? $events['data'] : [];
+
+            foreach ($rows as $event) {
+                if (! is_array($event)) {
+                    continue;
+                }
+
+                $status = $event['delivery_status'] ?? null;
+
+                if (! is_string($status) || trim($status) === '') {
+                    continue;
+                }
+
+                $rank = $this->parseHistoryTimestamp($event['timestamp'] ?? null) ?? PHP_INT_MIN;
+
+                if ($latest === null || $rank >= $latestRank) {
+                    $latest = $event;
+                    $latestRank = $rank;
+                }
+            }
+        }
+
+        return ['matched' => $matched, 'latest' => $latest];
+    }
+
+    private function parseHistoryTimestamp(mixed $value): ?int
+    {
+        if (is_numeric($value)) {
+            $timestamp = (int) $value;
+
+            return $timestamp > 0 ? $timestamp : null;
+        }
+
+        if (is_string($value) && trim($value) !== '') {
+            try {
+                return Carbon::parse($value)->getTimestamp();
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private function normaliseHistoryStatus(string $status): string
+    {
+        return match (strtoupper(trim($status))) {
+            'SENT' => 'sent',
+            'DELIVERED' => 'delivered',
+            'READ' => 'read',
+            'FAILED', 'ERROR' => 'failed',
+            default => strtolower(trim($status)),
+        };
     }
 }

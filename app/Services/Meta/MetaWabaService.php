@@ -938,7 +938,6 @@ class MetaWabaService implements WabaSetupInterface
         $phoneId = $targetPhoneData['id'];
         $displayNumber = $targetPhoneData['display_phone_number'];
         $metaStatus = $targetPhoneData['status'] ?? null;
-        $failed = 0;
 
         $normalizedNumber = $this->normalizePhoneNumber($displayNumber);
 
@@ -949,7 +948,6 @@ class MetaWabaService implements WabaSetupInterface
             if ($regResult['success']) {
                 $metaStatus = 'CONNECTED';
             } else {
-                $failed++;
                 Log::warning('WABA phone number registration failed during sync', [
                     'gym_id' => $gymId,
                     'phone_number_id' => $phoneId,
@@ -978,17 +976,6 @@ class MetaWabaService implements WabaSetupInterface
                 'status' => $metaStatus,
             ],
         ];
-
-        // Only auto-verify when phone number registered successfully AND the
-        // account is already active. Never clobber review-derived status: the
-        // SyncWabaStatus job owns status/verification based on Meta's review verdict.
-        if ($failed === 0 && filled($synced) && $account->status === WhatsAppAccountStatusEnum::ACTIVE) {
-            $account->update([
-                'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
-                'verification_status_synced_at' => $syncedAt,
-                'verified_at' => $syncedAt,
-            ]);
-        }
 
         WhatsAppProviderFactory::invalidateProviderCache($gymId);
 

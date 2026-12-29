@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use Filament\Support\Contracts\HasColor;
+use Filament\Support\Contracts\HasIcon;
 use Filament\Support\Contracts\HasLabel;
 
-enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
+enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasIcon, HasLabel
 {
     case DRAFT = 'draft';
     case SCHEDULED = 'scheduled';
@@ -43,6 +44,20 @@ enum WhatsAppBroadcastStatusEnum: string implements HasColor, HasLabel
             self::CANCELLED => 'danger',
             self::FAILED => 'danger',
             self::SKIPPED => 'warning',
+        };
+    }
+
+    public function getIcon(): ?string
+    {
+        return match ($this) {
+            self::DRAFT => 'heroicon-m-pencil-square',
+            self::SCHEDULED => 'heroicon-m-clock',
+            self::SENDING => 'heroicon-m-paper-airplane',
+            self::COMPLETED => 'heroicon-m-check-circle',
+            self::COMPLETED_WITH_ERRORS => 'heroicon-m-exclamation-triangle',
+            self::CANCELLED => 'heroicon-m-x-circle',
+            self::FAILED => 'heroicon-m-x-circle',
+            self::SKIPPED => 'heroicon-m-forward',
         };
     }
 

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Filament\Admin\Clusters\Reports\Pages\MemberReports;
+use App\Filament\Admin\Pages\WhatsApp\MessageActivityBroadcast;
 use App\Filament\Admin\Resources\BroadcastSeriesResource\Pages\ViewBroadcastSeries;
 use App\Filament\Admin\Resources\GymMemberResource\Pages\EditGymMember;
+use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource\Pages\ViewWhatsAppBroadcastActivity;
 use App\Models\Blog;
 use App\Models\BroadcastSeries;
 use App\Models\CmsPage;
@@ -15,6 +17,8 @@ use App\Models\GymMember;
 use App\Models\Permission;
 use App\Models\ShareableReportLink;
 use App\Models\User;
+use App\Models\WhatsAppBroadcast;
+use App\Models\WhatsAppTemplate;
 use App\Services\RolesAndPermissionsService;
 use Filament\Clusters\Cluster;
 use Filament\Facades\Filament;
@@ -134,6 +138,10 @@ class PageScanSmokeTest extends TestCase
         $labels = array_column($targets, 'label');
         foreach ([
             'App\\Filament\\Admin\\Pages\\Dashboard',
+            'App\\Filament\\Admin\\Pages\\WhatsApp\\MessageActivity',
+            'App\\Filament\\Admin\\Pages\\WhatsApp\\MessageActivityBroadcast',
+            'App\\Filament\\Admin\\Resources\\WhatsAppBroadcastActivityResource\\Pages\\ListWhatsAppBroadcastActivities',
+            'App\\Filament\\Admin\\Resources\\WhatsAppBroadcastActivityResource\\Pages\\ViewWhatsAppBroadcastActivity',
             'App\\Filament\\Admin\\Pages\\Tenancy\\EditGymProfile',
             'App\\Filament\\Admin\\Pages\\Tenancy\\RegisterGym',
             'App\\Filament\\Staff\\Pages\\Dashboard',
@@ -346,6 +354,11 @@ class PageScanSmokeTest extends TestCase
         $cmsPage = CmsPage::factory()->create(['is_published' => true]);
         $member = GymMember::factory()->create(['gym_id' => $this->gym->id]);
         $series = BroadcastSeries::factory()->create(['gym_id' => $this->gym->id]);
+        $template = WhatsAppTemplate::factory()->create(['gym_id' => $this->gym->id]);
+        $broadcast = WhatsAppBroadcast::factory()->create([
+            'gym_id' => $this->gym->id,
+            'whatsapp_template_id' => $template->id,
+        ]);
         $link = ShareableReportLink::query()->create([
             'gym_id' => $this->gym->id,
             'user_id' => $this->ownerUser->id,
@@ -394,6 +407,20 @@ class PageScanSmokeTest extends TestCase
             ],
             ViewBroadcastSeries::class => [
                 'url' => ViewBroadcastSeries::getUrl([$series], true, 'admin', $this->gym),
+                'panel' => 'admin',
+                'tenant' => $this->gym,
+                'userId' => $this->ownerUser->id,
+                'kind' => 'filament',
+            ],
+            MessageActivityBroadcast::class => [
+                'url' => MessageActivityBroadcast::getUrl(['broadcast' => $broadcast->id], true, 'admin', $this->gym),
+                'panel' => 'admin',
+                'tenant' => $this->gym,
+                'userId' => $this->ownerUser->id,
+                'kind' => 'filament',
+            ],
+            ViewWhatsAppBroadcastActivity::class => [
+                'url' => ViewWhatsAppBroadcastActivity::getUrl(['record' => $broadcast->id], true, 'admin', $this->gym),
                 'panel' => 'admin',
                 'tenant' => $this->gym,
                 'userId' => $this->ownerUser->id,

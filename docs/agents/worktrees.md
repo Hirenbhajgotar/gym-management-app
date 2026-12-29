@@ -6,7 +6,7 @@ Use one worktree per ticket, based on the current integration branch. Bootstrap 
 php scripts/worktree-bootstrap.php ../<slug> ticket/<slug> integration/<branch>
 ```
 
-The script creates the worktree, copies `.env` and `.env.testing`, and prepares `vendor/`. On Windows it copies `vendor/` with multi-threaded robocopy; never use a directory junction because `git worktree remove` follows it and can delete the primary checkout's vendor. On Unix it creates a symlink, which `git worktree remove` safely unlinks. If a new class is not autoloaded: on Windows (the worktree owns a copied vendor) run `composer dump-autoload` in the worktree; on Unix (the worktree shares the primary vendor symlink) run it in the primary checkout, and only when the class exists there.
+The script creates the worktree, copies `.env` and `.env.testing`, prepares `vendor/`, and warms `bootstrap/cache/blade-icons.php` via `php artisan icons:cache --env=testing` so the first test boot does not rescan every SVG icon set (~100s per test on Windows without the cache). On Windows it copies `vendor/` with multi-threaded robocopy; never use a directory junction because `git worktree remove` follows it and can delete the primary checkout's vendor. On Unix it creates a symlink, which `git worktree remove` safely unlinks. If a new class is not autoloaded: on Windows (the worktree owns a copied vendor) run `composer dump-autoload` in the worktree; on Unix (the worktree shares the primary vendor symlink) run it in the primary checkout, and only when the class exists there.
 
 Do not copy `graphify-out/`: it stays in the primary checkout. In a worktree, read files directly instead of running `graphify query`.
 
@@ -54,4 +54,4 @@ Check the remote branch list when the integration branch is ambiguous. A PR base
 
 Launch at most two background subagents at once; wait for both to finish before the next batch. More than two concurrent subagents can crash the harness session.
 
-Confirm the branch is based on the integration tip before starting; reset onto it if it is not.
+Confirm the branch is based on the integration tip before starting; reset onto it if it is not. After switching models, dispatch fresh subagent sessions from the existing worktree state; resuming a pre-switch session keeps the old model.

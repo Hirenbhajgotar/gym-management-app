@@ -150,6 +150,33 @@ class TwilioContext
         );
     }
 
+    /**
+     * Credentials for direct Twilio REST reads for the current gym.
+     *
+     * Mirrors getClient(): the master account is used for sandbox and system
+     * tenants, and the gym subaccount is used everywhere else.
+     *
+     * @return array{account_sid: string, auth_token: string}
+     */
+    public function getRestCredentials(): array
+    {
+        if ($this->useSandbox || $this->isSystemTenant()) {
+            return [
+                'account_sid' => $this->masterAccountSid,
+                'auth_token' => $this->masterAuthToken,
+            ];
+        }
+
+        if (! $this->account || blank($this->account->twilio_account_sid) || blank($this->account->twilio_auth_token)) {
+            throw new Exception('No WhatsApp account found for this gym');
+        }
+
+        return [
+            'account_sid' => (string) $this->account->twilio_account_sid,
+            'auth_token' => (string) $this->account->twilio_auth_token,
+        ];
+    }
+
     public function getSenderPhoneNumber(): ?string
     {
         return $this->phoneNumber?->phone_number;
