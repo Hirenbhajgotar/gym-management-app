@@ -98,6 +98,10 @@ class WhatsAppTemplateWebhookController extends Controller
             $expectedSignature = 'sha256=' . hash_hmac('sha256', $payload, $appSecret);
 
             if (! hash_equals($expectedSignature, $signature)) {
+                Log::warning('WhatsApp template webhook: invalid signature', [
+                    'ip' => $request->ip(),
+                ]);
+
                 return WebhookAbuseLimiter::guardInvalidSignature($request)
                     ?? response()->json(['error' => 'Invalid signature'], 401);
             }
@@ -105,6 +109,7 @@ class WhatsAppTemplateWebhookController extends Controller
             // Parse the webhook payload
             /** @var array<string, mixed> $data */
             $data = $request->all();
+            Log::info('WhatsApp template webhook: payload', $data);
 
             if (! isset($data['entry']) || ! is_array($data['entry'])) {
                 Log::info('WhatsApp template webhook: no entries in payload');

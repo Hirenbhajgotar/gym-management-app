@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "humanizer": {
+      "source": "blader/humanizer",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "eb2c0a67956c4a404284610c44828e10431d5ea2dec9ef3b2fbfa1061006593b"
+    },
     "phpstan-fixer": {
       "source": "smithery.ai",
       "sourceType": "well-known",

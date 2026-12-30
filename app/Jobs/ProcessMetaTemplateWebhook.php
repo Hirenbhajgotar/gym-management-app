@@ -83,6 +83,10 @@ class ProcessMetaTemplateWebhook implements ShouldBeUnique, ShouldQueue
 
             return;
         }
+        Log::info('ProcessMetaTemplateWebhook: account found', [
+            'waba_id' => $this->wabaId,
+            'account_id' => $account->id,
+        ]);
         // Find the template by Meta's template ID
         $template = Cache::flexible("whatsapp:template:gym_id:{$account->gym_id}:template_id:{$this->metaTemplateId}", [30, 120], function () use ($account) {
             return WhatsAppTemplate::query()->where('gym_id', $account->gym_id)->where('meta_template_id', $this->metaTemplateId)->first();
