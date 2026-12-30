@@ -17,6 +17,7 @@ use App\Models\WhatsAppTemplate;
 use App\Models\WhatsAppUsageLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
@@ -83,6 +84,8 @@ class WhatsAppTemplateWebhookTest extends TestCase
     #[Test]
     public function test_webhook_invalid_signature_returns_401(): void
     {
+        Log::spy();
+
         $response = $this->postJson('/api/webhooks/whatsapp/templates-status', [
             'entry' => [
                 [
@@ -101,6 +104,11 @@ class WhatsAppTemplateWebhookTest extends TestCase
 
         $response->assertUnauthorized();
         $response->assertJson(['error' => 'Invalid signature']);
+
+        Log::shouldHaveReceived('warning')
+            ->withArgs(function (string $message, array $context): bool {
+                return str_contains(strtolower($message), 'invalid signature') && ! isset($context['signature']);
+            });
     }
 
     #[Test]

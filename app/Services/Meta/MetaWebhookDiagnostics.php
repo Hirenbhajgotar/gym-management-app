@@ -39,7 +39,7 @@ final class MetaWebhookDiagnostics
             $rows[] = ['META PHONE VERIFICATION', 'NOT CONFIGURED', 'No phone number id is stored for this gym.'];
             $rows[] = ['META MESSAGE HISTORY', 'UNAVAILABLE', 'Configure a Meta phone number first.'];
         } else {
-            $rows[] = $this->phoneVerification($api, trim($phoneNumberId));
+            array_push($rows, ...$this->phoneVerification($api, trim($phoneNumberId)));
             $rows[] = $this->messageHistory($api, trim($phoneNumberId));
         }
 
@@ -49,20 +49,20 @@ final class MetaWebhookDiagnostics
     }
 
     /**
-     * @return array{0: string, 1: string, 2: string}
+     * @return array<int, array{0: string, 1: string, 2: string}>
      */
     private function phoneVerification(MetaApiClient $api, string $phoneNumberId): array
     {
         $response = $api->get('/' . $phoneNumberId, [
-            'fields' => 'id,display_phone_number,code_verification_status,status',
+            'fields' => 'id,display_phone_number,code_verification_status,name_status,status',
         ]);
 
         if (($response['success'] ?? false) !== true) {
-            return [
+            return [[
                 'META PHONE VERIFICATION',
                 'ERROR (HTTP ' . (string) ($response['status'] ?? 'unknown') . ')',
                 WhatsAppSanitizer::sanitizeError((string) ($response['error'] ?? 'Meta phone lookup failed')),
-            ];
+            ]];
         }
 
         $data = is_array($response['data'] ?? null) ? $response['data'] : [];
@@ -72,11 +72,18 @@ final class MetaWebhookDiagnostics
         $displayPhone = is_string($data['display_phone_number'] ?? null)
             ? $this->maskPhone($data['display_phone_number'])
             : 'unknown';
+        $nameStatus = is_string($data['name_status'] ?? null) && trim($data['name_status']) !== ''
+            ? $data['name_status']
+            : 'UNKNOWN';
+        $details = 'Phone ' . $displayPhone . '; connection ' . (string) ($data['status'] ?? 'unknown') . '.';
+
+        if ($verification !== 'VERIFIED') {
+            $details .= ' Re-verify with request_code/verify_code and register: an unverified or expired number can accept sends without delivering them, leaving delivery status empty.';
+        }
 
         return [
-            'META PHONE VERIFICATION',
-            $verification,
-            'Phone ' . $displayPhone . '; connection ' . (string) ($data['status'] ?? 'unknown') . '.',
+            ['META PHONE VERIFICATION', $verification, $details],
+            ['META NAME STATUS', $nameStatus, 'Display-name certification status reported by Meta for this phone number.'],
         ];
     }
 
