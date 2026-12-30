@@ -23,7 +23,7 @@ Resolve the tenant provider once per table render and pass it into row closures.
 
 When `delivered_at` stays null or `whatsapp:reconcile-delivery-status` skips rows, run these in order before reading provider code:
 
-1. `php artisan whatsapp:webhook-health --meta` — callback reachability, `messages` field subscription, masked Meta phone verification (`EXPIRED` blocks delivery), `message_history` availability, and token scopes.
+1. `php artisan whatsapp:webhook-health --meta` — callback reachability, `messages` field subscription, masked Meta phone verification (`EXPIRED` lets Meta accept sends without delivering them, so no delivery webhook or `message_history` entry appears; re-verify with `request_code`/`verify_code` then `/register`), `name_status`, `message_history` availability, and token scopes.
 2. Reconciliation's `Skipped by reason:` breakdown — `unknown_message_id` means Meta has no history for the configured phone number; `provider_api_error` with `getaddrinfo` means a hostname such as `REDIS_HOST=redis` does not resolve where the command runs (use `docker-compose exec -T app` on Windows).
 3. Treat `wamid` as an opaque provider id: never decode it to infer a sender or recipient phone number. The sending phone is `MetaContext::getPhoneNumberId()`.
 4. Decisions and command contracts: `docs/adr/adr-0026-waba-verification-ownership-and-delivery-status-reconciliation.md` and `docs/whatsapp/feature/whatsapp-services-controllers-commands.md` (Reconcile and Health sections).

@@ -283,6 +283,61 @@ class WhatsAppWebhookHealthCommandTest extends TestCase
     }
 
     #[Test]
+    public function it_explains_expired_meta_phone_verification_as_a_delivery_blocker(): void
+    {
+        Config::set('services.meta.app_secret', 'secret');
+        Config::set('services.meta.webhook_verify_token', 'verify-token');
+        Config::set('services.meta.webhook_delivery_status_subscribed', true);
+        Config::set('services.meta.app_id', '847710218291131');
+
+        $gym = Gym::factory()->create();
+        $phoneDigits = '9184692' . str_pad((string) $gym->id, 8, '0', STR_PAD_LEFT);
+        $phoneNumberId = '1370412599' . str_pad((string) $gym->id, 6, '0', STR_PAD_LEFT);
+
+        $account = WhatsAppAccount::query()->create([
+            'gym_id' => $gym->id,
+            'waba_id' => '1090170190377580',
+            'meta_access_token' => 'EAABTESTTOKEN',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+        ]);
+        WhatsAppPhoneNumber::query()->create([
+            'whatsapp_account_id' => $account->id,
+            'waba_phone_number_id' => $phoneNumberId,
+            'phone_number' => '+' . $phoneDigits,
+            'country_code' => 'IN',
+            'status' => WhatsAppPhoneNumberStatusEnum::ACTIVE,
+            'type' => WhatsAppPhoneNumberTypesEnum::BUSINESS,
+        ]);
+
+        Http::fake([
+            '*/debug_token*' => Http::response(['data' => ['is_valid' => true]], 200),
+            '*/' . $phoneNumberId . '?*' => Http::response([
+                'id' => $phoneNumberId,
+                'display_phone_number' => '+91 84692 ' . substr($phoneDigits, -6),
+                'code_verification_status' => 'EXPIRED',
+                'name_status' => 'AVAILABLE_WITHOUT_REVIEW',
+                'status' => 'CONNECTED',
+            ], 200),
+            '*/message_history*' => Http::response(['data' => []], 200),
+        ]);
+
+        Artisan::call('whatsapp:webhook-health', [
+            '--meta' => true,
+            '--gym' => $gym->id,
+            '--url' => 'https://example.test/api/webhooks/whatsapp/templates-status',
+        ]);
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('EXPIRED', $output);
+        $this->assertStringContainsString('NAME STATUS', $output);
+        $this->assertStringContainsString('AVAILABLE_WITHOUT_REVIEW', $output);
+        $this->assertStringContainsString('request_code', $output);
+        $this->assertStringContainsString('verify_code', $output);
+        $this->assertStringContainsString('delivery', $output);
+    }
+
+    #[Test]
     public function it_reports_meta_lookup_failures_without_mislabeling_the_token(): void
     {
         Config::set('services.meta.app_secret', 'secret');
