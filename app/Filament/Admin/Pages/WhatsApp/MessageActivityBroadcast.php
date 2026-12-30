@@ -8,6 +8,7 @@ use App\Enums\DefaultRole;
 use App\Enums\WhatsAppBroadcastRecipientStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppBroadcastActivityResource;
 use App\Filament\BasePages\BasePage;
+use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppBroadcast;
 use App\Models\WhatsAppBroadcastRecipient;
 use Filament\Facades\Filament;
@@ -17,8 +18,12 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 
+/**
+ * @property-read ?WhatsAppAccount $whatsappAccount
+ */
 class MessageActivityBroadcast extends BasePage implements HasTable
 {
     use InteractsWithTable;
@@ -104,6 +109,20 @@ class MessageActivityBroadcast extends BasePage implements HasTable
         $this->broadcastId = (int) $record->getKey();
         $this->broadcastTitle = (string) $record->title;
         $this->backUrl = WhatsAppBroadcastActivityResource::getUrl('index', [], true, 'admin', $tenant);
+    }
+
+    #[Computed]
+    public function whatsappAccount(): ?WhatsAppAccount
+    {
+        $tenant = Filament::getTenant();
+
+        if ($tenant === null) {
+            return null;
+        }
+
+        return WhatsAppAccount::query()
+            ->where('gym_id', (int) $tenant->getKey())
+            ->first();
     }
 
     public function getTitle(): string

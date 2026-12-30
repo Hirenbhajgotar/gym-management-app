@@ -165,6 +165,8 @@
 </style>
 
     <div class="wa-dash-page">
+        <x-whatsapp.webhook-banner :account="$this->whatsappAccount" />
+
         @unless($hasWhatsAppSetup)
             <x-filament::section class="wa-dash-notice wa-dash-notice--danger">
                 <div class="flex items-start gap-4">
