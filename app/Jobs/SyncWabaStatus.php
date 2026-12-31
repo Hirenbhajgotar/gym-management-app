@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Helpers\WhatsAppSanitizer;
 use App\Models\WhatsAppAccount;
 use App\Providers\WhatsAppProviderFactory;
 use App\Services\Meta\MetaWabaService;
@@ -127,7 +128,22 @@ class SyncWabaStatus implements ShouldBeUnique, ShouldQueue
             $attributes['verification_status_synced_at'] = $syncedAt;
         }
 
+        $verificationChanged = isset($attributes['verification_status'])
+            && $mappedVerificationStatus !== null
+            && $currentVerificationStatus !== $mappedVerificationStatus->value;
+
         $account->update($attributes);
+
+        if ($verificationChanged && $mappedVerificationStatus !== null) {
+            Log::info('WhatsApp verification status changed', [
+                'source' => 'sync_waba_status',
+                'account_id' => $this->whatsAppAccountId,
+                'waba_id' => WhatsAppSanitizer::maskMessageId((string) $account->waba_id),
+                'previous' => $currentVerificationStatus,
+                'current' => $mappedVerificationStatus->value,
+                'raw_meta_status' => $verificationStatus,
+            ]);
+        }
 
         if (method_exists($provider, 'syncWabaPhoneNumbers')) {
             $provider->syncWabaPhoneNumbers($account->gym_id, $account->waba_id, $account->meta_access_token);

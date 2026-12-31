@@ -155,6 +155,8 @@ class MetaWabaService implements WabaSetupInterface
             ->where('gym_id', $gymId)
             ->value('waba_id');
 
+        $mappedVerificationStatus = $this->mapBusinessVerificationStatus($verificationResult['business_verification_status'] ?? null);
+
         $accountAttributes = [
             'business_name' => htmlspecialchars(strip_tags($businessName ?? '')),
             'business_email' => filter_var($businessData['business_email'] ?? null, FILTER_VALIDATE_EMAIL) ?: null,
@@ -165,8 +167,8 @@ class MetaWabaService implements WabaSetupInterface
             'embedded_signup_completed' => true,
             'status' => $this->mapWabaStatus($verificationResult['status'] ?? null),
             'provider_type' => WhatsAppProviderTypeEnum::WABA,
-            'verification_status' => $this->mapBusinessVerificationStatus($verificationResult['business_verification_status'] ?? null),
-            'verified_at' => now(),
+            'verification_status' => $mappedVerificationStatus,
+            'verified_at' => $mappedVerificationStatus === WhatsAppAccountVerificationStatusEnum::VERIFIED ? now() : null,
         ];
 
         if ($existingWabaId !== $wabaId) {
