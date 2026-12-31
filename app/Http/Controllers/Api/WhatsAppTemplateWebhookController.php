@@ -109,7 +109,6 @@ class WhatsAppTemplateWebhookController extends Controller
             // Parse the webhook payload
             /** @var array<string, mixed> $data */
             $data = $request->all();
-            Log::info('WhatsApp template webhook: payload', $data);
 
             if (! isset($data['entry']) || ! is_array($data['entry'])) {
                 Log::info('WhatsApp template webhook: no entries in payload');
