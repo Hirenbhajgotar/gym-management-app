@@ -1465,4 +1465,220 @@ class MetaWabaServiceTest extends TestCase
         $this->assertNull(MetaWabaService::extractAccountReviewStatus(['business_verification_status' => 'VERIFIED']));
         $this->assertNull(MetaWabaService::extractAccountReviewStatus(['status' => 123]));
     }
+
+    #[Test]
+    public function it_sets_verified_at_when_manual_waba_returns_verified_status(): void
+    {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+
+        $context = new MetaContext($gymId);
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+
+        $wabaId = '1057724660050086';
+        $phoneNumberId = '1163624323508414';
+        $accessToken = 'EAABTESTTOKEN';
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$phoneNumberId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $phoneNumberId,
+                    'display_phone_number' => '+918469290865',
+                ],
+            ]);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$wabaId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'Verified Gym WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'VERIFIED',
+                ],
+            ]);
+
+        $service = new MetaWabaService($context, $apiMock);
+
+        $result = $service->connectManualWaba(
+            $gymId,
+            $wabaId,
+            '+918469290865',
+            $accessToken,
+            $phoneNumberId
+        );
+
+        $this->assertTrue($result['success']);
+
+        $account = WhatsAppAccount::query()->where('gym_id', $gymId)->first();
+        $this->assertNotNull($account);
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::VERIFIED, $account->verification_status);
+        $this->assertNotNull($account->verified_at);
+    }
+
+    #[Test]
+    public function it_leaves_verified_at_null_when_manual_waba_returns_not_verified_or_omits_status(): void
+    {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+
+        $context = new MetaContext($gymId);
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+
+        $wabaId = '1057724660050086';
+        $phoneNumberId = '1163624323508414';
+        $accessToken = 'EAABTESTTOKEN';
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$phoneNumberId}", Mockery::type('array'), $accessToken)
+            ->twice()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $phoneNumberId,
+                    'display_phone_number' => '+918469290865',
+                ],
+            ]);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$wabaId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'Unverified Gym WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$wabaId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'Missing Status Gym WABA',
+                    'account_review_status' => 'APPROVED',
+                ],
+            ]);
+
+        $service = new MetaWabaService($context, $apiMock);
+
+        $notVerifiedResult = $service->connectManualWaba(
+            $gymId,
+            $wabaId,
+            '+918469290865',
+            $accessToken,
+            $phoneNumberId
+        );
+
+        $this->assertTrue($notVerifiedResult['success']);
+
+        $account = WhatsAppAccount::query()->where('gym_id', $gymId)->first();
+        $this->assertNotNull($account);
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $account->verification_status);
+        $this->assertNull($account->verified_at);
+
+        $omittedStatusResult = $service->connectManualWaba(
+            $gymId,
+            $wabaId,
+            '+918469290865',
+            $accessToken,
+            $phoneNumberId
+        );
+
+        $this->assertTrue($omittedStatusResult['success']);
+
+        $account->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $account->verification_status);
+        $this->assertNull($account->verified_at);
+    }
+
+    #[Test]
+    public function it_clears_stale_verified_at_when_reconnecting_verified_account_as_not_verified(): void
+    {
+        $gym = Gym::factory()->create();
+        $gymId = $gym->id;
+
+        $existingAccount = WhatsAppAccount::query()->create([
+            'gym_id' => $gymId,
+            'waba_id' => 'OLD_WABA',
+            'provider_type' => WhatsAppProviderTypeEnum::WABA,
+            'status' => WhatsAppAccountStatusEnum::ACTIVE,
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+            'verified_at' => now()->subDays(5),
+        ]);
+
+        $context = new MetaContext($gymId);
+        /** @var MetaApiClient&Mockery\MockInterface $apiMock */
+        $apiMock = Mockery::mock(MetaApiClient::class);
+
+        $wabaId = '1057724660050086';
+        $phoneNumberId = '1163624323508414';
+        $accessToken = 'EAABTESTTOKEN';
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$phoneNumberId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $phoneNumberId,
+                    'display_phone_number' => '+918469290865',
+                ],
+            ]);
+
+        /** @var Expectation $expectation */
+        $expectation = $apiMock->shouldReceive('get');
+        $expectation
+            ->with("/{$wabaId}", Mockery::type('array'), $accessToken)
+            ->once()
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'id' => $wabaId,
+                    'name' => 'Reconnected Unverified WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'NOT_VERIFIED',
+                ],
+            ]);
+
+        $service = new MetaWabaService($context, $apiMock);
+
+        $result = $service->connectManualWaba(
+            $gymId,
+            $wabaId,
+            '+918469290865',
+            $accessToken,
+            $phoneNumberId
+        );
+
+        $this->assertTrue($result['success']);
+
+        $existingAccount->refresh();
+        $this->assertSame(WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED, $existingAccount->verification_status);
+        $this->assertNull($existingAccount->verified_at);
+    }
 }

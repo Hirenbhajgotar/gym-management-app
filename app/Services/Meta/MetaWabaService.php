@@ -11,6 +11,7 @@ use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppPhoneNumberTypesEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Helpers\PhoneNumber;
+use App\Helpers\WhatsAppSanitizer;
 use App\Interfaces\WabaSetupInterface;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppPhoneNumber;
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Meta WABA Service.
@@ -92,7 +94,7 @@ class MetaWabaService implements WabaSetupInterface
                 $displayPhoneNumber = $verificationResult['display_phone_number'] ?? $phoneNumber;
                 $normalizedPhoneNumber = $this->normalizePhoneNumber($displayPhoneNumber);
 
-                return DB::transaction(function () use ($gymId, $wabaId, $phoneNumberId, $metaAccessToken, $verificationResult, $businessName, $normalizedPhoneNumber, $businessData) {
+                $result = DB::transaction(function () use ($gymId, $wabaId, $phoneNumberId, $metaAccessToken, $verificationResult, $businessName, $normalizedPhoneNumber, $businessData) {
                     $this->persistWabaConnection($gymId, $wabaId, $phoneNumberId, $metaAccessToken, $verificationResult, $businessName, $normalizedPhoneNumber, $businessData);
 
                     WhatsAppProviderFactory::invalidateProviderCache($gymId);
@@ -108,6 +110,11 @@ class MetaWabaService implements WabaSetupInterface
                         'message' => 'Manual WABA connected successfully',
                     ];
                 }, 5);
+
+                return array_merge(
+                    $result,
+                    $this->subscribeAfterConnect($gymId, $wabaId, $metaAccessToken),
+                );
             });
         } catch (LockTimeoutException $e) {
             return [
@@ -144,9 +151,13 @@ class MetaWabaService implements WabaSetupInterface
         string $normalizedPhoneNumber,
         ?array $businessData = null
     ): void {
-        $account = WhatsAppAccount::query()->updateOrCreate([
-            'gym_id' => $gymId,
-        ], [
+        $existingWabaId = WhatsAppAccount::query()
+            ->where('gym_id', $gymId)
+            ->value('waba_id');
+
+        $mappedVerificationStatus = $this->mapBusinessVerificationStatus($verificationResult['business_verification_status'] ?? null);
+
+        $accountAttributes = [
             'business_name' => htmlspecialchars(strip_tags($businessName ?? '')),
             'business_email' => filter_var($businessData['business_email'] ?? null, FILTER_VALIDATE_EMAIL) ?: null,
             'business_description' => htmlspecialchars(strip_tags($businessData['business_description'] ?? '')),
@@ -156,9 +167,17 @@ class MetaWabaService implements WabaSetupInterface
             'embedded_signup_completed' => true,
             'status' => $this->mapWabaStatus($verificationResult['status'] ?? null),
             'provider_type' => WhatsAppProviderTypeEnum::WABA,
-            'verification_status' => $this->mapBusinessVerificationStatus($verificationResult['business_verification_status'] ?? null),
-            'verified_at' => now(),
-        ]);
+            'verification_status' => $mappedVerificationStatus,
+            'verified_at' => $mappedVerificationStatus === WhatsAppAccountVerificationStatusEnum::VERIFIED ? now() : null,
+        ];
+
+        if ($existingWabaId !== $wabaId) {
+            $accountAttributes['webhook_subscribed_at'] = null;
+        }
+
+        $account = WhatsAppAccount::query()->updateOrCreate([
+            'gym_id' => $gymId,
+        ], $accountAttributes);
 
         $verificationPhoneId = $verificationResult['phone_number_id'] ?? null;
         $phoneId = is_string($verificationPhoneId) ? $verificationPhoneId : $phoneNumberId;
@@ -517,7 +536,9 @@ class MetaWabaService implements WabaSetupInterface
                 $accountStatus = $this->mapWabaStatus($reviewStatus);
                 $accountVerificationStatus = $this->mapBusinessVerificationStatus($verificationStatus);
 
-                return DB::transaction(function () use ($gymId, $wabaId, $accessToken, $phoneNumberId, $phoneDetails, $accountStatus, $accountVerificationStatus, $wabaName) {
+                $alreadyCompleted = false;
+
+                $result = DB::transaction(function () use ($gymId, $wabaId, $accessToken, $phoneNumberId, $phoneDetails, $accountStatus, $accountVerificationStatus, $wabaName, &$alreadyCompleted) {
                     // Double-check if already processed (Meta callback deduplication)
                     $existingAccount = WhatsAppAccount::query()->where('gym_id', $gymId)
                         ->where('waba_id', $wabaId)
@@ -525,6 +546,8 @@ class MetaWabaService implements WabaSetupInterface
                         ->first();
 
                     if ($existingAccount) {
+                        $alreadyCompleted = true;
+
                         return [
                             'success' => true,
                             'waba_id' => $wabaId,
@@ -537,6 +560,10 @@ class MetaWabaService implements WabaSetupInterface
                     // The unique lock above provides a dedup window so a concurrent
                     // callback cannot double-apply; updateOrCreate remains idempotent
                     // on gym_id, avoiding a firstOrCreate + update race.
+                    $existingWabaId = WhatsAppAccount::query()
+                        ->where('gym_id', $gymId)
+                        ->value('waba_id');
+
                     $accountData = [
                         'provider_type' => WhatsAppProviderTypeEnum::WABA,
                         'waba_id' => $wabaId,
@@ -546,6 +573,10 @@ class MetaWabaService implements WabaSetupInterface
                         'verification_status' => $accountVerificationStatus,
                         'waba_status_synced_at' => now(),
                     ];
+
+                    if ($existingWabaId !== $wabaId) {
+                        $accountData['webhook_subscribed_at'] = null;
+                    }
 
                     if (filled($wabaName)) {
                         $accountData['waba_name'] = $wabaName;
@@ -599,6 +630,15 @@ class MetaWabaService implements WabaSetupInterface
                         'message' => 'Embedded signup completed successfully',
                     ];
                 }, 5);
+
+                if ($alreadyCompleted) {
+                    return $result;
+                }
+
+                return array_merge(
+                    $result,
+                    $this->subscribeAfterConnect($gymId, $wabaId, $accessToken),
+                );
             });
         } catch (LockTimeoutException $e) {
             return [
@@ -776,6 +816,173 @@ class MetaWabaService implements WabaSetupInterface
                 'error' => 'Exception fetching WABA phone numbers: ' . $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Check whether the given WABA is subscribed to this Meta app for webhooks.
+     *
+     * Matches `config('services.meta.app_id')` against each entry's
+     * `whatsapp_business_api_data.id` or `id`. Falls back to non-empty `data`
+     * only when `services.meta.app_id` is unset.
+     *
+     * @return array{success: bool, subscribed: bool, status?: int|null, error?: string|null}
+     */
+    public function isWabaSubscribedToApp(string $wabaId, ?string $accessToken = null): array
+    {
+        $token = $accessToken ?? $this->context->getAccessToken();
+
+        if (! $token) {
+            return [
+                'success' => false,
+                'subscribed' => false,
+                'error' => 'Meta access token is required to check WABA webhook subscription.',
+            ];
+        }
+
+        $response = $this->api->get("/{$wabaId}/subscribed_apps", [], $token);
+
+        if (! $response['success']) {
+            return [
+                'success' => false,
+                'subscribed' => false,
+                'status' => is_int($response['status'] ?? null) ? $response['status'] : null,
+                'error' => WhatsAppSanitizer::sanitizeError($response['error'] ?? 'Failed to fetch WABA subscribed apps'),
+            ];
+        }
+
+        $entries = $response['data']['data'] ?? null;
+
+        if (! is_array($entries) || $entries === []) {
+            return [
+                'success' => true,
+                'subscribed' => false,
+            ];
+        }
+
+        $rawAppId = config('services.meta.app_id');
+        $expectedAppId = is_scalar($rawAppId) ? trim((string) $rawAppId) : '';
+
+        if ($expectedAppId === '') {
+            return [
+                'success' => true,
+                'subscribed' => true,
+            ];
+        }
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $nestedId = is_array($entry['whatsapp_business_api_data'] ?? null)
+                ? ($entry['whatsapp_business_api_data']['id'] ?? null)
+                : null;
+            $candidateId = is_scalar($nestedId) ? trim((string) $nestedId) : (is_scalar($entry['id'] ?? null) ? trim((string) $entry['id']) : '');
+
+            if ($candidateId !== '' && hash_equals($expectedAppId, $candidateId)) {
+                return [
+                    'success' => true,
+                    'subscribed' => true,
+                ];
+            }
+        }
+
+        return [
+            'success' => true,
+            'subscribed' => false,
+        ];
+    }
+
+    /**
+     * Subscribe the given WABA to this Meta app (`POST /{waba_id}/subscribed_apps`)
+     * so Meta delivers message status and template webhooks for the account.
+     *
+     * @return array{success: bool, message?: string, status?: int|null, error?: string|null}
+     */
+    public function subscribeWabaToApp(string $wabaId, ?string $accessToken = null): array
+    {
+        $token = $accessToken ?? $this->context->getAccessToken();
+
+        if (! $token) {
+            return [
+                'success' => false,
+                'error' => 'Meta access token is required to subscribe WABA to webhooks.',
+            ];
+        }
+
+        $response = $this->api->post("/{$wabaId}/subscribed_apps", [], $token);
+
+        if (! $response['success']) {
+            $sanitizedError = WhatsAppSanitizer::sanitizeError($response['error'] ?? 'Failed to subscribe WABA to Meta app');
+
+            Log::warning('Failed to subscribe WABA to Meta app webhooks', [
+                'gym_id' => $this->context->gymId,
+                'waba_id' => $this->maskWabaId($wabaId),
+                'status' => $response['status'] ?? null,
+                'error' => $sanitizedError,
+            ]);
+
+            return [
+                'success' => false,
+                'status' => is_int($response['status'] ?? null) ? $response['status'] : null,
+                'error' => $sanitizedError,
+            ];
+        }
+
+        Log::info('Subscribed WABA to Meta app webhooks', [
+            'gym_id' => $this->context->gymId,
+            'waba_id' => $this->maskWabaId($wabaId),
+        ]);
+
+        return [
+            'success' => true,
+            'message' => 'WABA subscribed to Meta app webhooks successfully',
+        ];
+    }
+
+    /**
+     * Non-blocking post-transaction webhook subscription helper.
+     *
+     * @return array{webhook_subscribed: bool, webhook_warning?: string}
+     */
+    private function subscribeAfterConnect(int $gymId, string $wabaId, string $accessToken): array
+    {
+        try {
+            $subscription = $this->subscribeWabaToApp($wabaId, $accessToken);
+        } catch (Throwable $e) {
+            $sanitizedError = WhatsAppSanitizer::sanitizeError($e->getMessage());
+
+            Log::warning('Exception while subscribing WABA to Meta app webhooks', [
+                'gym_id' => $gymId,
+                'waba_id' => $this->maskWabaId($wabaId),
+                'error' => $sanitizedError,
+            ]);
+
+            return [
+                'webhook_subscribed' => false,
+                'webhook_warning' => 'WABA connected, but webhook subscription failed. Delivery tracking may stay inactive until an admin completes subscription.',
+            ];
+        }
+
+        if ($subscription['success']) {
+            WhatsAppAccount::query()
+                ->where('gym_id', $gymId)
+                ->update(['webhook_subscribed_at' => now()]);
+
+            return ['webhook_subscribed' => true];
+        }
+
+        return [
+            'webhook_subscribed' => false,
+            'webhook_warning' => 'WABA connected, but webhook subscription failed. Delivery tracking may stay inactive until an admin completes subscription.',
+        ];
+    }
+
+    private function maskWabaId(string $wabaId): string
+    {
+        $digits = preg_replace('/\D/', '', $wabaId) ?? '';
+
+        return strlen($digits) >= 4 ? '***' . substr($digits, -4) : '***';
     }
 
     /**

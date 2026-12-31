@@ -14,6 +14,8 @@ use App\Enums\WhatsAppMessagingLimitTierEnum;
 use App\Enums\WhatsAppPhoneNumberQualityRatingEnum;
 use App\Enums\WhatsAppPhoneNumberStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Helpers\WhatsAppSanitizer;
+use App\Jobs\NotifyWhatsAppAccountStateChanges;
 use App\Jobs\ProcessMetaAccountStateWebhook;
 use App\Jobs\SyncWabaStatus;
 use App\Models\Gym;
@@ -28,11 +30,15 @@ use App\Services\Meta\MetaApiClient;
 use App\Services\Meta\MetaContext;
 use App\Services\Meta\MetaWabaService;
 use App\Services\WhatsApp\BroadcastLimitSyncService;
+use App\Services\WhatsApp\MetaAccountStateIngestion;
+use App\Services\WhatsApp\WhatsAppStateChangeDiff;
 use App\ValueObjects\WhatsApp\MetaAccountStateChange;
 use Filament\Facades\Filament;
 use Filament\Livewire\DatabaseNotifications;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Mockery;
@@ -647,6 +653,264 @@ class WhatsAppAccountStateNotificationTest extends TestCase
 
         $this->assertTrue($rolledBack);
         Notification::assertNothingSent();
+    }
+
+    #[Test]
+    #[DataProvider('actionableVerificationStatuses')]
+    public function actionable_verification_status_transitions_emit_a_waba_verification_diff_entry(
+        WhatsAppAccountVerificationStatusEnum $targetStatus,
+    ): void {
+        $this->account->forceFill([
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::IN_REVIEW,
+        ])->save();
+
+        $this->account->verification_status = $targetStatus;
+
+        $changes = WhatsAppStateChangeDiff::forAccount($this->account);
+
+        $this->assertSame([
+            [
+                'label' => 'WABA verification',
+                'previous' => WhatsAppAccountVerificationStatusEnum::IN_REVIEW->getLabel(),
+                'current' => $targetStatus->getLabel(),
+            ],
+        ], $changes);
+    }
+
+    /**
+     * @return array<string, array{0: WhatsAppAccountVerificationStatusEnum}>
+     */
+    public static function actionableVerificationStatuses(): array
+    {
+        return [
+            'verified' => [WhatsAppAccountVerificationStatusEnum::VERIFIED],
+            'not_verified' => [WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED],
+            'rejected' => [WhatsAppAccountVerificationStatusEnum::REJECTED],
+            'expired' => [WhatsAppAccountVerificationStatusEnum::EXPIRED],
+            'failed' => [WhatsAppAccountVerificationStatusEnum::FAILED],
+        ];
+    }
+
+    #[Test]
+    public function pending_and_in_review_verification_transitions_are_ignored_without_dropping_other_changes(): void
+    {
+        foreach ([
+            WhatsAppAccountVerificationStatusEnum::PENDING,
+            WhatsAppAccountVerificationStatusEnum::IN_REVIEW,
+        ] as $nonActionableStatus) {
+            $account = $this->account->fresh();
+            $account->verification_status = $nonActionableStatus;
+
+            $this->assertSame([], WhatsAppStateChangeDiff::forAccount($account));
+
+            $account->waba_name = 'Updated FitZone WABA';
+
+            $this->assertSame([
+                [
+                    'label' => 'Account information',
+                    'previous' => 'Not set',
+                    'current' => 'Updated FitZone WABA',
+                ],
+            ], WhatsAppStateChangeDiff::forAccount($account));
+        }
+    }
+
+    #[Test]
+    public function duplicate_waba_verification_to_the_same_target_status_is_suppressed_within_six_hours(): void
+    {
+        Cache::flush();
+        Notification::fake();
+
+        $this->applyWebhookChange('verification', 'VERIFIED', time: 1000);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 1);
+
+        $this->applyWebhookChange('verification', 'NOT_VERIFIED', time: 2000);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 2);
+
+        $this->applyWebhookChange('verification', 'VERIFIED', time: 3000);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 2);
+        Notification::assertSentToTimes($this->manager, WhatsAppAccountStateChangedNotification::class, 2);
+        Notification::assertSentToTimes($this->receptionist, WhatsAppAccountStateChangedNotification::class, 2);
+    }
+
+    #[Test]
+    public function waba_verification_notification_resumes_after_six_hour_cooldown_expires(): void
+    {
+        Cache::flush();
+        Notification::fake();
+
+        $this->applyWebhookChange('verification', 'VERIFIED', time: 1000);
+        $this->applyWebhookChange('verification', 'NOT_VERIFIED', time: 2000);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 2);
+
+        $this->travel(361)->minutes();
+
+        $this->applyWebhookChange('verification', 'VERIFIED', time: 3000);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 3);
+        Notification::assertSentToTimes($this->manager, WhatsAppAccountStateChangedNotification::class, 3);
+    }
+
+    #[Test]
+    public function mixed_dispatch_with_suppressed_verification_still_sends_non_verification_changes(): void
+    {
+        Cache::flush();
+        Notification::fake();
+
+        NotifyWhatsAppAccountStateChanges::dispatchSync($this->gym->id, [
+            [
+                'label' => WhatsAppStateChangeDiff::VERIFICATION_LABEL,
+                'previous' => 'Not Verified',
+                'current' => 'Verified',
+            ],
+        ]);
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 1);
+
+        NotifyWhatsAppAccountStateChanges::dispatchSync($this->gym->id, [
+            [
+                'label' => WhatsAppStateChangeDiff::VERIFICATION_LABEL,
+                'previous' => 'Not Verified',
+                'current' => 'Verified',
+            ],
+            [
+                'label' => 'Account information',
+                'previous' => 'Old FitZone WABA',
+                'current' => 'New FitZone WABA',
+            ],
+        ]);
+
+        Notification::assertSentToTimes($this->owner, WhatsAppAccountStateChangedNotification::class, 2);
+        Notification::assertSentToTimes($this->manager, WhatsAppAccountStateChangedNotification::class, 2);
+
+        $sent = Notification::sent($this->owner, WhatsAppAccountStateChangedNotification::class);
+        /** @var WhatsAppAccountStateChangedNotification $latest */
+        $latest = $sent->last();
+        $introText = implode(' ', $latest->toMail($this->owner)->introLines);
+
+        $this->assertStringContainsString('Account information', $introText);
+        $this->assertStringNotContainsString(WhatsAppStateChangeDiff::VERIFICATION_LABEL, $introText);
+        $this->assertSame([
+            [
+                'label' => 'Account information',
+                'previous' => 'Old FitZone WABA',
+                'current' => 'New FitZone WABA',
+            ],
+        ], $latest->changes);
+    }
+
+    #[Test]
+    public function database_notification_uses_plain_text_while_mail_keeps_markdown(): void
+    {
+        $notification = new WhatsAppAccountStateChangedNotification($this->gym, [
+            [
+                'label' => WhatsAppStateChangeDiff::VERIFICATION_LABEL,
+                'previous' => 'Not Verified',
+                'current' => 'Verified',
+            ],
+        ], isOwner: true);
+
+        $database = $notification->toDatabase($this->owner);
+        $mail = $notification->toMail($this->owner);
+        $introText = implode(' ', $mail->introLines);
+
+        $this->assertStringContainsString('WABA verification: Not Verified → Verified', $database['body']);
+        $this->assertStringNotContainsString('**', $database['body']);
+        $this->assertStringContainsString('**WABA verification:** Not Verified → Verified', $introText);
+    }
+
+    #[Test]
+    public function sync_waba_status_logs_verification_status_changes_with_source_and_masked_waba_id(): void
+    {
+        $this->configurePollingAccount();
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $provider */
+        $provider = Mockery::mock(MetaWhatsAppProvider::class);
+        $provider->shouldReceive('getWabaDetails')
+            ->once()
+            ->with('waba_state_notice', 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'VERIFIED',
+                ],
+            ]);
+        $provider->shouldReceive('syncWabaPhoneNumbers')->once()->andReturn(['success' => true]);
+        WhatsAppProviderFactory::setTestProvider($this->gym->id, $provider);
+
+        Log::spy();
+        Notification::fake();
+
+        (new SyncWabaStatus($this->account->id))->handle();
+
+        Log::shouldHaveReceived('info')
+            ->withArgs(function (string $message, array $context = []): bool {
+                return $message === 'WhatsApp verification status changed'
+                    && ($context['source'] ?? null) === 'sync_waba_status'
+                    && ($context['account_id'] ?? null) === $this->account->id
+                    && ($context['waba_id'] ?? null) === WhatsAppSanitizer::maskMessageId('waba_state_notice')
+                    && ($context['waba_id'] ?? null) !== 'waba_state_notice'
+                    && ($context['previous'] ?? null) === WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED->value
+                    && ($context['current'] ?? null) === WhatsAppAccountVerificationStatusEnum::VERIFIED->value
+                    && ($context['raw_meta_status'] ?? null) === 'VERIFIED';
+            });
+    }
+
+    #[Test]
+    public function sync_waba_status_does_not_log_verification_change_when_status_is_unchanged(): void
+    {
+        $this->configurePollingAccount();
+        $this->account->forceFill([
+            'verification_status' => WhatsAppAccountVerificationStatusEnum::VERIFIED,
+        ])->save();
+
+        /** @var MetaWhatsAppProvider&Mockery\MockInterface $provider */
+        $provider = Mockery::mock(MetaWhatsAppProvider::class);
+        $provider->shouldReceive('getWabaDetails')
+            ->once()
+            ->with('waba_state_notice', 'EAABTESTTOKEN')
+            ->andReturn([
+                'success' => true,
+                'data' => [
+                    'name' => 'FitZone WABA',
+                    'account_review_status' => 'APPROVED',
+                    'business_verification_status' => 'VERIFIED',
+                ],
+            ]);
+        $provider->shouldReceive('syncWabaPhoneNumbers')->once()->andReturn(['success' => true]);
+        WhatsAppProviderFactory::setTestProvider($this->gym->id, $provider);
+
+        Log::spy();
+        Notification::fake();
+
+        (new SyncWabaStatus($this->account->id))->handle();
+
+        Log::shouldNotHaveReceived('info', static fn (string $message): bool => $message === 'WhatsApp verification status changed');
+    }
+
+    #[Test]
+    public function meta_account_state_ingestion_logs_verification_status_changes_with_webhook_source(): void
+    {
+        Log::spy();
+        Notification::fake();
+
+        $applied = (new MetaAccountStateIngestion())->applyChanges([
+            self::change('verification', 'APPROVED'),
+        ]);
+
+        $this->assertSame(1, $applied);
+
+        Log::shouldHaveReceived('info')
+            ->withArgs(function (string $message, array $context = []): bool {
+                return $message === 'WhatsApp verification status changed'
+                    && ($context['source'] ?? null) === 'webhook'
+                    && ($context['account_id'] ?? null) === $this->account->id
+                    && ($context['waba_id'] ?? null) === WhatsAppSanitizer::maskMessageId('waba_state_notice')
+                    && ($context['waba_id'] ?? null) !== 'waba_state_notice'
+                    && ($context['previous'] ?? null) === WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED->value
+                    && ($context['current'] ?? null) === WhatsAppAccountVerificationStatusEnum::VERIFIED->value
+                    && ($context['raw_meta_status'] ?? null) === 'APPROVED';
+            });
     }
 
     private static function change(string $kind, string $value, string $identifier = 'waba_state_notice'): MetaAccountStateChange

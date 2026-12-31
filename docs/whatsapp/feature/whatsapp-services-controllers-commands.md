@@ -175,14 +175,15 @@ Handles Meta WhatsApp Business Account (WABA) Embedded Signup onboarding and man
 2. **OAuth Callback (`callback`)**:
    - Validates `code` and `state` parameters against session tenant IDs and `WabaSetupSession` status (prevents CSRF and cross-tenant state replay).
    - Exchanges code for access token via `MetaApiClient` and debugs token to obtain `waba_id`.
-   - Provisions or updates `WhatsAppAccount` with WABA credentials within `DB::transaction` / `Cache::lock`.
+   - Provisions or updates `WhatsAppAccount` with WABA credentials within `DB::transaction` / `Cache::lock`, clearing `webhook_subscribed_at` when `waba_id` changes for an existing gym.
+   - After the transaction commits, calls `POST /{waba_id}/subscribed_apps` through `MetaWabaService::subscribeWabaToApp()` (non-blocking: sets `webhook_subscribed_at` on success; logs a sanitized warning and returns `webhook_subscribed: false` with `webhook_warning` on failure without rolling back the connection).
    - Initiates phone number synchronization (`MetaWabaService::syncWabaPhoneNumbers`).
    - Dispatches `ImportWhatsAppTemplatesJob` in the background for automatic template synchronization.
    - Redirects to `?setup_step=whats-app-business` with success flash message.
 
 3. **Manual Connect (`manualConnect`)**:
    - Validates manual input (`waba_id`, `manual_phone_number`, `access_token`) via `ManualConnectRequest`.
-   - Verifies and connects WABA credentials using `MetaWabaService::connectManualWaba()`.
+   - Verifies and connects WABA credentials using `MetaWabaService::connectManualWaba()`, which clears `webhook_subscribed_at` if `waba_id` changes and runs the same non-blocking post-transaction `POST /{waba_id}/subscribed_apps` call.
    - Dispatches background `ImportWhatsAppTemplatesJob` for template onboarding.
    - Redirects to `route('filament.admin.pages.whats-app-setup', ['tenant' => $tenant, 'setup_step' => 'whats-app-business'])` with `templates_import_pending` flash flag.
 
@@ -308,7 +309,20 @@ Without `--execute` it reports eligible, changed, unchanged and skipped counts a
 **File:** `app/Console/Commands/WhatsAppWebhookHealth.php`
 **Signature:** `whatsapp:webhook-health {--url=} {--check} {--meta} {--gym=}`
 
-Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app, flags loopback/localhost callback URLs as unreachable by Meta (`CALLBACK REACHABILITY: LOCALHOST (NOT PUBLIC)`, failing the health check), and reports the operator record for the `messages` delivery-status field: subscribed, explicitly not subscribed, or not recorded when `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED` is unset. With `--meta` (optionally `--gym=`; defaults to the first WABA account) it adds read-only, masked Meta diagnostics: phone `code_verification_status`, `name_status`, `message_history` availability, token validity and scopes/WABA targets; a non-`VERIFIED` phone verification prints `request_code`/`verify_code`/`register` remediation because Meta can accept sends from an expired number without delivering them or recording history. No access token, full phone number, or message id is printed. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+Reports whether `META_APP_SECRET` and `META_WHATSAPP_WEBHOOK_VERIFY_TOKEN` are set, prints the callback URL expected by the app, flags loopback/localhost callback URLs as unreachable by Meta (`CALLBACK REACHABILITY: LOCALHOST (NOT PUBLIC)`, failing the health check), and reports the operator record for the `messages` delivery-status field: subscribed, explicitly not subscribed, or not recorded when `META_WEBHOOK_DELIVERY_STATUS_SUBSCRIBED` is unset. With `--meta` (optionally `--gym=`; defaults to the first WABA account) it adds read-only, masked Meta diagnostics: phone `code_verification_status`, `name_status`, `message_history` availability, `META WABA SUBSCRIPTION` (`SUBSCRIBED`, `NOT SUBSCRIBED`, `ERROR (HTTP <status>)`, or `NOT CONFIGURED`, matching `config('services.meta.app_id')` via `GET /{waba_id}/subscribed_apps` without mutating `whatsapp_accounts.webhook_subscribed_at`), token validity and scopes/WABA targets; a non-`VERIFIED` phone verification prints `request_code`/`verify_code`/`register` remediation because Meta can accept sends from an expired number without delivering them or recording history. No access token, full phone number, raw WABA id, or message id is printed. With `--check` it sends the Meta GET verification request and compares the returned challenge. Verification errors do not print the verify token.
+
+### SubscribeWhatsAppWabasCommand
+
+**File:** `app/Console/Commands/SubscribeWhatsAppWabasCommand.php`
+**Signature:** `whatsapp:subscribe-wabas {--execute} {--gym=}`
+
+Opt-in command to inspect or subscribe tenant WABA accounts (`provider_type = waba` with a non-blank `waba_id` and `meta_access_token`) to this Meta app via `POST /{waba_id}/subscribed_apps`.
+
+- Default mode is report-only: calls `GET /{waba_id}/subscribed_apps` (exact match against `config('services.meta.app_id')`, falling back to non-empty `data` only when `app_id` is unset), prints `Eligible`, `Already subscribed`, `Subscribed`, `Failed`, and `Skipped` counts, sends no `POST` requests, and makes no database writes.
+- With `--execute`: subscribes unsubscribed WABAs, sets `whatsapp_accounts.webhook_subscribed_at` on success, and backfills `webhook_subscribed_at` when already subscribed and still `null`. Per-account failures log a sanitized warning with a masked WABA id and do not stop remaining accounts.
+- `--gym=`: restricts inspection and subscription to one positive integer gym id.
+
+Tenant-facing WhatsApp pages (`WhatsappDashboard`, `Broadcast`, `ListWhatsAppBroadcastActivities`, and `MessageActivityBroadcast`) read `whatsapp_accounts.webhook_subscribed_at` directly (no Meta API calls on render) and display the reusable `<x-whatsapp.webhook-banner />` component (`resources/views/components/whatsapp/webhook-banner.blade.php`) with a Contact Support CTA when a WABA account has a `waba_id` and `webhook_subscribed_at` is `null`.
 
 ---
 

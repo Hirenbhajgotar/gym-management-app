@@ -22,6 +22,23 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class WhatsAppStateChangeDiff
 {
+    public const VERIFICATION_LABEL = 'WABA verification';
+
+    /**
+     * Verification statuses that represent an actionable Meta verdict worth
+     * notifying gym staff about; intermediate states (PENDING, IN_REVIEW) are
+     * suppressed so normal review progress does not spam staff.
+     *
+     * @var list<string>
+     */
+    private const ACTIONABLE_VERIFICATION_STATUSES = [
+        WhatsAppAccountVerificationStatusEnum::VERIFIED->value,
+        WhatsAppAccountVerificationStatusEnum::NOT_VERIFIED->value,
+        WhatsAppAccountVerificationStatusEnum::REJECTED->value,
+        WhatsAppAccountVerificationStatusEnum::EXPIRED->value,
+        WhatsAppAccountVerificationStatusEnum::FAILED->value,
+    ];
+
     /**
      * Account-level facts. The messaging-limit tier is Meta's provider budget,
      * never the local broadcast allowance.
@@ -30,7 +47,7 @@ final class WhatsAppStateChangeDiff
      */
     private const ACCOUNT_FIELDS = [
         'verification_status' => [
-            'label' => 'WABA verification',
+            'label' => self::VERIFICATION_LABEL,
             'enum' => WhatsAppAccountVerificationStatusEnum::class,
         ],
         'status' => [
@@ -89,6 +106,13 @@ final class WhatsAppStateChangeDiff
             $current = self::rawValue($model->getAttribute($field));
 
             if ($original === $current) {
+                continue;
+            }
+
+            if (
+                $field === 'verification_status'
+                && ! in_array($current, self::ACTIONABLE_VERIFICATION_STATUSES, true)
+            ) {
                 continue;
             }
 
