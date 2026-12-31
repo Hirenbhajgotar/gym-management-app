@@ -32,6 +32,7 @@ final class MetaWebhookDiagnostics
         $context = new MetaContext($gymId);
         $api = new MetaApiClient($context);
         $phoneNumberId = $context->getPhoneNumberId();
+        $wabaId = $context->getWabaId();
         $token = $context->getAccessToken();
         $rows = [];
 
@@ -43,6 +44,7 @@ final class MetaWebhookDiagnostics
             $rows[] = $this->messageHistory($api, trim($phoneNumberId));
         }
 
+        $rows[] = $this->wabaSubscription($context, $api, $gymId, $wabaId);
         array_push($rows, ...$this->tokenDiagnostics($api, $token));
 
         return $rows;
@@ -114,6 +116,43 @@ final class MetaWebhookDiagnostics
                 'Meta returned no message history for this phone number; delivery statuses cannot be reconciled here.',
             ]
             : ['META MESSAGE HISTORY', 'AVAILABLE', 'Meta message history contains entries for this phone number.'];
+    }
+
+    /**
+     * Read-only check that this Meta app is subscribed to the gym's WABA
+     * (`GET /{waba_id}/subscribed_apps`). Never mutates webhook_subscribed_at.
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function wabaSubscription(MetaContext $context, MetaApiClient $api, int $gymId, ?string $wabaId): array
+    {
+        if (! is_string($wabaId) || trim($wabaId) === '') {
+            return ['META WABA SUBSCRIPTION', 'NOT CONFIGURED', 'No WABA id is stored for this gym.'];
+        }
+
+        $result = (new MetaWabaService($context, $api))->isWabaSubscribedToApp(trim($wabaId));
+
+        if (! $result['success']) {
+            return [
+                'META WABA SUBSCRIPTION',
+                'ERROR (HTTP ' . (string) ($result['status'] ?? 'unknown') . ')',
+                WhatsAppSanitizer::sanitizeError((string) ($result['error'] ?? 'Failed to check WABA webhook subscription.')),
+            ];
+        }
+
+        if ($result['subscribed']) {
+            return [
+                'META WABA SUBSCRIPTION',
+                'SUBSCRIBED',
+                'This Meta app is subscribed to the WABA; delivery and read webhooks can arrive.',
+            ];
+        }
+
+        return [
+            'META WABA SUBSCRIPTION',
+            'NOT SUBSCRIBED',
+            "This Meta app is not subscribed to this WABA. Run: php artisan whatsapp:subscribe-wabas --execute --gym={$gymId}",
+        ];
     }
 
     /**

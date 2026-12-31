@@ -40,6 +40,7 @@ use Illuminate\Support\Facades\Crypt;
  * @property WhatsAppAccountStatusEnum|null $status
  * @property WhatsAppAccountVerificationStatusEnum|null $verification_status
  * @property Carbon|null $waba_status_synced_at
+ * @property Carbon|null $webhook_subscribed_at
  * @property Carbon|null $default_templates_imported_at
  * @property string|null $business_name
  * @property string|null $business_email
@@ -123,6 +124,7 @@ class WhatsAppAccount extends Model
         'status',
         'verification_status',
         'waba_status_synced_at',
+        'webhook_subscribed_at',
         'business_name',
         'business_email',
         'business_description',
@@ -159,6 +161,7 @@ class WhatsAppAccount extends Model
             'verification_status_synced_at' => 'datetime',
             'provider_messaging_limit_tier_synced_at' => 'datetime',
             'waba_status_synced_at' => 'datetime',
+            'webhook_subscribed_at' => 'datetime',
             'default_templates_imported_at' => 'datetime',
         ];
     }
@@ -239,6 +242,11 @@ class WhatsAppAccount extends Model
     public function isActive(): bool
     {
         return $this->status === WhatsAppAccountStatusEnum::ACTIVE;
+    }
+
+    public function isWebhookSubscribed(): bool
+    {
+        return $this->webhook_subscribed_at !== null;
     }
 
     public function isVerified(): bool

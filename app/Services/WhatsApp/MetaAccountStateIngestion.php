@@ -112,6 +112,17 @@ final class MetaAccountStateIngestion
             $syncedAtColumn => Carbon::createFromTimestamp($change->time),
         ]));
 
+        if ($kind === WhatsAppAccountStateChangeKindEnum::VERIFICATION && $currentValue !== $newValue) {
+            Log::info('WhatsApp verification status changed', [
+                'source' => 'webhook',
+                'account_id' => $model->getKey(),
+                'waba_id' => WhatsAppSanitizer::maskMessageId($change->wabaId),
+                'previous' => $currentValue,
+                'current' => $newValue,
+                'raw_meta_status' => $change->value,
+            ]);
+        }
+
         return true;
     }
 

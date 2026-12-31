@@ -33,11 +33,11 @@ enum WhatsAppBroadcastRecipientStatusEnum: string implements HasColor, HasIcon, 
     {
         return match ($this) {
             self::PENDING => 'gray',
-            self::SENDING => 'blue',
-            self::SENT => 'green',
-            self::DELIVERED => 'green',
-            self::READ => 'green',
-            self::FAILED => 'red',
+            self::SENDING => 'info',
+            self::SENT => 'success',
+            self::DELIVERED => 'success',
+            self::READ => 'success',
+            self::FAILED => 'danger',
         };
     }
 

@@ -63,6 +63,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -71,6 +72,7 @@ use Throwable;
 /**
  * @property Form $form
  * @property-read Collection<int, WhatsAppTemplate> $templates
+ * @property-read ?WhatsAppAccount $whatsappAccount
  */
 class Broadcast extends BasePage implements HasActions, HasForms, HasTable
 {
@@ -158,6 +160,14 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
             ->approved()
             ->isActive()
             ->get();
+    }
+
+    #[Computed]
+    public function whatsappAccount(): ?WhatsAppAccount
+    {
+        return WhatsAppAccount::query()
+            ->where('gym_id', $this->getGymId())
+            ->first();
     }
 
     /**
@@ -645,6 +655,23 @@ class Broadcast extends BasePage implements HasActions, HasForms, HasTable
     {
         return $form
             ->schema([
+                Placeholder::make('webhook_subscription_banner')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->visible(function (): bool {
+                        $account = $this->whatsappAccount;
+
+                        return $account !== null
+                            && $account->isWabaProvider()
+                            && filled($account->waba_id)
+                            && ! $account->isWebhookSubscribed();
+                    })
+                    ->content(fn (): HtmlString => new HtmlString(
+                        Blade::render('<x-whatsapp.webhook-banner :account="$account" />', [
+                            'account' => $this->whatsappAccount,
+                        ]),
+                    )),
+
                 Placeholder::make('active_series_banner')
                     ->hiddenLabel()
                     ->columnSpanFull()

@@ -62,7 +62,7 @@ class WhatsAppAccountStateChangedNotification extends Notification implements Sh
         $first = $this->changes[0] ?? null;
         $body = $first === null
             ? 'Meta reported a WhatsApp account state change.'
-            : $this->describe($first);
+            : $this->describe($first, markdown: false);
 
         if (count($this->changes) > 1) {
             $body .= ' (+' . (count($this->changes) - 1) . ' more)';
@@ -92,9 +92,11 @@ class WhatsAppAccountStateChangedNotification extends Notification implements Sh
     /**
      * @param  array{label: string, previous: string, current: string}  $change
      */
-    private function describe(array $change): string
+    private function describe(array $change, bool $markdown = true): string
     {
-        return "**{$change['label']}:** {$change['previous']} → {$change['current']}";
+        $label = $markdown ? "**{$change['label']}:**" : "{$change['label']}:";
+
+        return "{$label} {$change['previous']} → {$change['current']}";
     }
 
     /**
