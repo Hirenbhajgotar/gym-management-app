@@ -1,0 +1,387 @@
+<!doctype html>
+<!--
+  PROTOTYPE (throwaway, ticket #476) — THREE RADICALLY DIFFERENT VARIANTS OF THE
+  WHATSAPP TEMPLATE BODY EDITOR, switchable via ?variant=A|B|C on this same route.
+  Not production code; no persistence, no backend calls, no tests.
+  Run: php -S 127.0.0.1:8765 -t resources/views/filament/admin/resources/whatsapp-template-resource
+  Open: http://127.0.0.1:8765/wa-body-editor-prototype.html?variant=A
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · WhatsApp Template Body Editor</title>
+<style>
+  :root {
+    --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0; --text: #111827;
+    --muted: #6b7280; --primary: #2563eb; --primary-soft: #eff6ff; --danger: #dc2626;
+    --wa-wallpaper: #ece5dd; --wa-bubble: #e7fedd;
+  }
+  .dark {
+    --bg: #0f172a; --surface: #1e293b; --border: #334155; --text: #e5e7eb;
+    --muted: #9ca3af; --primary: #60a5fa; --primary-soft: #1e3a5f; --danger: #f87171;
+    --wa-wallpaper: #1f2c34; --wa-bubble: #134e3a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 24px 96px; background: var(--bg); color: var(--text);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .proto-banner { max-width: 1080px; margin: 0 auto 18px; padding: 10px 14px; border: 1px dashed var(--danger);
+    border-radius: 8px; color: var(--danger); font-size: 12px; font-weight: 600; }
+  .shell { max-width: 1080px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; }
+  .shell-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px; }
+  .shell-head h1 { font-size: 16px; margin: 0; }
+  .shell-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+  .controls select, .controls label { font: inherit; }
+  .controls select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); color: var(--text); }
+  .variant-wrap { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr); gap: 20px; }
+  @media (max-width: 860px) { .variant-wrap { grid-template-columns: 1fr; } }
+  .label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; display: block; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+  .toolbar--standalone { border-radius: 8px; margin-bottom: 8px; }
+  .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn--var { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .btn--bold { font-weight: 800; } .btn--italic { font-style: italic; }
+  .btn--strike { text-decoration: line-through; }
+  .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+  .editor, .rich {
+    width: 100%; min-height: 220px; padding: 12px; border: 1px solid var(--border);
+    border-top: 0; border-radius: 0 0 8px 8px; background: var(--surface); color: var(--text);
+    font: 14px/1.6 ui-sans-serif, system-ui, sans-serif; resize: vertical; }
+  .editor:focus, .rich:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+  .rich { border-radius: 8px; border-top: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rich strong { font-weight: 800; } .rich em { font-style: italic; }
+  .rich s { text-decoration: line-through; }
+  .rich .tok { background: var(--primary-soft); color: var(--primary); border-radius: 4px; padding: 0 4px; font-weight: 600; }
+  .chipbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .chipbar .chip { font-family: ui-monospace, monospace; font-size: 12px; }
+  .locked-note { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--muted); background: var(--bg); font-size: 12px; margin-bottom: 8px; }
+  /* Variant C: selection popover + split live composer */
+  .popover { position: fixed; z-index: 30; display: none; gap: 4px; padding: 6px;
+    background: var(--surface); border: 1px solid var(--primary); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .popover.open { display: flex; }
+  .emoji-pop { position: fixed; z-index: 40; display: none; flex-wrap: wrap; gap: 4px; width: 232px;
+    padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  .emoji-pop.open { display: flex; }
+  .emoji-pop button { border: 0; background: transparent; font-size: 18px; padding: 3px; cursor: pointer; border-radius: 4px; }
+  .emoji-pop button:hover { background: var(--primary-soft); }
+  /* WhatsApp-ish preview */
+  .wa-frame { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .wa-bar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #075e54; color: #fff; }
+  .wa-avatar { width: 26px; height: 26px; border-radius: 50%; background: #cfd8d3; display: inline-block; }
+  .wa-title { font-size: 12px; font-weight: 600; } .wa-sub { font-size: 10px; opacity: .85; }
+  .wa-wall { background: var(--wa-wallpaper); padding: 16px 12px; min-height: 210px; }
+  .wa-bubble { background: var(--wa-bubble); border-radius: 8px 8px 0 8px; padding: 8px 10px;
+    max-width: 90%; margin-left: auto; color: #111827; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .wa-header { font-weight: 700; border-bottom: 1px solid rgba(0,0,0,.08); padding-bottom: 4px; margin-bottom: 5px; }
+  .wa-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+  .wa-footer { color: #54656f; font-size: 11px; margin-top: 6px; border-top: 1px solid rgba(0,0,0,.08); padding-top: 4px; }
+  .wa-time { text-align: right; font-size: 10px; color: #667781; margin-top: 3px; }
+  .tok-sample { background: rgba(var(--primary-soft), 1); padding: 0 3px; border-radius: 3px; }
+  /* State panel */
+  .state { margin-top: 20px; border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); }
+  .state-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+  .state-head strong { font-size: 12px; }
+  .state pre { margin: 0; padding: 10px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; }
+  .state-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .state-meta b { color: var(--text); }
+  /* Floating switcher */
+  .switcher { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50;
+    display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 999px;
+    background: #111827; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.3); font-size: 12px; }
+  .switcher button { border: 0; background: #374151; color: #fff; border-radius: 999px;
+    width: 28px; height: 28px; cursor: pointer; font-weight: 700; }
+  .switcher button:hover { background: #4b5563; }
+  .switcher .name { min-width: 210px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="proto-banner">PROTOTYPE ONLY · throwaway artifact for ticket #476 · no persistence, not production code</div>
+
+<div class="shell" id="app">
+  <div class="shell-head">
+    <div>
+      <h1>WhatsApp Template · Body editor</h1>
+      <p>Three structurally different editor patterns · bold / italic / strikethrough only · emoji picker · insert-next-variable</p>
+    </div>
+    <div class="controls">
+      <label>Provider syntax <select id="provider">
+        <option value="meta">Meta (*bold* _italic_ ~strike~)</option>
+        <option value="twilio">Twilio (**bold** *italic* ~strike~)</option>
+      </select></label>
+      <label><input type="checkbox" id="locked"> Read-only (locked status)</label>
+      <label><input type="checkbox" id="dark"> Dark</label>
+    </div>
+  </div>
+
+  <div id="variant-root"></div>
+
+  <div class="state">
+    <div class="state-head"><strong>Stored <code>body</code> (exact string sent to provider)</strong><span id="state-variant"></span></div>
+    <pre id="state-body"></pre>
+    <div class="state-meta" id="state-meta"></div>
+  </div>
+</div>
+
+<div class="popover" id="sel-popover">
+  <button class="btn btn--bold" data-fmt="bold" title="Bold">B</button>
+  <button class="btn btn--italic" data-fmt="italic" title="Italic">I</button>
+  <button class="btn btn--strike" data-fmt="strike" title="Strikethrough">S</button>
+</div>
+<div class="emoji-pop" id="emoji-pop"></div>
+
+<div class="switcher" aria-label="Prototype variant switcher">
+  <button id="prev" title="Previous variant (←)">←</button>
+  <span class="name" id="variant-name"></span>
+  <button id="next" title="Next variant (→)">→</button>
+</div>
+
+<script>
+const VARIANTS = [
+  { key: 'A', name: 'A (Toolbar above textarea)' },
+  { key: 'B', name: 'B (WYSIWYG contenteditable)' },
+  { key: 'C', name: 'C (Selection popover + split preview)' },
+];
+const SAMPLES = ['John Doe', 'FitZone Gym', 'March 15, 2026', '₹1,499', '30 days', 'Premium Plan'];
+const EMOJIS = ['💪','🏋️','🔥','🎉','✅','⚠️','💳','📅','🗓️','🎁','🙌','👋','💬','📲','⭐','🥇','🧘','🏃','❤️','👍','🚀','✨','🔔','📌'];
+let state = { body: 'Hi {{1}}, your membership at {{2}} expires on {{3}}.\nRenew today to keep training! 💪', provider: 'meta', locked: false };
+let activeVariant = 'A';
+
+function markers() {
+  return state.provider === 'meta'
+    ? { bold: '*', italic: '_', strike: '~' }
+    : { bold: '**', italic: '*', strike: '~' };
+}
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function renderMarkup(raw) {
+  const m = markers();
+  let s = escapeHtml(raw);
+  if (state.provider === 'meta') {
+    s = s.replace(/~([^~]+)~/g, '<s>$1</s>').replace(/_([^_]+)_/g, '<em>$1</em>').replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+  } else {
+    s = s.replace(/~([^~]+)~/g, '<s>$1</s>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  }
+  return s.replace(/\{\{(\d+)\}\}/g, (_, n) => '<span class="tok-sample">{{' + n + '}}</span>');
+}
+function nextVariable(body) {
+  const nums = [...body.matchAll(/\{\{(\d+)\}\}/g)].map(x => Number(x[1]));
+  return nums.length ? Math.max(...nums) + 1 : 1;
+}
+function variables(body) { return [...new Set([...body.matchAll(/\{\{(\d+)\}\}/g)].map(x => Number(x[1])))].sort((a,b) => a-b); }
+function previewBody(body) {
+  return renderMarkup(body.replace(/\{\{(\d+)\}\}/g, (_, n) => SAMPLES[Number(n)-1] || ('Variable ' + n)));
+}
+
+function setState(next) { state = { ...state, ...next }; render(); }
+function updateFromInput(value) { setState({ body: value }); }
+
+function wrapSelection(el, kind) {
+  if (state.locked) return;
+  const m = markers()[kind];
+  const isTa = el.tagName === 'TEXTAREA';
+  const start = isTa ? el.selectionStart : null, end = isTa ? el.selectionEnd : null;
+  const selected = isTa ? state.body.slice(start, end) : window.getSelection().toString();
+  const inner = selected || ({ bold: 'bold text', italic: 'italic text', strike: 'strikethrough text' }[kind]);
+  const fragment = m + inner + m;
+  if (isTa) {
+    const next = state.body.slice(0, start) + fragment + state.body.slice(end);
+    setState({ body: next });
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(start + m.length, start + m.length + inner.length); });
+  } else {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(fragment));
+    updateFromInput(el.innerText);
+  }
+}
+function insertAtCaret(el, text) {
+  if (state.locked) return;
+  const isTa = el.tagName === 'TEXTAREA';
+  if (isTa) {
+    const start = el.selectionStart ?? state.body.length;
+    const end = el.selectionEnd ?? start;
+    const next = state.body.slice(0, start) + text + state.body.slice(end);
+    setState({ body: next });
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(start + text.length, start + text.length); });
+  } else {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) { el.innerText += text; updateFromInput(el.innerText); return; }
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(text));
+    updateFromInput(el.innerText);
+  }
+}
+function insertNextVariable(el) {
+  const tok = '{{' + nextVariable(state.body) + '}}';
+  insertAtCaret(el, tok);
+}
+function insertEmoji(anchor, el) {
+  const pop = document.getElementById('emoji-pop');
+  pop.classList.toggle('open');
+  if (pop.classList.contains('open')) {
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, window.innerWidth - 250) + 'px';
+    pop.style.top = (r.bottom + 6) + 'px';
+  }
+  pop.onclick = (e) => {
+    const b = e.target.closest('button[data-emoji]');
+    if (!b) return;
+    insertAtCaret(el, b.dataset.emoji);
+    pop.classList.remove('open');
+  };
+}
+function toolbarHtml(standalone = false) {
+  return `<div class="toolbar ${standalone ? 'toolbar--standalone' : ''}">
+    <button class="btn btn--bold" data-fmt="bold" title="Bold">B</button>
+    <button class="btn btn--italic" data-fmt="italic" title="Italic">I</button>
+    <button class="btn btn--strike" data-fmt="strike" title="Strikethrough">S</button>
+    <span class="divider"></span>
+    <button class="btn" data-act="emoji" title="Emoji picker">😊 Emoji</button>
+    <button class="btn btn--var" data-act="variable" title="Insert next {{n}}">+ {{next}}</button>
+  </div>`;
+}
+function waPreviewHtml(showHeaderFooter = false) {
+  return `<div class="wa-frame">
+    <div class="wa-bar"><span class="wa-avatar"></span><div><div class="wa-title">Member preview</div><div class="wa-sub">Example chat · Draft preview</div></div></div>
+    <div class="wa-wall"><div class="wa-bubble">
+      ${showHeaderFooter ? '<div class="wa-header"><b>FITZONE GYM</b></div>' : ''}
+      <div class="wa-body" id="wa-body"></div>
+      ${showHeaderFooter ? '<div class="wa-footer">Reply STOP to opt out</div>' : ''}
+      <div class="wa-time">10:24 AM ✓✓</div>
+    </div></div>
+  </div>`;
+}
+
+function renderVariant() {
+  const locked = state.locked;
+  const lockNote = locked ? '<div class="locked-note">🔒 Content is locked for this status. All editing controls are disabled.</div>' : '';
+  let html = '';
+  if (activeVariant === 'A') {
+    html = `<div class="variant-wrap">
+      <div>
+        <span class="label">Body · toolbar + plain textarea</span>
+        ${lockNote}${toolbarHtml()}
+        <textarea class="editor" id="editor" ${locked ? 'disabled' : ''} rows="9"></textarea>
+        <div class="chipbar"><span class="label" style="margin:0">Quick insert:</span>
+          <button class="btn chip" data-act="variable">+ {{next}} (next variable)</button></div>
+      </div>
+      <div><span class="label">Live WhatsApp preview</span>${waPreviewHtml(false)}</div>
+    </div>`;
+  } else if (activeVariant === 'B') {
+    html = `<div class="variant-wrap">
+      <div>
+        <span class="label">Body · WYSIWYG rich surface (styled while typing)</span>
+        ${lockNote}<div class="rich" id="editor" contenteditable="${locked ? 'false' : 'true'}"></div>
+        <div class="chipbar">
+          ${toolbarHtml(true)}
+          <span class="label" style="margin:0">Variables:</span>
+          <button class="btn chip" data-act="variable">+ {{next}}</button>
+        </div>
+      </div>
+      <div><span class="label">Live WhatsApp preview</span>${waPreviewHtml(true)}</div>
+    </div>`;
+  } else {
+    html = `<div class="variant-wrap">
+      <div>
+        <span class="label">Body · select text to reveal context toolbar</span>
+        ${lockNote}<textarea class="editor" id="editor" style="border-radius:8px;border-top:1px solid var(--border)" ${locked ? 'disabled' : ''} rows="8"></textarea>
+        <div class="chipbar">
+          <span class="label" style="margin:0">Insert variable:</span>
+          <button class="btn chip" data-act="variable">+ {{next}}</button>
+          <button class="btn" data-act="emoji">😊 Emoji</button>
+          <span style="color:var(--muted);font-size:12px">Bold / italic / strike appear only on text selection</span>
+        </div>
+      </div>
+      <div><span class="label">Split live composer · header + footer context</span>${waPreviewHtml(true)}</div>
+    </div>`;
+  }
+  document.getElementById('variant-root').innerHTML = html;
+  document.getElementById('state-variant').textContent = VARIANTS.find(v => v.key === activeVariant).name;
+  document.querySelectorAll('[data-act="variable"]').forEach(b => b.textContent = b.textContent.replace('{{next}}', '{{' + nextVariable(state.body) + '}}'));
+
+  const editor = document.getElementById('editor');
+  if (activeVariant === 'B') {
+    editor.innerHTML = renderMarkup(state.body);
+    editor.addEventListener('input', () => updateFromInput(editor.innerText));
+  } else {
+    editor.value = state.body;
+    editor.addEventListener('input', () => updateFromInput(editor.value));
+  }
+  document.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('click', () => wrapSelection(editor, b.dataset.fmt)));
+  document.querySelectorAll('[data-act="variable"]').forEach(b => b.addEventListener('click', () => insertNextVariable(editor)));
+  document.querySelectorAll('[data-act="emoji"]').forEach(b => b.addEventListener('click', () => insertEmoji(b, editor)));
+  if (activeVariant === 'C' && !locked) {
+    const pop = document.getElementById('sel-popover');
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (document.activeElement !== editor || !sel || sel.isCollapsed || !sel.toString()) { pop.classList.remove('open'); return; }
+      const r = sel.getRangeAt(0).getBoundingClientRect();
+      pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 160)) + 'px';
+      pop.style.top = Math.max(8, r.top - 42) + 'px';
+      pop.classList.add('open');
+    });
+    pop.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('mousedown', e => {
+      e.preventDefault(); wrapSelection(editor, b.dataset.fmt); pop.classList.remove('open');
+    }));
+  } else {
+    document.getElementById('sel-popover').classList.remove('open');
+  }
+  document.getElementById('emoji-pop').innerHTML = EMOJIS.map(e => `<button data-emoji="${e}">${e}</button>`).join('');
+}
+
+function render() {
+  document.body.classList.toggle('dark', document.getElementById('dark').checked);
+  document.getElementById('provider').value = state.provider;
+  document.getElementById('locked').checked = state.locked;
+  document.getElementById('variant-name').textContent = VARIANTS.find(v => v.key === activeVariant).name;
+  renderVariant();
+  document.getElementById('state-body').textContent = state.body || '(empty)';
+  document.getElementById('wa-body').innerHTML = previewBody(state.body);
+  const vars = variables(state.body);
+  document.getElementById('state-meta').innerHTML =
+    `<span>Chars: <b>${[...state.body].length} / 1024</b></span>` +
+    `<span>Variables: <b>${vars.length ? vars.map(n => '{{' + n + '}}').join(', ') : 'none'}</b></span>` +
+    `<span>Next variable: <b>{{${nextVariable(state.body)}}}</b></span>` +
+    `<span>Syntax: <b>${state.provider}</b></span>` +
+    `<span>Starts/ends with var: <b>${/^\{\{\d+\}\}/.test(state.body.trim()) || /\{\{\d+\}\}$/.test(state.body.trim()) ? 'YES (invalid)' : 'no'}</b></span>`;
+}
+
+function switchVariant(key) {
+  activeVariant = key;
+  try { history.replaceState(null, '', '?variant=' + key); } catch (_) { /* file:// fallback */ }
+  document.getElementById('sel-popover').classList.remove('open');
+  document.getElementById('emoji-pop').classList.remove('open');
+  render();
+}
+document.getElementById('prev').onclick = () => switchVariant(VARIANTS[(VARIANTS.findIndex(v => v.key === activeVariant) + VARIANTS.length - 1) % VARIANTS.length].key);
+document.getElementById('next').onclick = () => switchVariant(VARIANTS[(VARIANTS.findIndex(v => v.key === activeVariant) + 1) % VARIANTS.length].key);
+document.addEventListener('keydown', e => {
+  if (['INPUT','TEXTAREA'].includes(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  if (e.key === 'ArrowRight') document.getElementById('next').click();
+});
+document.getElementById('provider').onchange = e => setState({ provider: e.target.value });
+document.getElementById('locked').onchange = e => setState({ locked: e.target.checked });
+document.getElementById('dark').onchange = render;
+const requested = new URLSearchParams(location.search).get('variant');
+activeVariant = VARIANTS.some(v => v.key === requested) ? requested : 'A';
+render();
+</script>
+</body>
+</html>
