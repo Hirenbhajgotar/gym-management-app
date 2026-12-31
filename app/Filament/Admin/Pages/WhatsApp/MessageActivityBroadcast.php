@@ -179,6 +179,8 @@ class MessageActivityBroadcast extends BasePage implements HasTable
 
                 TextColumn::make('twilio_message_sid')
                     ->label('Provider message ID')
+                    ->limit(20)
+                    ->tooltip('Copy to clipboard')
                     ->placeholder('—')
                     ->copyable()
                     ->searchable(),
