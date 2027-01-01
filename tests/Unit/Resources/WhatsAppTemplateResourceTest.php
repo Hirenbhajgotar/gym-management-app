@@ -36,8 +36,12 @@ class WhatsAppTemplateResourceTest extends TestCase
 
         $this->assertEquals(4, $normalized['variable_count']);
 
-        /** @var array<int|string, array<string, mixed>> $placeholders */
-        $placeholders = $normalized['variable_placeholder'];
+        /** @var array{header: array<array-key, mixed>, body: array<int|string, array<string, mixed>>} $variablePlaceholder */
+        $variablePlaceholder = $normalized['variable_placeholder'];
+        $this->assertSame(['header', 'body'], array_keys($variablePlaceholder));
+        $this->assertSame([], $variablePlaceholder['header']);
+
+        $placeholders = $variablePlaceholder['body'];
 
         // Check variable 1 (Livewire wrapped with name)
         $this->assertSame('{{1}}', $placeholders[1]['variable']);
@@ -75,8 +79,12 @@ class WhatsAppTemplateResourceTest extends TestCase
 
         $this->assertEquals(2, $normalized['variable_count']);
 
-        /** @var array<int|string, array<string, mixed>> $placeholders */
-        $placeholders = $normalized['variable_placeholder'];
+        /** @var array{header: array<array-key, mixed>, body: array<int|string, array<string, mixed>>} $variablePlaceholder */
+        $variablePlaceholder = $normalized['variable_placeholder'];
+        $this->assertSame(['header', 'body'], array_keys($variablePlaceholder));
+        $this->assertSame([], $variablePlaceholder['header']);
+
+        $placeholders = $variablePlaceholder['body'];
 
         $this->assertSame('member_name', $placeholders[1]['name']);
         $this->assertSame('member.name', $placeholders[1]['source']);
@@ -398,7 +406,12 @@ class WhatsAppTemplateResourceTest extends TestCase
         $this->assertSame('Hi {{1}}, original body.', $data['body']);
         $this->assertSame('Original Display Name', $data['display_name']);
         $this->assertSame($template->category, $data['category']);
-        $this->assertSame($template->variable_placeholder, $data['variable_placeholder']);
+        $this->assertSame([
+            'header' => [],
+            'body' => [
+                '1' => ['source' => 'member.name', 'example' => 'John'],
+            ],
+        ], $data['variable_placeholder']);
         $this->assertSame($template->variables, $data['variables']);
         $this->assertSame($template->variable_count, $data['variable_count']);
     }

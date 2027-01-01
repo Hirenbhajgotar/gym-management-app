@@ -9,6 +9,7 @@ use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\TemplateNameCooldown;
+use App\Support\TemplateVariableMap;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
@@ -163,7 +164,10 @@ class ListWhatsAppTemplates extends ListRecords
                 'category' => $template->category,
                 'variables' => json_encode($template->variables),
                 'variable_count' => $template->variable_count,
-                'variable_placeholder' => json_encode($template->variable_placeholder),
+                'variable_placeholder' => json_encode(
+                    TemplateVariableMap::normalize($template->variable_placeholder) ?? ['header' => [], 'body' => []],
+                    JSON_THROW_ON_ERROR
+                ),
                 'status' => WhatsAppTemplateStatusEnum::DRAFT,
                 'is_default' => false,
                 'is_active' => true,

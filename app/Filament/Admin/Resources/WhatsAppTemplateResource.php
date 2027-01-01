@@ -23,6 +23,7 @@ use App\Services\Support\TemplateVariableHelper;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
+use App\Support\TemplateVariableMap;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Grid;
@@ -338,8 +339,7 @@ class WhatsAppTemplateResource extends BaseResource
                                             '{{6}}' => 'Premium',
                                         ];
 
-                                        $variablePlaceholder = $get('variable_placeholder') ?? [];
-                                        $variablePlaceholder = is_array($variablePlaceholder) ? $variablePlaceholder : [];
+                                        $variablePlaceholder = TemplateVariableMap::body($get('variable_placeholder'));
                                         $sampleValues = [];
 
                                         foreach (range(1, 20) as $num) {
@@ -408,7 +408,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                 ->label('Variable')
                                                 ->content(new HtmlString('<span class="wa-tpl-token">{{' . $num . '}}</span>'))
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            Select::make('variable_placeholder.' . $num . '.source')
+                                            Select::make('variable_placeholder.body.' . $num . '.source')
                                                 ->label('Data source')
                                                 ->options(WhatsAppVariableResolver::getGroupedSelectOptions())
                                                 ->default($defaults['source'])
@@ -422,24 +422,24 @@ class WhatsAppTemplateResource extends BaseResource
 
                                                     $sources = WhatsAppVariableResolver::getAvailableDataSources();
                                                     if (isset($sources[$state])) {
-                                                        $set('variable_placeholder.' . $num . '.example', $sources[$state]['example']);
-                                                        $set('variable_placeholder.' . $num . '.placeholder', $sources[$state]['label']);
+                                                        $set('variable_placeholder.body.' . $num . '.example', $sources[$state]['example']);
+                                                        $set('variable_placeholder.body.' . $num . '.placeholder', $sources[$state]['label']);
                                                     }
                                                 })
                                                 ->columnSpan(['default' => 1, 'md' => 4]),
-                                            TextInput::make('variable_placeholder.' . $num . '.placeholder')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.placeholder')
                                                 ->label('Label')
                                                 ->placeholder($defaults['placeholder'])
                                                 ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            TextInput::make('variable_placeholder.' . $num . '.example')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.example')
                                                 ->label('Sample value')
                                                 ->placeholder($defaults['example'])
                                                 ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            Select::make('variable_placeholder.' . $num . '.type')
+                                            Select::make('variable_placeholder.body.' . $num . '.type')
                                                 ->label('Type')
                                                 ->options([
                                                     'text' => 'Text',
@@ -950,8 +950,10 @@ class WhatsAppTemplateResource extends BaseResource
         $defaultData = TemplateVariableHelper::getDefaultVariableData();
 
         $sources = WhatsAppVariableResolver::getAvailableDataSources();
+        $rawVariablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
+        $headerPlaceholder = TemplateVariableMap::header($rawVariablePlaceholder);
         /** @var array<string, mixed> $variablePlaceholder */
-        $variablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
+        $variablePlaceholder = TemplateVariableMap::body($rawVariablePlaceholder);
         $normalizedPlaceholder = [];
         $variables = [];
 
@@ -1011,7 +1013,10 @@ class WhatsAppTemplateResource extends BaseResource
             ];
         }
 
-        $data['variable_placeholder'] = $normalizedPlaceholder;
+        $data['variable_placeholder'] = [
+            'header' => $headerPlaceholder,
+            'body' => $normalizedPlaceholder,
+        ];
         $data['variables'] = $variables;
 
         return $data;

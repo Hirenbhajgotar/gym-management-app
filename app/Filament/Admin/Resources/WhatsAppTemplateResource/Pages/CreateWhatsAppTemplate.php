@@ -8,6 +8,7 @@ use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\Gym;
+use App\Support\TemplateVariableMap;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -39,35 +40,41 @@ class CreateWhatsAppTemplate extends CreateRecord
                 $data['body'] = $template['body'];
                 $data['category'] = $template['category'] ?? TemplateCategoryEnum::UTILITY->value;
 
-                // Merge default template's variable_placeholder as a base,
-                // then let the form's values override where present
                 if (filled($template['variable_placeholder'] ?? null)) {
-                    /** @var array<string, mixed> $formPlaceholders */
                     $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
-                    /** @var array<string, mixed> $merged */
-                    $merged = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
+                    $defaultPlaceholders = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
 
-                    foreach ($formPlaceholders as $num => $formValues) {
+                    $mergedHeader = TemplateVariableMap::header($formPlaceholders);
+                    if ($mergedHeader === []) {
+                        $mergedHeader = TemplateVariableMap::header($defaultPlaceholders);
+                    }
+
+                    /** @var array<string, mixed> $merged */
+                    $merged = TemplateVariableMap::body($defaultPlaceholders);
+
+                    foreach (TemplateVariableMap::body($formPlaceholders) as $num => $formValues) {
                         if (is_array($formValues) && isset($formValues[0]) && is_array($formValues[0])) {
                             $formValues = $formValues[0];
                         }
 
-                        if (is_array($formValues)) {
-                            foreach ($formValues as $key => $value) {
-                                if (is_string($key) && filled($value)) {
-                                    $numKey = $num;
-                                    if ($numKey !== '') {
-                                        /** @var array<string, mixed> $numMerged */
-                                        $numMerged = is_array($merged[$numKey] ?? null) ? $merged[$numKey] : [];
-                                        $numMerged[$key] = $value;
-                                        $merged[$numKey] = $numMerged;
-                                    }
-                                }
+                        if (! is_array($formValues)) {
+                            continue;
+                        }
+
+                        foreach ($formValues as $key => $value) {
+                            if (is_string($key) && filled($value)) {
+                                /** @var array<string, mixed> $numMerged */
+                                $numMerged = is_array($merged[$num] ?? null) ? $merged[$num] : [];
+                                $numMerged[$key] = $value;
+                                $merged[$num] = $numMerged;
                             }
                         }
                     }
 
-                    $data['variable_placeholder'] = $merged;
+                    $data['variable_placeholder'] = [
+                        'header' => $mergedHeader,
+                        'body' => $merged,
+                    ];
                 }
             }
         }

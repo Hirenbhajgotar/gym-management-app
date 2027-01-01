@@ -226,6 +226,11 @@ class WhatsAppDefaultTemplatesSeeder extends Seeder
         ];
 
         foreach ($defaultTemplates as $template) {
+            $template['variable_placeholder'] = [
+                'header' => [],
+                'body' => $template['variable_placeholder'],
+            ];
+
             WhatsAppTemplate::query()->updateOrCreate([
                 'name' => $template['name'],
                 'gym_id' => null, // Global defaults

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Forms\Components;
 
 use App\Enums\TemplateCategoryEnum;
+use App\Support\TemplateVariableMap;
 use ArrayAccess;
 use Closure;
 use Filament\Forms\Components\Field;
@@ -209,11 +210,11 @@ class TemplatePicker extends Field
                 default => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
             };
 
-            $placeholders = $extract('variable_placeholder', []);
+            $placeholders = TemplateVariableMap::body($extract('variable_placeholder', []));
             $variableCount = $extract('variable_count');
 
             if (blank($variableCount)) {
-                $variableCount = is_array($placeholders) ? count($placeholders) : 0;
+                $variableCount = count($placeholders);
             }
 
             return [

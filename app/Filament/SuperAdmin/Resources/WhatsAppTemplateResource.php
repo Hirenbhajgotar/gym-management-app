@@ -15,6 +15,7 @@ use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAp
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
+use App\Support\TemplateVariableMap;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
@@ -182,24 +183,24 @@ class WhatsAppTemplateResource extends BaseResource
 
                                     $fields[] = Grid::make(4)
                                         ->schema([
-                                            TextInput::make('variable_placeholder.' . $num . '.variable')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.variable')
                                                 ->label('{{' . $num . '}}')
                                                 ->default('{{' . $num . '}}')
                                                 ->readOnly()
                                                 ->columnSpan(1),
-                                            TextInput::make('variable_placeholder.' . $num . '.placeholder')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.placeholder')
                                                 ->label('Placeholder')
                                                 ->placeholder($defaults['placeholder'])
                                                 ->live(debounce: 500)
                                                 ->helperText('Display name')
                                                 ->columnSpan(1),
-                                            TextInput::make('variable_placeholder.' . $num . '.example')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.example')
                                                 ->label('Example')
                                                 ->placeholder($defaults['example'])
                                                 ->live(debounce: 500)
                                                 ->helperText('Sample value')
                                                 ->columnSpan(1),
-                                            Select::make('variable_placeholder.' . $num . '.type')
+                                            Select::make('variable_placeholder.body.' . $num . '.type')
                                                 ->label('Type')
                                                 ->options([
                                                     'text' => 'Text',
@@ -235,7 +236,7 @@ class WhatsAppTemplateResource extends BaseResource
                                     '{{6}}' => 'Premium Plan',
                                 ];
 
-                                $variablePlaceholder = $get('variable_placeholder') ?? [];
+                                $variablePlaceholder = TemplateVariableMap::body($get('variable_placeholder'));
                                 $sampleValues = [];
 
                                 foreach (range(1, 20) as $num) {
