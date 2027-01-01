@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\TemplateVariableMapCast;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Observers\WhatsAppTemplateObserver;
+use App\Support\TemplateVariableMap;
 use Database\Factories\WhatsAppTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -30,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string $language
  * @property array<array-key, mixed>|null $variables
  * @property int|null $variable_count
- * @property array<array-key, mixed>|null $variable_placeholder
+ * @property array{header: array<array-key, mixed>, body: array<array-key, mixed>}|null $variable_placeholder
  * @property string|null $twilio_template_sid
  * @property string|null $meta_template_id
  * @property WhatsAppTemplateStatusEnum|null $status
@@ -118,7 +120,7 @@ class WhatsAppTemplate extends Model
         return [
             'variables' => 'array',
             'variable_count' => 'integer',
-            'variable_placeholder' => 'array',
+            'variable_placeholder' => TemplateVariableMapCast::class,
             'is_default' => 'boolean',
             'is_active' => 'boolean',
             'usage_count' => 'integer',
@@ -153,7 +155,7 @@ class WhatsAppTemplate extends Model
         return Attribute::make(
             get: function (): ?string {
                 $body = $this->body;
-                $placeholders = $this->variable_placeholder;
+                $placeholders = $this->getVariablePlaceholders();
 
                 if (blank($placeholders)) {
                     return $body;
@@ -285,24 +287,35 @@ class WhatsAppTemplate extends Model
 
     public function getVariablePlaceholder(?string $index): ?string
     {
-        if (! $this->variable_placeholder || ! $index) {
+        if (! $index) {
             return null;
         }
 
-        $val = $this->variable_placeholder[$index] ?? null;
+        $placeholders = $this->getVariablePlaceholders();
+        $val = $placeholders[$index] ?? null;
 
         return is_string($val) ? $val : null;
     }
 
     /**
+     * The body Variable map. Existing body consumers keep reading the body
+     * map even when storage carries separate header and body maps.
+     *
      * @return array<array-key, mixed>
      */
     public function getVariablePlaceholders(): array
     {
-        /** @var array<array-key, mixed> $placeholders */
-        $placeholders = is_array($this->variable_placeholder) ? $this->variable_placeholder : [];
+        return TemplateVariableMap::body($this->variable_placeholder);
+    }
 
-        return $placeholders;
+    /**
+     * The header Variable map.
+     *
+     * @return array<array-key, mixed>
+     */
+    public function getHeaderPlaceholders(): array
+    {
+        return TemplateVariableMap::header($this->variable_placeholder);
     }
 
     /**

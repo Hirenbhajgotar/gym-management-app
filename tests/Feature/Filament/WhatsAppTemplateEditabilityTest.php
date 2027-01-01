@@ -198,13 +198,16 @@ class WhatsAppTemplateEditabilityTest extends TestCase
         $this->assertSame('utility', $template->category->value);
         $this->assertEquals(
             [
-                '1' => [
-                    'variable' => '{{1}}',
-                    'source' => 'member.name',
-                    'placeholder' => 'Member Name',
-                    'example' => 'John Doe',
-                    'type' => 'text',
-                    'name' => 'member_name',
+                'header' => [],
+                'body' => [
+                    '1' => [
+                        'variable' => '{{1}}',
+                        'source' => 'member.name',
+                        'placeholder' => 'Member Name',
+                        'example' => 'John Doe',
+                        'type' => 'text',
+                        'name' => 'member_name',
+                    ],
                 ],
             ],
             $template->variable_placeholder

@@ -7,6 +7,7 @@ namespace App\Forms\Components;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsAppTemplateService;
 use App\Services\WhatsAppVariableResolver;
+use App\Support\TemplateVariableMap;
 use Closure;
 use Filament\Forms\Components\Field;
 
@@ -225,7 +226,7 @@ class TemplatePreview extends Field
     {
         $body = isset($raw['body']) && is_scalar($raw['body']) ? (string) $raw['body'] : '';
         $formattedBody = isset($raw['formatted_body']) && is_scalar($raw['formatted_body']) ? (string) $raw['formatted_body'] : $body;
-        $placeholders = is_array($raw['variable_placeholder'] ?? null) ? $raw['variable_placeholder'] : [];
+        $placeholders = TemplateVariableMap::body($raw['variable_placeholder'] ?? []);
 
         $variableMappings = [];
         $dataSources = WhatsAppVariableResolver::getAvailableDataSources();

@@ -16,6 +16,7 @@ use App\Services\Meta\MetaContext;
 use App\Services\Meta\MetaTemplateService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Mockery;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Mockery\Expectation;
@@ -342,6 +343,53 @@ final class MetaTemplateServiceSubmitTest extends TestCase
         $result = $this->service->submitTemplate($template);
 
         $this->assertTrue($result->success);
+    }
+
+    #[Test]
+    public function it_keeps_body_only_meta_payload_byte_identical_before_and_after_backfill(): void
+    {
+        DB::table('whatsapp_templates')
+            ->where('id', $this->template->id)
+            ->update([
+                'body' => 'Hi {{1}}, your {{2}} plan renews soon.',
+                'variable_placeholder' => json_encode([
+                    '1' => 'Jane',
+                    '2' => ['example' => 'Gold Plan', 'placeholder' => '{{2}}'],
+                ]),
+            ]);
+
+        $payloads = [];
+
+        $this->apiMock->shouldReceive('post')
+            ->with('/test_waba_123/message_templates', Mockery::type('array'))
+            ->twice()
+            ->andReturnUsing(function (string $url, array $data) use (&$payloads): array {
+                $payloads[] = $data;
+
+                return [
+                    'success' => true,
+                    'data' => ['id' => 'meta_backfill_test', 'status' => 'PENDING'],
+                ];
+            });
+
+        $before = $this->service->submitTemplate($this->template->fresh());
+        $this->assertTrue($before->success);
+
+        DB::table('whatsapp_templates')
+            ->where('id', $this->template->id)
+            ->update([
+                'status' => WhatsAppTemplateStatusEnum::DRAFT->value,
+                'meta_template_id' => null,
+            ]);
+
+        $migration = require database_path('migrations/2027_01_01_000000_backfill_variable_placeholder_header_body_split.php');
+        call_user_func([$migration, 'up']);
+
+        $after = $this->service->submitTemplate($this->template->fresh());
+        $this->assertTrue($after->success);
+
+        $this->assertCount(2, $payloads);
+        $this->assertSame(json_encode($payloads[0]), json_encode($payloads[1]));
     }
 
     #[Test]

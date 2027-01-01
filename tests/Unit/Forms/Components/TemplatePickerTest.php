@@ -52,6 +52,29 @@ class TemplatePickerTest extends TestCase
         $this->assertSame('promo offer get 20% off today. marketing', $cards[0]['search_text']);
     }
 
+    public function test_template_picker_counts_body_variables_from_canonical_map(): void
+    {
+        $picker = TemplatePicker::make('template_id')
+            ->templates([
+                [
+                    'id' => 8,
+                    'display_name' => 'Canonical Template',
+                    'body' => 'Hi {{1}} and {{2}}.',
+                    'variable_placeholder' => [
+                        'header' => [1 => ['source' => 'custom']],
+                        'body' => [
+                            1 => ['source' => 'custom'],
+                            2 => ['source' => 'custom'],
+                        ],
+                    ],
+                ],
+            ]);
+
+        $cards = $picker->getCards();
+
+        $this->assertSame(2, $cards[0]['variable_count']);
+    }
+
     public function test_template_picker_accepts_collection(): void
     {
         $templatesArray = [

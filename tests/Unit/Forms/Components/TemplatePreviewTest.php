@@ -85,4 +85,37 @@ class TemplatePreviewTest extends TestCase
         $mappings = $data['variable_mappings'];
         $this->assertCount(1, $mappings);
     }
+
+    public function test_template_preview_array_fallback_handles_canonical_variable_map(): void
+    {
+        $raw = [
+            'id' => 11,
+            'name' => 'welcome_template',
+            'display_name' => 'Welcome Message',
+            'body' => 'Welcome {{1}}!',
+            'category' => 'UTILITY',
+            'status' => 'approved',
+            'variable_placeholder' => [
+                'header' => [
+                    1 => ['source' => 'member.name', 'placeholder' => 'Header Name', 'example' => 'Header Example'],
+                ],
+                'body' => [
+                    1 => ['source' => 'member.name', 'placeholder' => 'Body Name', 'example' => 'Alice'],
+                ],
+            ],
+        ];
+
+        $component = TemplatePreview::make('preview')
+            ->template($raw);
+
+        $data = $component->getPreviewData();
+
+        $this->assertTrue($data['has_template']);
+
+        /** @var array<int, array<string, mixed>> $mappings */
+        $mappings = $data['variable_mappings'];
+        $this->assertCount(1, $mappings);
+        $this->assertSame('Body Name', $mappings[0]['label']);
+        $this->assertSame('Alice', $mappings[0]['example']);
+    }
 }
