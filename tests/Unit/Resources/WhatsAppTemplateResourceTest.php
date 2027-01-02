@@ -446,10 +446,42 @@ class WhatsAppTemplateResourceTest extends TestCase
         return [
             'pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING],
             'in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW],
-            'approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED],
             'disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED],
             'unsubmitted' => ['status' => WhatsAppTemplateStatusEnum::UNSUBMITTED],
         ];
+    }
+
+    #[Test]
+    public function meta_approved_templates_allow_content_edits_but_keep_the_category_locked(): void
+    {
+        $template = $this->gymTemplate(WhatsAppTemplateStatusEnum::APPROVED);
+        $template->meta_template_id = 'meta-template-123';
+
+        $this->assertTrue(WhatsAppTemplateResource::canEditContent($template));
+        $this->assertFalse(WhatsAppTemplateResource::isContentLocked($template));
+        $this->assertFalse(WhatsAppTemplateResource::canEditCategory($template));
+        $this->assertTrue(WhatsAppTemplateResource::isCategoryLocked($template));
+        $this->assertNull(WhatsAppTemplateResource::readOnlyHint($template));
+        $this->assertStringContainsString(
+            'ADR-0025 DEC-002 amendment',
+            (string) WhatsAppTemplateResource::reapprovalHint($template),
+        );
+
+        $data = WhatsAppTemplateResource::enforceEditConstraints($template, [
+            'body' => 'Hi {{1}}, updated body.',
+            'display_name' => 'Updated Display Name',
+            'category' => 'marketing',
+            'header_type' => 'text',
+            'header_text' => 'Updated header',
+            'footer' => 'Updated footer',
+        ]);
+
+        $this->assertSame('Hi {{1}}, updated body.', $data['body']);
+        $this->assertSame('Updated Display Name', $data['display_name']);
+        $this->assertSame('text', $data['header_type']);
+        $this->assertSame('Updated header', $data['header_text']);
+        $this->assertSame('Updated footer', $data['footer']);
+        $this->assertSame($template->category, $data['category']);
     }
 
     private function gymTemplate(WhatsAppTemplateStatusEnum $status): WhatsAppTemplate

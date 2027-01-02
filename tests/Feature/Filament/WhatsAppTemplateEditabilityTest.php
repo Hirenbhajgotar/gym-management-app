@@ -117,8 +117,8 @@ class WhatsAppTemplateEditabilityTest extends TestCase
         return [
             'pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING],
             'in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW],
-            'approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED],
             'disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED],
+            'unsubmitted' => ['status' => WhatsAppTemplateStatusEnum::UNSUBMITTED],
         ];
     }
 
@@ -135,7 +135,8 @@ class WhatsAppTemplateEditabilityTest extends TestCase
             ->assertFormFieldIsDisabled('category')
             ->assertSeeHtml('template-content-read-only-hint')
             ->assertSeeHtml('wa-template-readonly-hint')
-            ->assertSeeHtml('Only Draft and Rejected templates can be edited');
+            ->assertSeeHtml('Only Draft and Rejected templates can be edited, plus Approved Meta templates for re-approval')
+            ->assertDontSeeHtml('template-meta-reapproval-hint');
     }
 
     /**
@@ -166,7 +167,7 @@ class WhatsAppTemplateEditabilityTest extends TestCase
     #[Test]
     public function locked_content_is_not_saved_even_when_the_form_state_is_tampered_with(): void
     {
-        $template = $this->createTemplate(WhatsAppTemplateStatusEnum::APPROVED, [
+        $template = $this->createTemplate(WhatsAppTemplateStatusEnum::PENDING, [
             'variable_placeholder' => [
                 '1' => [
                     'variable' => '{{1}}',
@@ -217,7 +218,7 @@ class WhatsAppTemplateEditabilityTest extends TestCase
             $template->variables
         );
         $this->assertSame(1, $template->variable_count);
-        $this->assertSame(WhatsAppTemplateStatusEnum::APPROVED, $template->status);
+        $this->assertSame(WhatsAppTemplateStatusEnum::PENDING, $template->status);
     }
 
     /**

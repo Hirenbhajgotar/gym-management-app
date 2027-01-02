@@ -133,7 +133,8 @@ class WhatsAppTemplateService
 
     public function updateTemplate(WhatsAppTemplate $template, UpdateTemplateData $data): ?WhatsAppTemplate
     {
-        $updateData = TemplateEditContract::enforceEditConstraints($template, $data->toArray());
+        $providerType = $this->providerTypeForGym($template->gym_id);
+        $updateData = TemplateEditContract::enforceEditConstraints($template, $data->toArray(), $providerType);
         $headerFieldsSupplied = array_key_exists('header_type', $updateData)
             || array_key_exists('header_text', $updateData);
 
@@ -170,8 +171,6 @@ class WhatsAppTemplateService
         $updateData['footer'] = TemplateContentNormalizer::normalizeFooter(
             $updateData['footer'] ?? $template->footer,
         );
-
-        $providerType = $this->providerTypeForGym($template->gym_id);
 
         TemplateContentValidator::assertContentData([
             'header_type' => $normalizedHeader['header_type'],

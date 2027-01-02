@@ -185,7 +185,7 @@ final class WhatsAppTemplateFooterAuthoringTest extends TestCase
     {
         return [
             'pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING],
-            'approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED],
+            'in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW],
             'disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED],
             'unsubmitted' => ['status' => WhatsAppTemplateStatusEnum::UNSUBMITTED],
         ];
