@@ -126,10 +126,10 @@ final class WhatsAppTemplateHeaderPersistenceTest extends TestCase
         ]));
 
         $updated = $this->templateService->updateTemplate($template, UpdateTemplateData::fromArray([
-            'header_type' => 'document',
+            'header_type' => 'none',
         ]));
 
-        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::DOCUMENT, $updated?->header_type);
+        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::NONE, $updated?->header_type);
         $this->assertNull($updated?->header_text);
         $this->assertSame([], $updated?->getHeaderPlaceholders());
 

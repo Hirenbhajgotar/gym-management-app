@@ -150,13 +150,13 @@ final class WhatsAppTemplateHeaderAuthoringTest extends TestCase
 
         Livewire::test(EditWhatsAppTemplate::class, ['record' => $template->getRouteKey()])
             ->fillForm([
-                'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE->value,
+                'header_type' => WhatsAppTemplateHeaderTypeEnum::NONE->value,
             ])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $template->refresh();
-        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::IMAGE, $template->header_type);
+        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::NONE, $template->header_type);
         $this->assertNull($template->header_text);
         $this->assertSame([], $template->getHeaderPlaceholders());
     }

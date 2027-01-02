@@ -8,6 +8,7 @@ use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Models\WhatsAppTemplate;
 use Closure;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,6 +46,44 @@ final class TemplateContentValidator
     public const FOOTER_TWILIO_NEWLINES_MESSAGE = 'The template footer cannot contain newlines on Twilio (error 63040). Use a single line of text.';
 
     public const FOOTER_TWILIO_EMOJI_MESSAGE = 'The template footer cannot contain emojis on Twilio (error 63040). Use plain text only.';
+
+    public const MEDIA_REQUIRED_MESSAGE = 'A media file is required when the image or document header modality is selected.';
+
+    public const MEDIA_NOT_ALLOWED_MESSAGE = 'Media must be empty unless the image or document header modality is selected.';
+
+    public const MEDIA_FILENAME_REQUIRED_MESSAGE = 'The media filename is required when a media header is set.';
+
+    public const MEDIA_MIME_REQUIRED_MESSAGE = 'The media MIME type is required when a media header is set.';
+
+    public const MEDIA_SIZE_REQUIRED_MESSAGE = 'The media file size is required when a media header is set.';
+
+    public const MEDIA_SIZE_INVALID_MESSAGE = 'The media file size must be a positive number of bytes.';
+
+    public const IMAGE_INVALID_MIME_MESSAGE = 'Image headers must be JPEG or PNG files.';
+
+    public const DOCUMENT_INVALID_MIME_MESSAGE = 'Document headers must be PDF files.';
+
+    public const IMAGE_INVALID_EXTENSION_MESSAGE = 'Image header files must use the jpg, jpeg, or png extension.';
+
+    public const DOCUMENT_INVALID_EXTENSION_MESSAGE = 'Document header files must use the pdf extension.';
+
+    public const MEDIA_MIME_EXTENSION_MISMATCH_MESSAGE = 'The media file MIME type does not match its file extension.';
+
+    public const IMAGE_TOO_LARGE_MESSAGE = 'Image headers may not be larger than 5 MB.';
+
+    public const DOCUMENT_TOO_LARGE_MESSAGE = 'Document headers may not be larger than 16 MB.';
+
+    public const IMAGE_INVALID_CONTENT_MESSAGE = 'Image headers must be valid JPEG or PNG image content.';
+
+    public const IMAGE_INVALID_DIMENSIONS_MESSAGE = 'Image headers must be at most 4096 pixels on each edge.';
+
+    public const IMAGE_INVALID_FORMAT_MESSAGE = 'Image headers must be 8-bit RGB or RGBA images.';
+
+    public const MEDIA_DISK_NOT_PUBLIC_MESSAGE = 'The configured media disk must use public visibility.';
+
+    public const MEDIA_URL_NOT_HTTPS_MESSAGE = 'The media public URL must use HTTPS.';
+
+    public const MEDIA_URL_NO_EXTENSION_MESSAGE = 'The media public URL must include a file extension.';
 
     public const BODY_MAX_LENGTH = 1024;
 
@@ -147,6 +186,251 @@ final class TemplateContentValidator
     }
 
     /**
+     * Validate the single current media file metadata against the header modality.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function mediaErrors(
+        mixed $headerType,
+        mixed $mediaPath,
+        mixed $mediaFilename,
+        mixed $mediaMime,
+        mixed $mediaSize,
+    ): array {
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+        $modality = self::modalityValue($headerType) ?? WhatsAppTemplateHeaderTypeEnum::NONE->value;
+        $validModalities = array_map(
+            static fn (WhatsAppTemplateHeaderTypeEnum $case): string => $case->value,
+            WhatsAppTemplateHeaderTypeEnum::cases(),
+        );
+
+        if (! in_array($modality, $validModalities, true)) {
+            return $errors;
+        }
+
+        if (! TemplateMediaStorage::isMediaModality($modality)) {
+            if (
+                self::mediaString($mediaPath) !== null
+                || self::mediaString($mediaFilename) !== null
+                || self::mediaString($mediaMime) !== null
+                || ($mediaSize !== null && $mediaSize !== '')
+            ) {
+                $errors['media_path'][] = self::MEDIA_NOT_ALLOWED_MESSAGE;
+            }
+
+            return $errors;
+        }
+
+        $path = self::mediaString($mediaPath);
+
+        if ($path === null) {
+            $errors['media_path'][] = self::MEDIA_REQUIRED_MESSAGE;
+
+            return $errors;
+        }
+
+        $allowedExtensions = TemplateMediaStorage::allowedExtensionsFor($modality);
+        $allowedMimeTypes = TemplateMediaStorage::allowedMimeTypesFor($modality);
+        $invalidMimeMessage = $modality === 'image'
+            ? self::IMAGE_INVALID_MIME_MESSAGE
+            : self::DOCUMENT_INVALID_MIME_MESSAGE;
+        $invalidExtensionMessage = $modality === 'image'
+            ? self::IMAGE_INVALID_EXTENSION_MESSAGE
+            : self::DOCUMENT_INVALID_EXTENSION_MESSAGE;
+
+        $pathExtension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        if ($pathExtension === '' || ! in_array($pathExtension, $allowedExtensions, true)) {
+            $errors['media_path'][] = $invalidExtensionMessage;
+        }
+
+        $filename = self::mediaString($mediaFilename);
+
+        if ($filename === null) {
+            $errors['media_filename'][] = self::MEDIA_FILENAME_REQUIRED_MESSAGE;
+        } else {
+            $filenameExtension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+            if ($filenameExtension === '' || ! in_array($filenameExtension, $allowedExtensions, true)) {
+                $errors['media_filename'][] = $invalidExtensionMessage;
+            }
+        }
+
+        $mime = self::mediaString($mediaMime);
+
+        if ($mime === null) {
+            $errors['media_mime'][] = self::MEDIA_MIME_REQUIRED_MESSAGE;
+        } else {
+            $mime = strtolower($mime);
+
+            if (! in_array($mime, $allowedMimeTypes, true)) {
+                $errors['media_mime'][] = $invalidMimeMessage;
+            } else {
+                $mismatch = in_array($pathExtension, $allowedExtensions, true)
+                    && ! TemplateMediaStorage::mimeMatchesExtension($mime, $pathExtension, $modality);
+
+                if (! $mismatch && $filename !== null) {
+                    $filenameExtension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+                    $mismatch = in_array($filenameExtension, $allowedExtensions, true)
+                        && ! TemplateMediaStorage::mimeMatchesExtension($mime, $filenameExtension, $modality);
+                }
+
+                if ($mismatch) {
+                    $errors['media_mime'][] = self::MEDIA_MIME_EXTENSION_MISMATCH_MESSAGE;
+                }
+            }
+        }
+
+        $maxBytes = TemplateMediaStorage::maxBytesFor($modality);
+        $size = null;
+
+        if ($mediaSize === null || $mediaSize === '') {
+            $errors['media_size'][] = self::MEDIA_SIZE_REQUIRED_MESSAGE;
+        } elseif (! is_numeric($mediaSize)) {
+            $errors['media_size'][] = self::MEDIA_SIZE_INVALID_MESSAGE;
+        } else {
+            $size = (int) $mediaSize;
+
+            if ($size <= 0) {
+                $errors['media_size'][] = self::MEDIA_SIZE_INVALID_MESSAGE;
+            } elseif ($maxBytes !== null && $size > $maxBytes) {
+                $errors['media_size'][] = $modality === 'image'
+                    ? self::IMAGE_TOO_LARGE_MESSAGE
+                    : self::DOCUMENT_TOO_LARGE_MESSAGE;
+            }
+        }
+
+        if (! TemplateMediaStorage::diskHasPublicVisibility()) {
+            $errors['media_path'][] = self::MEDIA_DISK_NOT_PUBLIC_MESSAGE;
+        }
+
+        $url = TemplateMediaStorage::publicUrl($path);
+
+        if ($url !== null) {
+            $scheme = parse_url($url, PHP_URL_SCHEME);
+
+            if (! is_string($scheme) || strtolower($scheme) !== 'https') {
+                $errors['media_path'][] = self::MEDIA_URL_NOT_HTTPS_MESSAGE;
+            }
+
+            $urlPath = parse_url($url, PHP_URL_PATH);
+            $urlExtension = is_string($urlPath) ? pathinfo($urlPath, PATHINFO_EXTENSION) : '';
+
+            if ($urlExtension === '') {
+                $errors['media_path'][] = self::MEDIA_URL_NO_EXTENSION_MESSAGE;
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Server-side validation of uploaded files beyond the FileUpload control.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function mediaUploadErrors(mixed $headerType, mixed $value): array
+    {
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+        $modality = self::modalityValue($headerType) ?? WhatsAppTemplateHeaderTypeEnum::NONE->value;
+
+        if (! TemplateMediaStorage::isMediaModality($modality)) {
+            return $errors;
+        }
+
+        $maxBytes = TemplateMediaStorage::maxBytesFor($modality);
+        $allowedExtensions = TemplateMediaStorage::allowedExtensionsFor($modality);
+        $allowedMimeTypes = TemplateMediaStorage::allowedMimeTypesFor($modality);
+        $invalidMimeMessage = $modality === 'image'
+            ? self::IMAGE_INVALID_MIME_MESSAGE
+            : self::DOCUMENT_INVALID_MIME_MESSAGE;
+        $invalidExtensionMessage = $modality === 'image'
+            ? self::IMAGE_INVALID_EXTENSION_MESSAGE
+            : self::DOCUMENT_INVALID_EXTENSION_MESSAGE;
+
+        foreach (self::extractUploadedFiles($value) as $file) {
+            $messages = [];
+            $extension = strtolower((string) $file->getClientOriginalExtension());
+            $mime = strtolower((string) ($file->getMimeType() ?? ''));
+
+            if ($extension === '' || ! in_array($extension, $allowedExtensions, true)) {
+                $messages[] = $invalidExtensionMessage;
+            }
+
+            if ($mime === '' || ! in_array($mime, $allowedMimeTypes, true)) {
+                $messages[] = $invalidMimeMessage;
+            } elseif (
+                $extension !== ''
+                && in_array($extension, $allowedExtensions, true)
+                && ! TemplateMediaStorage::mimeMatchesExtension($mime, $extension, $modality)
+            ) {
+                $messages[] = self::MEDIA_MIME_EXTENSION_MISMATCH_MESSAGE;
+            }
+
+            $size = (int) $file->getSize();
+
+            if ($size <= 0) {
+                $messages[] = self::MEDIA_SIZE_INVALID_MESSAGE;
+            } elseif ($maxBytes !== null && $size > $maxBytes) {
+                $messages[] = $modality === 'image'
+                    ? self::IMAGE_TOO_LARGE_MESSAGE
+                    : self::DOCUMENT_TOO_LARGE_MESSAGE;
+            }
+
+            if ($modality === 'image') {
+                $realPath = $file->getRealPath();
+                $info = is_string($realPath) && $realPath !== '' && is_file($realPath)
+                    ? @getimagesize($realPath)
+                    : false;
+
+                if (! is_array($info)) {
+                    $messages[] = self::IMAGE_INVALID_CONTENT_MESSAGE;
+                } else {
+                    $width = (int) ($info[0] ?? 0);
+                    $height = (int) ($info[1] ?? 0);
+
+                    if ($width <= 0 || $height <= 0 || $width > 4096 || $height > 4096) {
+                        $messages[] = self::IMAGE_INVALID_DIMENSIONS_MESSAGE;
+                    }
+
+                    $bits = $info['bits'] ?? null;
+                    $channels = $info['channels'] ?? null;
+
+                    if (
+                        (is_int($bits) && $bits !== 8)
+                        || (is_int($channels) && ! in_array($channels, [3, 4], true))
+                    ) {
+                        $messages[] = self::IMAGE_INVALID_FORMAT_MESSAGE;
+                    }
+                }
+            }
+
+            if ($messages !== []) {
+                $errors['media_path'] = [...($errors['media_path'] ?? []), ...$messages];
+            }
+        }
+
+        if (isset($errors['media_path'])) {
+            $errors['media_path'] = array_values(array_unique($errors['media_path']));
+        }
+
+        return $errors;
+    }
+
+    public static function mediaUploadValidationRule(mixed $headerType): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($headerType): void {
+            foreach (self::mediaUploadErrors($headerType, $value) as $messages) {
+                foreach ($messages as $message) {
+                    $fail($message);
+                }
+            }
+        };
+    }
+
+    /**
      * Validate the stored marker body string: the 1024-character limit is
      * counted against canonical markers, never against editor HTML.
      *
@@ -200,6 +484,16 @@ final class TemplateContentValidator
             $providerType,
         );
 
+        foreach (self::mediaErrors(
+            $data['header_type'] ?? null,
+            $data['media_path'] ?? null,
+            $data['media_filename'] ?? null,
+            $data['media_mime'] ?? null,
+            $data['media_size'] ?? null,
+        ) as $field => $messages) {
+            $errors[$field] = [...($errors[$field] ?? []), ...$messages];
+        }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -231,6 +525,13 @@ final class TemplateContentValidator
 
         foreach ([
             self::headerErrors($data['header_type'] ?? null, $data['header_text'] ?? null, $providerType),
+            self::mediaErrors(
+                $data['header_type'] ?? null,
+                $data['media_path'] ?? null,
+                $data['media_filename'] ?? null,
+                $data['media_mime'] ?? null,
+                $data['media_size'] ?? null,
+            ),
             self::footerErrors($data['footer'] ?? null, $providerType),
             self::bodyErrors($data['body'] ?? null),
         ] as $groupErrors) {
@@ -245,6 +546,30 @@ final class TemplateContentValidator
     }
 
     /**
+     * Validate content from a Filament form and prefix errors with the form
+     * state path so the message attaches to the matching field.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    public static function assertFormContentData(array $data, ?string $providerType = null): void
+    {
+        try {
+            self::assertContentData($data, $providerType);
+        } catch (ValidationException $exception) {
+            $prefixed = [];
+
+            foreach ($exception->errors() as $field => $messages) {
+                $key = str_starts_with($field, 'data.') ? $field : 'data.' . $field;
+                $prefixed[$key] = $messages;
+            }
+
+            throw ValidationException::withMessages($prefixed);
+        }
+    }
+
+    /**
      * @throws ValidationException
      */
     public static function assertTemplateValid(WhatsAppTemplate $template, ?string $providerType = null): void
@@ -254,6 +579,10 @@ final class TemplateContentValidator
         self::assertContentData([
             'header_type' => $attributes['header_type'] ?? null,
             'header_text' => $attributes['header_text'] ?? null,
+            'media_path' => $attributes['media_path'] ?? null,
+            'media_filename' => $attributes['media_filename'] ?? null,
+            'media_mime' => $attributes['media_mime'] ?? null,
+            'media_size' => $attributes['media_size'] ?? null,
             'footer' => $attributes['footer'] ?? null,
         ], $providerType);
     }
@@ -334,5 +663,40 @@ final class TemplateContentValidator
 
         return is_string($withoutTextSymbols)
             && preg_match('/[\p{Emoji_Presentation}\p{Extended_Pictographic}\x{FE0F}]/u', $withoutTextSymbols) === 1;
+    }
+
+    private static function mediaString(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * @return list<UploadedFile>
+     */
+    private static function extractUploadedFiles(mixed $value): array
+    {
+        if ($value instanceof UploadedFile) {
+            return [$value];
+        }
+
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $files = [];
+
+        foreach ($value as $item) {
+            foreach (self::extractUploadedFiles($item) as $file) {
+                $files[] = $file;
+            }
+        }
+
+        return $files;
     }
 }

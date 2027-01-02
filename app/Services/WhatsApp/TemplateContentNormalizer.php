@@ -79,9 +79,20 @@ final class TemplateContentNormalizer
         $headerType = self::normalizeModality($data['header_type'] ?? null);
         $headerText = self::normalizeHeaderText($data['header_text'] ?? null, $headerType);
         $headerPlaceholder = self::normalizeHeaderPlaceholder($headerInputPlaceholder, $headerType, $headerText);
+        $media = self::normalizeMedia(
+            $headerType,
+            $data['media_path'] ?? null,
+            $data['media_filename'] ?? null,
+            $data['media_mime'] ?? null,
+            $data['media_size'] ?? null,
+        );
 
         $data['header_type'] = $headerType;
         $data['header_text'] = $headerText;
+        $data['media_path'] = $media['media_path'];
+        $data['media_filename'] = $media['media_filename'];
+        $data['media_mime'] = $media['media_mime'];
+        $data['media_size'] = $media['media_size'];
         $data['footer'] = self::normalizeFooter($data['footer'] ?? null);
         $data['variable_placeholder'] = [
             'header' => $headerPlaceholder,
@@ -108,15 +119,77 @@ final class TemplateContentNormalizer
         $headerType = self::normalizeModality($data['header_type'] ?? null);
         $headerText = self::normalizeHeaderText($data['header_text'] ?? null, $headerType);
         $headerPlaceholder = self::normalizeHeaderPlaceholder($headerInputPlaceholder, $headerType, $headerText);
+        $media = self::normalizeMedia(
+            $headerType,
+            $data['media_path'] ?? null,
+            $data['media_filename'] ?? null,
+            $data['media_mime'] ?? null,
+            $data['media_size'] ?? null,
+        );
 
         $data['header_type'] = $headerType;
         $data['header_text'] = $headerText;
+        $data['media_path'] = $media['media_path'];
+        $data['media_filename'] = $media['media_filename'];
+        $data['media_mime'] = $media['media_mime'];
+        $data['media_size'] = $media['media_size'];
         $data['variable_placeholder'] = [
             'header' => $headerPlaceholder,
             'body' => $bodyPlaceholder,
         ];
 
         return $data;
+    }
+
+    /**
+     * Enforce the conditional media rules for the selected Header modality:
+     * media is required for image/document and cleared for none/text.
+     *
+     * @return array{media_path: ?string, media_filename: ?string, media_mime: ?string, media_size: ?int}
+     */
+    public static function normalizeMedia(
+        mixed $headerType,
+        mixed $mediaPath,
+        mixed $mediaFilename,
+        mixed $mediaMime,
+        mixed $mediaSize,
+    ): array {
+        $modality = self::normalizeModality($headerType);
+
+        if (! TemplateMediaStorage::isMediaModality($modality)) {
+            return [
+                'media_path' => null,
+                'media_filename' => null,
+                'media_mime' => null,
+                'media_size' => null,
+            ];
+        }
+
+        $path = self::trimmedString($mediaPath);
+        $filename = self::trimmedString($mediaFilename);
+        $mime = self::trimmedString($mediaMime);
+        $size = is_numeric($mediaSize) ? (int) $mediaSize : null;
+
+        if ($path !== null) {
+            $stored = TemplateMediaStorage::metadataForPath($path, $filename);
+
+            if ($stored['exists']) {
+                $filename ??= $stored['media_filename'];
+                $mime = $stored['media_mime'] ?? $mime;
+                $size = $stored['media_size'] ?? $size;
+            }
+        }
+
+        if ($filename === null && $path !== null) {
+            $filename = basename($path);
+        }
+
+        return [
+            'media_path' => $path,
+            'media_filename' => $filename,
+            'media_mime' => $mime !== null ? strtolower($mime) : null,
+            'media_size' => $size,
+        ];
     }
 
     /**
@@ -201,6 +274,17 @@ final class TemplateContentNormalizer
         }
 
         return $footer;
+    }
+
+    private static function trimmedString(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     private static function normalizeHeaderText(mixed $headerText, string $headerType): ?string

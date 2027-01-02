@@ -105,7 +105,7 @@ class CreateWhatsAppTemplate extends CreateRecord
         // Normalize: fill null/missing values, build variables array
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
 
-        TemplateContentValidator::assertContentData(
+        TemplateContentValidator::assertFormContentData(
             $data,
             WhatsAppTemplateResource::providerTypeForCurrentTenant(),
         );

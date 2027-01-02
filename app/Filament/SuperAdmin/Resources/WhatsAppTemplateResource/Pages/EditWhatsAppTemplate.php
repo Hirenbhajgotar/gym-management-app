@@ -35,7 +35,7 @@ class EditWhatsAppTemplate extends EditRecord
 
         $data = TemplateContentNormalizer::mergeStoredVariableMap($data, $record->variable_placeholder);
         $data = TemplateContentNormalizer::normalize($data);
-        TemplateContentValidator::assertContentData($data, null);
+        TemplateContentValidator::assertFormContentData($data, null);
 
         return $data;
     }
