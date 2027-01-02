@@ -99,6 +99,10 @@ class WhatsAppTemplateService
         $normalizedHeader = TemplateContentNormalizer::normalizeHeader([
             'header_type' => $data->header_type,
             'header_text' => $data->header_text,
+            'media_path' => $data->media_path,
+            'media_filename' => $data->media_filename,
+            'media_mime' => $data->media_mime,
+            'media_size' => $data->media_size,
             'variable_placeholder' => $placeholder,
         ]);
 
@@ -114,6 +118,10 @@ class WhatsAppTemplateService
             'category' => $data->category,
             'header_type' => $normalizedHeader['header_type'],
             'header_text' => $normalizedHeader['header_text'],
+            'media_path' => $normalizedHeader['media_path'],
+            'media_filename' => $normalizedHeader['media_filename'],
+            'media_mime' => $normalizedHeader['media_mime'],
+            'media_size' => $normalizedHeader['media_size'],
             'footer' => $normalizedHeader['footer'],
             'language' => $data->language ?? MetaTemplateService::defaultTemplateLanguage(),
             'variables' => $variables,
@@ -165,6 +173,10 @@ class WhatsAppTemplateService
         $normalizedHeader = TemplateContentNormalizer::normalizeHeader([
             'header_type' => $updateData['header_type'] ?? $template->header_type,
             'header_text' => $updateData['header_text'] ?? $template->header_text,
+            'media_path' => array_key_exists('media_path', $updateData) ? $updateData['media_path'] : $template->media_path,
+            'media_filename' => array_key_exists('media_filename', $updateData) ? $updateData['media_filename'] : $template->media_filename,
+            'media_mime' => array_key_exists('media_mime', $updateData) ? $updateData['media_mime'] : $template->media_mime,
+            'media_size' => array_key_exists('media_size', $updateData) ? $updateData['media_size'] : $template->media_size,
             'variable_placeholder' => $basePlaceholders,
         ]);
 
@@ -175,11 +187,19 @@ class WhatsAppTemplateService
         TemplateContentValidator::assertContentData([
             'header_type' => $normalizedHeader['header_type'],
             'header_text' => $normalizedHeader['header_text'],
+            'media_path' => $normalizedHeader['media_path'],
+            'media_filename' => $normalizedHeader['media_filename'],
+            'media_mime' => $normalizedHeader['media_mime'],
+            'media_size' => $normalizedHeader['media_size'],
             'footer' => $updateData['footer'],
         ], $providerType);
 
         $updateData['header_type'] = $normalizedHeader['header_type'];
         $updateData['header_text'] = $normalizedHeader['header_text'];
+        $updateData['media_path'] = $normalizedHeader['media_path'];
+        $updateData['media_filename'] = $normalizedHeader['media_filename'];
+        $updateData['media_mime'] = $normalizedHeader['media_mime'];
+        $updateData['media_size'] = $normalizedHeader['media_size'];
 
         if ($headerFieldsSupplied || array_key_exists('variable_placeholder', $updateData)) {
             $updateData['variable_placeholder'] = $normalizedHeader['variable_placeholder'];

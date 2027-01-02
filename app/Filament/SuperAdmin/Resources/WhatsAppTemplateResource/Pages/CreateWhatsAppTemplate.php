@@ -55,7 +55,7 @@ class CreateWhatsAppTemplate extends CreateRecord
     private function normalizeBlueprintData(array $data): array
     {
         $data = TemplateContentNormalizer::normalize($data);
-        TemplateContentValidator::assertContentData($data, null);
+        TemplateContentValidator::assertFormContentData($data, null);
 
         return $data;
     }

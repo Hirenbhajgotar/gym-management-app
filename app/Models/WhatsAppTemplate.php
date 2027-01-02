@@ -9,6 +9,7 @@ use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Observers\WhatsAppTemplateObserver;
+use App\Services\WhatsApp\TemplateMediaStorage;
 use App\Support\TemplateVariableMap;
 use Database\Factories\WhatsAppTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -33,6 +34,10 @@ use Illuminate\Support\Carbon;
  * @property WhatsAppTemplateHeaderTypeEnum|null $header_type
  * @property string|null $header_text
  * @property string|null $footer
+ * @property string|null $media_path
+ * @property string|null $media_filename
+ * @property string|null $media_mime
+ * @property int|null $media_size
  * @property array<string, mixed>|null $provider_metadata
  * @property string $language
  * @property array<array-key, mixed>|null $variables
@@ -112,6 +117,10 @@ class WhatsAppTemplate extends Model
         'header_type',
         'header_text',
         'footer',
+        'media_path',
+        'media_filename',
+        'media_mime',
+        'media_size',
         'language',
         // Computed/derived fields (explicitly set by services, not from form input)
         'variables',
@@ -132,6 +141,7 @@ class WhatsAppTemplate extends Model
             'variables' => 'array',
             'variable_count' => 'integer',
             'variable_placeholder' => TemplateVariableMapCast::class,
+            'media_size' => 'integer',
             'provider_metadata' => 'array',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
@@ -193,6 +203,14 @@ class WhatsAppTemplate extends Model
                 return str_replace($search, $replace, (string) $body);
             },
         );
+    }
+
+    /**
+     * Public URL for the current Media header file on the configured disk.
+     */
+    public function mediaPublicUrl(): ?string
+    {
+        return TemplateMediaStorage::publicUrl($this->media_path);
     }
 
     // =========================
