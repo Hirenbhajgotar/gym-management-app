@@ -60,6 +60,10 @@ class WhatsAppTemplateService
                 header_type: $template->header_type,
                 header_text: $template->header_text,
                 footer: $template->footer,
+                media_path: $template->media_path,
+                media_filename: $template->media_filename,
+                media_mime: $template->media_mime,
+                media_size: $template->media_size,
             ));
         }
 

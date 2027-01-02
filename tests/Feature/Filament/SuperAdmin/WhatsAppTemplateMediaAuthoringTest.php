@@ -97,7 +97,7 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
     }
 
     #[Test]
-    public function super_admin_blueprint_edit_clears_media_when_modality_changes_to_text(): void
+    public function super_admin_blueprint_edit_clears_media_and_deletes_it_when_unreferenced(): void
     {
         $blueprint = $this->createStoredImageBlueprint();
 
@@ -116,7 +116,7 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
         $this->assertNull($blueprint->media_filename);
         $this->assertNull($blueprint->media_mime);
         $this->assertNull($blueprint->media_size);
-        $this->assertTrue(Storage::disk('public')->exists('whatsapp-templates/blueprint-photo.jpg'));
+        Storage::disk('public')->assertMissing('whatsapp-templates/blueprint-photo.jpg');
     }
 
     #[Test]

@@ -60,6 +60,13 @@ class CreateWhatsAppTemplate extends CreateRecord
                     $data['footer'] = $template['footer'];
                 }
 
+                if (filled($template['media_path'] ?? null)) {
+                    $data['media_path'] = $template['media_path'];
+                    $data['media_filename'] = $template['media_filename'] ?? basename((string) $template['media_path']);
+                    $data['media_mime'] = $template['media_mime'] ?? null;
+                    $data['media_size'] = $template['media_size'] ?? null;
+                }
+
                 if (filled($template['variable_placeholder'] ?? null)) {
                     $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
                     $defaultPlaceholders = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
