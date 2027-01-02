@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Jobs;
 
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ReusesMigratedTestDatabase;
 use Tests\TestCase;
@@ -72,6 +75,43 @@ final class PushWhatsAppTemplateToGymJobTest extends TestCase
         $this->assertSame(WhatsAppTemplateStatusEnum::DRAFT, $live->status);
         $this->assertTrue((bool) $live->is_active);
         $this->assertFalse((bool) $live->is_default);
+    }
+
+    #[Test]
+    public function pushing_a_blueprint_copies_the_shared_media_reference(): void
+    {
+        Storage::fake('public', [
+            'url' => 'https://cdn.example.test/storage',
+            'visibility' => 'public',
+        ]);
+
+        $file = UploadedFile::fake()->image('pushed-header.jpg', 20, 20);
+        Storage::disk('public')->put(
+            'whatsapp-templates/pushed-header.jpg',
+            (string) file_get_contents($file->getRealPath()),
+        );
+
+        $blueprint = $this->createBlueprint('media_blueprint');
+        $blueprint->header_type = WhatsAppTemplateHeaderTypeEnum::IMAGE;
+        $blueprint->media_path = 'whatsapp-templates/pushed-header.jpg';
+        $blueprint->media_filename = 'pushed-header.jpg';
+        $blueprint->media_mime = 'image/jpeg';
+        $blueprint->media_size = Storage::disk('public')->size('whatsapp-templates/pushed-header.jpg');
+        $blueprint->save();
+
+        (new PushWhatsAppTemplateToGymJob($blueprint->id))->handle();
+
+        $copy = WhatsAppTemplate::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', 'media_blueprint')
+            ->firstOrFail();
+
+        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::IMAGE, $copy->header_type);
+        $this->assertSame('whatsapp-templates/pushed-header.jpg', $copy->media_path);
+        $this->assertSame('pushed-header.jpg', $copy->media_filename);
+        $this->assertSame('image/jpeg', $copy->media_mime);
+        $this->assertSame($blueprint->media_size, $copy->media_size);
+        Storage::disk('public')->assertExists('whatsapp-templates/pushed-header.jpg');
     }
 
     private function createBlueprint(string $name): WhatsAppTemplate

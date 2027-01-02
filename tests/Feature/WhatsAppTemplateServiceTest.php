@@ -440,7 +440,7 @@ class WhatsAppTemplateServiceTest extends TestCase
             'body' => 'Original body',
             'category' => 'utility',
         ]));
-        $template->status = WhatsAppTemplateStatusEnum::APPROVED;
+        $template->status = WhatsAppTemplateStatusEnum::PENDING;
         $template->save();
 
         $updated = $this->templateService->updateTemplate($template, UpdateTemplateData::fromArray([

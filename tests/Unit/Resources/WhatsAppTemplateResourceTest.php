@@ -36,8 +36,12 @@ class WhatsAppTemplateResourceTest extends TestCase
 
         $this->assertEquals(4, $normalized['variable_count']);
 
-        /** @var array<int|string, array<string, mixed>> $placeholders */
-        $placeholders = $normalized['variable_placeholder'];
+        /** @var array{header: array<array-key, mixed>, body: array<int|string, array<string, mixed>>} $variablePlaceholder */
+        $variablePlaceholder = $normalized['variable_placeholder'];
+        $this->assertSame(['header', 'body'], array_keys($variablePlaceholder));
+        $this->assertSame([], $variablePlaceholder['header']);
+
+        $placeholders = $variablePlaceholder['body'];
 
         // Check variable 1 (Livewire wrapped with name)
         $this->assertSame('{{1}}', $placeholders[1]['variable']);
@@ -75,8 +79,12 @@ class WhatsAppTemplateResourceTest extends TestCase
 
         $this->assertEquals(2, $normalized['variable_count']);
 
-        /** @var array<int|string, array<string, mixed>> $placeholders */
-        $placeholders = $normalized['variable_placeholder'];
+        /** @var array{header: array<array-key, mixed>, body: array<int|string, array<string, mixed>>} $variablePlaceholder */
+        $variablePlaceholder = $normalized['variable_placeholder'];
+        $this->assertSame(['header', 'body'], array_keys($variablePlaceholder));
+        $this->assertSame([], $variablePlaceholder['header']);
+
+        $placeholders = $variablePlaceholder['body'];
 
         $this->assertSame('member_name', $placeholders[1]['name']);
         $this->assertSame('member.name', $placeholders[1]['source']);
@@ -398,7 +406,12 @@ class WhatsAppTemplateResourceTest extends TestCase
         $this->assertSame('Hi {{1}}, original body.', $data['body']);
         $this->assertSame('Original Display Name', $data['display_name']);
         $this->assertSame($template->category, $data['category']);
-        $this->assertSame($template->variable_placeholder, $data['variable_placeholder']);
+        $this->assertSame([
+            'header' => [],
+            'body' => [
+                '1' => ['source' => 'member.name', 'example' => 'John'],
+            ],
+        ], $data['variable_placeholder']);
         $this->assertSame($template->variables, $data['variables']);
         $this->assertSame($template->variable_count, $data['variable_count']);
     }
@@ -433,10 +446,42 @@ class WhatsAppTemplateResourceTest extends TestCase
         return [
             'pending' => ['status' => WhatsAppTemplateStatusEnum::PENDING],
             'in review' => ['status' => WhatsAppTemplateStatusEnum::IN_REVIEW],
-            'approved' => ['status' => WhatsAppTemplateStatusEnum::APPROVED],
             'disabled' => ['status' => WhatsAppTemplateStatusEnum::DISABLED],
             'unsubmitted' => ['status' => WhatsAppTemplateStatusEnum::UNSUBMITTED],
         ];
+    }
+
+    #[Test]
+    public function meta_approved_templates_allow_content_edits_but_keep_the_category_locked(): void
+    {
+        $template = $this->gymTemplate(WhatsAppTemplateStatusEnum::APPROVED);
+        $template->meta_template_id = 'meta-template-123';
+
+        $this->assertTrue(WhatsAppTemplateResource::canEditContent($template));
+        $this->assertFalse(WhatsAppTemplateResource::isContentLocked($template));
+        $this->assertFalse(WhatsAppTemplateResource::canEditCategory($template));
+        $this->assertTrue(WhatsAppTemplateResource::isCategoryLocked($template));
+        $this->assertNull(WhatsAppTemplateResource::readOnlyHint($template));
+        $this->assertStringContainsString(
+            'ADR-0025 DEC-002 amendment',
+            (string) WhatsAppTemplateResource::reapprovalHint($template),
+        );
+
+        $data = WhatsAppTemplateResource::enforceEditConstraints($template, [
+            'body' => 'Hi {{1}}, updated body.',
+            'display_name' => 'Updated Display Name',
+            'category' => 'marketing',
+            'header_type' => 'text',
+            'header_text' => 'Updated header',
+            'footer' => 'Updated footer',
+        ]);
+
+        $this->assertSame('Hi {{1}}, updated body.', $data['body']);
+        $this->assertSame('Updated Display Name', $data['display_name']);
+        $this->assertSame('text', $data['header_type']);
+        $this->assertSame('Updated header', $data['header_text']);
+        $this->assertSame('Updated footer', $data['footer']);
+        $this->assertSame($template->category, $data['category']);
     }
 
     private function gymTemplate(WhatsAppTemplateStatusEnum $status): WhatsAppTemplate

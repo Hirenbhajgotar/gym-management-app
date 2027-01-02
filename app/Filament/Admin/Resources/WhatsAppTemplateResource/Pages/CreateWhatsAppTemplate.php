@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
 use App\Enums\TemplateCategoryEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
+use App\Filament\Concerns\InteractsWithTemplateVariableInsertion;
 use App\Models\Gym;
+use App\Services\WhatsApp\TemplateContentValidator;
+use App\Support\TemplateVariableMap;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateWhatsAppTemplate extends CreateRecord
 {
+    use InteractsWithTemplateVariableInsertion;
+
     protected static string $resource = WhatsAppTemplateResource::class;
 
     protected function mutateFormDataBeforeCreate(array $data): array
@@ -39,35 +45,63 @@ class CreateWhatsAppTemplate extends CreateRecord
                 $data['body'] = $template['body'];
                 $data['category'] = $template['category'] ?? TemplateCategoryEnum::UTILITY->value;
 
-                // Merge default template's variable_placeholder as a base,
-                // then let the form's values override where present
-                if (filled($template['variable_placeholder'] ?? null)) {
-                    /** @var array<string, mixed> $formPlaceholders */
-                    $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
-                    /** @var array<string, mixed> $merged */
-                    $merged = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
+                $blueprintHeaderType = $template['header_type'] ?? null;
+                if ($blueprintHeaderType instanceof WhatsAppTemplateHeaderTypeEnum) {
+                    $data['header_type'] = $blueprintHeaderType->value;
+                } elseif (filled($blueprintHeaderType)) {
+                    $data['header_type'] = $blueprintHeaderType;
+                }
 
-                    foreach ($formPlaceholders as $num => $formValues) {
+                if (filled($template['header_text'] ?? null)) {
+                    $data['header_text'] = $template['header_text'];
+                }
+
+                if (filled($template['footer'] ?? null)) {
+                    $data['footer'] = $template['footer'];
+                }
+
+                if (filled($template['media_path'] ?? null)) {
+                    $data['media_path'] = $template['media_path'];
+                    $data['media_filename'] = $template['media_filename'] ?? basename((string) $template['media_path']);
+                    $data['media_mime'] = $template['media_mime'] ?? null;
+                    $data['media_size'] = $template['media_size'] ?? null;
+                }
+
+                if (filled($template['variable_placeholder'] ?? null)) {
+                    $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
+                    $defaultPlaceholders = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
+
+                    $mergedHeader = TemplateVariableMap::header($formPlaceholders);
+                    if ($mergedHeader === []) {
+                        $mergedHeader = TemplateVariableMap::header($defaultPlaceholders);
+                    }
+
+                    /** @var array<string, mixed> $merged */
+                    $merged = TemplateVariableMap::body($defaultPlaceholders);
+
+                    foreach (TemplateVariableMap::body($formPlaceholders) as $num => $formValues) {
                         if (is_array($formValues) && isset($formValues[0]) && is_array($formValues[0])) {
                             $formValues = $formValues[0];
                         }
 
-                        if (is_array($formValues)) {
-                            foreach ($formValues as $key => $value) {
-                                if (is_string($key) && filled($value)) {
-                                    $numKey = $num;
-                                    if ($numKey !== '') {
-                                        /** @var array<string, mixed> $numMerged */
-                                        $numMerged = is_array($merged[$numKey] ?? null) ? $merged[$numKey] : [];
-                                        $numMerged[$key] = $value;
-                                        $merged[$numKey] = $numMerged;
-                                    }
-                                }
+                        if (! is_array($formValues)) {
+                            continue;
+                        }
+
+                        foreach ($formValues as $key => $value) {
+                            if (is_string($key) && filled($value)) {
+                                /** @var array<string, mixed> $numMerged */
+                                $numMerged = is_array($merged[$num] ?? null) ? $merged[$num] : [];
+                                $numMerged[$key] = $value;
+                                $merged[$num] = $numMerged;
                             }
                         }
                     }
 
-                    $data['variable_placeholder'] = $merged;
+                    $data['variable_placeholder'] = [
+                        'header' => $mergedHeader,
+                        'body' => $merged,
+                    ];
                 }
             }
         }
@@ -77,6 +111,11 @@ class CreateWhatsAppTemplate extends CreateRecord
 
         // Normalize: fill null/missing values, build variables array
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
+
+        TemplateContentValidator::assertFormContentData(
+            $data,
+            WhatsAppTemplateResource::providerTypeForCurrentTenant(),
+        );
 
         return $data;
     }

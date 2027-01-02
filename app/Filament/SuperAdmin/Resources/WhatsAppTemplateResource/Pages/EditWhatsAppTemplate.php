@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages;
 
 use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
+use App\Filament\Concerns\InteractsWithTemplateVariableInsertion;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource;
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -17,7 +20,25 @@ use Illuminate\Database\Eloquent\Builder;
 
 class EditWhatsAppTemplate extends EditRecord
 {
+    use InteractsWithTemplateVariableInsertion;
+
     protected static string $resource = WhatsAppTemplateResource::class;
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        /** @var WhatsAppTemplate $record */
+        $record = $this->getRecord();
+
+        $data = TemplateContentNormalizer::mergeStoredVariableMap($data, $record->variable_placeholder);
+        $data = TemplateContentNormalizer::normalize($data);
+        TemplateContentValidator::assertFormContentData($data, null);
+
+        return $data;
+    }
 
     protected function getHeaderActions(): array
     {

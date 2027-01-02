@@ -7,7 +7,10 @@ namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
+use App\Filament\Concerns\InteractsWithTemplateVariableInsertion;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -18,6 +21,8 @@ use RuntimeException;
 
 class EditWhatsAppTemplate extends EditRecord
 {
+    use InteractsWithTemplateVariableInsertion;
+
     protected static string $resource = WhatsAppTemplateResource::class;
 
     protected function getHeaderActions(): array
@@ -129,9 +134,17 @@ class EditWhatsAppTemplate extends EditRecord
         /** @var WhatsAppTemplate $record */
         $record = $this->record;
 
+        $providerType = WhatsAppTemplateResource::providerTypeForCurrentTenant();
+        $data = TemplateContentNormalizer::mergeStoredVariableMap($data, $record->variable_placeholder);
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
+        $data = WhatsAppTemplateResource::enforceEditConstraints($record, $data, $providerType);
 
-        return WhatsAppTemplateResource::enforceEditConstraints($record, $data);
+        TemplateContentValidator::assertFormContentData(
+            $data,
+            $providerType,
+        );
+
+        return $data;
     }
 
     /**

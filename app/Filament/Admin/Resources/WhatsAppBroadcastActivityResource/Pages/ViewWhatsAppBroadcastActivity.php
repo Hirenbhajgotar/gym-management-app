@@ -299,11 +299,9 @@ class ViewWhatsAppBroadcastActivity extends ViewRecord
         $body = $template->body;
         $values = [];
 
-        if (is_array($template->variable_placeholder)) {
-            foreach ($template->variable_placeholder as $key => $value) {
-                if (is_scalar($value) && trim((string) $value) !== '') {
-                    $values[(string) $key] = (string) $value;
-                }
+        foreach ($template->getVariablePlaceholders() as $key => $value) {
+            if (is_scalar($value) && trim((string) $value) !== '') {
+                $values[(string) $key] = (string) $value;
             }
         }
 

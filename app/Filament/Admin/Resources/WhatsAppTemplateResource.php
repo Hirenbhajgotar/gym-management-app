@@ -10,18 +10,25 @@ use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateBodySchema;
+use App\Filament\Components\WhatsAppTemplateFooterSchema;
+use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
-use App\Services\Support\TemplateVariableHelper;
+use App\Services\WhatsApp\TemplateBodySerializer;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
+use App\Services\WhatsApp\TemplatePreviewRenderer;
 use App\Services\WhatsAppVariableResolver;
 use Closure;
 use Filament\Facades\Filament;
@@ -29,7 +36,6 @@ use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\View;
@@ -58,6 +64,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -150,6 +157,8 @@ class WhatsAppTemplateResource extends BaseResource
 
     public static function form(Form $form): Form
     {
+        $providerType = static::providerTypeForCurrentTenant();
+
         return $form
             ->schema([
                 Section::make('Template Rejected')
@@ -191,8 +200,28 @@ class WhatsAppTemplateResource extends BaseResource
 
                                     $set('name', $templateName);
                                     $set('display_name', $template['display_name'] ?? ucwords(str_replace('_', ' ', $templateName)));
-                                    $set('body', $template['body']);
+                                    $set('body', TemplateBodySerializer::markersToHtml(
+                                        is_string($template['body'] ?? null) ? $template['body'] : '',
+                                    ));
                                     $set('category', $template['category'] ?? TemplateCategoryEnum::UTILITY);
+
+                                    $blueprintHeaderType = $template['header_type'] ?? null;
+                                    $set(
+                                        'header_type',
+                                        $blueprintHeaderType instanceof WhatsAppTemplateHeaderTypeEnum
+                                            ? $blueprintHeaderType->value
+                                            : ($blueprintHeaderType ?? WhatsAppTemplateHeaderTypeEnum::NONE->value),
+                                    );
+                                    $set('header_text', $template['header_text'] ?? null);
+                                    $set('footer', $template['footer'] ?? null);
+                                    $mediaPath = $template['media_path'] ?? null;
+                                    $set(
+                                        'media_path',
+                                        filled($mediaPath) ? [(string) Str::uuid() => $mediaPath] : null,
+                                    );
+                                    $set('media_filename', $template['media_filename'] ?? null);
+                                    $set('media_mime', $template['media_mime'] ?? null);
+                                    $set('media_size', $template['media_size'] ?? null);
 
                                     if (filled($template['variable_placeholder'])) {
                                         $set('variable_placeholder', $template['variable_placeholder']);
@@ -203,23 +232,26 @@ class WhatsAppTemplateResource extends BaseResource
                         View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
                             ->viewData(function (Get $get): array {
                                 $selected = $get('_default_template');
-                                $body = '';
+                                $template = filled($selected) && is_scalar($selected)
+                                    ? (static::getDefaultTemplatesForForm()[(string) $selected] ?? null)
+                                    : null;
 
-                                if (filled($selected)) {
-                                    $template = static::getDefaultTemplatesForForm()[$selected] ?? null;
-                                    $body = is_array($template) && is_string($template['body'] ?? null)
-                                        ? $template['body']
-                                        : '';
-
-                                    $body = str_replace(
-                                        ['{{1}}', '{{2}}', '{{3}}', '{{4}}', '{{5}}', '{{6}}'],
-                                        ['John Doe', 'FitZone Gym', 'March 15, 2026', '₹1,499', '30 days', 'Premium Plan'],
-                                        $body,
-                                    );
+                                if (! is_array($template)) {
+                                    return [
+                                        'preview' => TemplatePreviewRenderer::forData([]),
+                                        'heading' => 'Default template preview',
+                                        'statusLabel' => 'Blueprint',
+                                    ];
                                 }
 
                                 return [
-                                    'resolvedBody' => $body,
+                                    'preview' => TemplatePreviewRenderer::forData([
+                                        'body' => is_string($template['body'] ?? null) ? $template['body'] : '',
+                                        'header_type' => $template['header_type'] ?? null,
+                                        'header_text' => is_string($template['header_text'] ?? null) ? $template['header_text'] : null,
+                                        'footer' => is_string($template['footer'] ?? null) ? $template['footer'] : null,
+                                        'variable_placeholder' => $template['variable_placeholder'] ?? [],
+                                    ]),
                                     'heading' => 'Default template preview',
                                     'statusLabel' => 'Blueprint',
                                 ];
@@ -239,9 +271,9 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->default(TemplateCategoryEnum::UTILITY)
                             ->live()
-                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
+                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isCategoryLocked($record, $providerType))
                             ->afterStateUpdated(fn (Set $set) => $set('_category_warning_shown', true))
-                            ->helperText('Utility covers transactional messages (reminders, updates, confirmations). Marketing is for promotions and offers.'),
+                            ->helperText(fn (?WhatsAppTemplate $record): string => static::categoryHelperText($record, $providerType)),
 
                         View::make('filament.admin.resources.whatsapp-template-resource.category-guide')
                             ->viewData(fn (Get $get): array => ['category' => $get('category')])
@@ -257,9 +289,16 @@ class WhatsAppTemplateResource extends BaseResource
                     ->schema([
                         View::make('filament.admin.resources.whatsapp-template-resource.content-read-only-hint')
                             ->viewData(fn (?WhatsAppTemplate $record): array => [
-                                'hint' => static::readOnlyHint($record) ?? '',
+                                'hint' => static::readOnlyHint($record, $providerType) ?? '',
                             ])
-                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record) !== null)
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record, $providerType) !== null)
+                            ->columnSpanFull(),
+
+                        View::make('filament.admin.resources.whatsapp-template-resource.meta-reapproval-hint')
+                            ->viewData(fn (?WhatsAppTemplate $record): array => [
+                                'hint' => static::reapprovalHint($record, $providerType) ?? '',
+                            ])
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::reapprovalHint($record, $providerType) !== null)
                             ->columnSpanFull(),
 
                         TextInput::make('name')
@@ -281,10 +320,20 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->maxLength(255)
                             ->placeholder('e.g., Payment Reminder')
-                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType))
                             ->helperText('A friendly name for easy identification. This is what you\'ll see in the template picker.'),
                     ])
                     ->columns(2),
+
+                WhatsAppTemplateHeaderSchema::make(
+                    $providerType,
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
+                ),
+
+                WhatsAppTemplateFooterSchema::make(
+                    $providerType,
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
+                ),
 
                 Section::make('Template Body')
                     ->description('Write your message. Use {{1}}, {{2}}, etc. for dynamic variables like member name, amount, dates.')
@@ -293,82 +342,46 @@ class WhatsAppTemplateResource extends BaseResource
                     ->schema([
                         Grid::make(['default' => 1, 'xl' => 12])
                             ->schema([
-                                Textarea::make('body')
-                                    ->required()
-                                    ->rows(7)
-                                    ->maxLength(1024)
-                                    ->live(debounce: 500)
-                                    ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
-                                    ->rules([
-                                        fn (): Closure => function (string $attribute, $value, Closure $fail) {
-                                            $valStr = is_scalar($value) ? (string) $value : '';
-                                            $trimmed = trim($valStr);
-                                            if (preg_match('/^\{\{\d+\}\}/', $trimmed)) {
-                                                $fail('The template body cannot start with a variable.');
-                                            }
-                                            if (preg_match('/\{\{\d+\}\}$/', $trimmed)) {
-                                                $fail('The template body cannot end with a variable.');
-                                            }
-                                        },
-                                    ])
-                                    ->placeholder('Hi {{1}}, your membership at {{2}} is due for renewal on {{3}}. Please renew to continue enjoying our services.')
+                                WhatsAppTemplateBodySchema::make(
+                                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
+                                )
                                     ->helperText(function (Get $get) {
-                                        $body = is_string($get('body')) ? $get('body') : '';
+                                        $body = is_string($get('body'))
+                                            ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                            : '';
 
                                         return view('filament.admin.resources.whatsapp-template-resource.body-counter', [
                                             'charCount' => mb_strlen($body, 'UTF-8'),
-                                            'maxLength' => 1024,
+                                            'maxLength' => TemplateContentValidator::BODY_MAX_LENGTH,
                                             'variableCount' => preg_match_all('/\{\{\d+\}\}/', $body),
                                         ]);
                                     })
                                     ->columnSpan([
                                         'default' => 1,
-                                        'xl' => fn (Get $get): int => filled($get('body')) ? 7 : 12,
+                                        'xl' => fn (Get $get): int => static::shouldShowPreview($get) ? 7 : 12,
                                     ]),
 
                                 View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
                                     ->viewData(function (Get $get): array {
-                                        $body = is_string($get('body')) ? $get('body') : '';
-                                        $defaultSampleValues = [
-                                            '{{1}}' => 'John Doe',
-                                            '{{2}}' => 'FitZone Gym',
-                                            '{{3}}' => 'March 15, 2026',
-                                            '{{4}}' => '₹1,499',
-                                            '{{5}}' => '30 days',
-                                            '{{6}}' => 'Premium',
-                                        ];
-
-                                        $variablePlaceholder = $get('variable_placeholder') ?? [];
-                                        $variablePlaceholder = is_array($variablePlaceholder) ? $variablePlaceholder : [];
-                                        $sampleValues = [];
-
-                                        foreach (range(1, 20) as $num) {
-                                            $key = '{{' . $num . '}}';
-                                            if (! str_contains($body, $key)) {
-                                                continue;
-                                            }
-
-                                            $item = $variablePlaceholder[$num] ?? [];
-                                            if (is_array($item) && isset($item[0]) && is_array($item[0])) {
-                                                $item = $item[0];
-                                            }
-
-                                            if (is_array($item) && isset($item['example']) && filled($item['example'])) {
-                                                $sampleValues[$key] = $item['example'];
-                                            } elseif (is_array($item) && isset($item['placeholder']) && filled($item['placeholder'])) {
-                                                $sampleValues[$key] = $item['placeholder'];
-                                            } else {
-                                                $sampleValues[$key] = $defaultSampleValues[$key] ?? 'Variable ' . $num;
-                                            }
-                                        }
+                                        $body = is_string($get('body'))
+                                            ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                            : '';
 
                                         return [
-                                            'resolvedBody' => str_replace(array_keys($sampleValues), array_values($sampleValues), $body),
+                                            'preview' => TemplatePreviewRenderer::forData([
+                                                'body' => $body,
+                                                'header_type' => $get('header_type'),
+                                                'header_text' => is_string($get('header_text')) ? $get('header_text') : null,
+                                                'footer' => is_string($get('footer')) ? $get('footer') : null,
+                                                'media_path' => $get('media_path'),
+                                                'media_filename' => $get('media_filename'),
+                                                'variable_placeholder' => $get('variable_placeholder'),
+                                            ]),
                                             'heading' => 'Message preview',
                                             'statusLabel' => 'Draft preview',
                                         ];
                                     })
-                                    ->visible(fn (Get $get): bool => filled($get('body')))
+                                    ->visible(fn (Get $get): bool => static::shouldShowPreview($get))
                                     ->columnSpan(['default' => 1, 'xl' => 5]),
                             ]),
 
@@ -378,9 +391,11 @@ class WhatsAppTemplateResource extends BaseResource
                             ->visible(fn (Get $get): bool => static::bodyHasVariables($get('body'))),
 
                         Grid::make(1)
-                            ->schema(function (Get $get, ?WhatsAppTemplate $record): array {
-                                $body = is_string($get('body')) ? $get('body') : '';
-                                $variablesLocked = static::isContentLocked($record);
+                            ->schema(function (Get $get, ?WhatsAppTemplate $record) use ($providerType): array {
+                                $body = is_string($get('body'))
+                                    ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                    : '';
+                                $variablesLocked = static::isContentLocked($record, $providerType);
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
 
@@ -408,7 +423,7 @@ class WhatsAppTemplateResource extends BaseResource
                                                 ->label('Variable')
                                                 ->content(new HtmlString('<span class="wa-tpl-token">{{' . $num . '}}</span>'))
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            Select::make('variable_placeholder.' . $num . '.source')
+                                            Select::make('variable_placeholder.body.' . $num . '.source')
                                                 ->label('Data source')
                                                 ->options(WhatsAppVariableResolver::getGroupedSelectOptions())
                                                 ->default($defaults['source'])
@@ -422,24 +437,24 @@ class WhatsAppTemplateResource extends BaseResource
 
                                                     $sources = WhatsAppVariableResolver::getAvailableDataSources();
                                                     if (isset($sources[$state])) {
-                                                        $set('variable_placeholder.' . $num . '.example', $sources[$state]['example']);
-                                                        $set('variable_placeholder.' . $num . '.placeholder', $sources[$state]['label']);
+                                                        $set('variable_placeholder.body.' . $num . '.example', $sources[$state]['example']);
+                                                        $set('variable_placeholder.body.' . $num . '.placeholder', $sources[$state]['label']);
                                                     }
                                                 })
                                                 ->columnSpan(['default' => 1, 'md' => 4]),
-                                            TextInput::make('variable_placeholder.' . $num . '.placeholder')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.placeholder')
                                                 ->label('Label')
                                                 ->placeholder($defaults['placeholder'])
                                                 ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            TextInput::make('variable_placeholder.' . $num . '.example')
+                                            TextInput::make('variable_placeholder.body.' . $num . '.example')
                                                 ->label('Sample value')
                                                 ->placeholder($defaults['example'])
                                                 ->readOnly($variablesLocked)
                                                 ->live(debounce: 500)
                                                 ->columnSpan(['default' => 1, 'md' => 2]),
-                                            Select::make('variable_placeholder.' . $num . '.type')
+                                            Select::make('variable_placeholder.body.' . $num . '.type')
                                                 ->label('Type')
                                                 ->options([
                                                     'text' => 'Text',
@@ -475,9 +490,21 @@ class WhatsAppTemplateResource extends BaseResource
 
     private static function bodyHasVariables(mixed $body): bool
     {
-        $body = is_string($body) ? $body : '';
+        $body = is_string($body) ? TemplateBodySerializer::htmlToMarkers($body) : '';
 
         return filled($body) && preg_match_all('/\{\{(\d+)\}\}/', $body) > 0;
+    }
+
+    private static function shouldShowPreview(Get $get): bool
+    {
+        $headerType = TemplateContentNormalizer::normalizeModality($get('header_type'));
+
+        return filled($get('body'))
+            || filled($get('header_text'))
+            || filled($get('footer'))
+            || filled($get('media_path'))
+            || $headerType === WhatsAppTemplateHeaderTypeEnum::IMAGE->value
+            || $headerType === WhatsAppTemplateHeaderTypeEnum::DOCUMENT->value;
     }
 
     public static function table(Table $table): Table
@@ -811,14 +838,24 @@ class WhatsAppTemplateResource extends BaseResource
         return TemplateEditContract::isGymOwned($record);
     }
 
-    public static function isContentLocked(?WhatsAppTemplate $record): bool
+    public static function isContentLocked(?WhatsAppTemplate $record, ?string $providerType = null): bool
     {
-        return TemplateEditContract::isContentLocked($record);
+        return TemplateEditContract::isContentLocked($record, $providerType);
     }
 
-    public static function canEditContent(?WhatsAppTemplate $record): bool
+    public static function canEditContent(?WhatsAppTemplate $record, ?string $providerType = null): bool
     {
-        return TemplateEditContract::canEditContent($record);
+        return TemplateEditContract::canEditContent($record, $providerType);
+    }
+
+    public static function isCategoryLocked(?WhatsAppTemplate $record, ?string $providerType = null): bool
+    {
+        return TemplateEditContract::isCategoryLocked($record, $providerType);
+    }
+
+    public static function canEditCategory(?WhatsAppTemplate $record, ?string $providerType = null): bool
+    {
+        return TemplateEditContract::canEditCategory($record, $providerType);
     }
 
     public static function immutableNameValidationRule(?WhatsAppTemplate $record): Closure
@@ -863,27 +900,37 @@ class WhatsAppTemplateResource extends BaseResource
 
     /**
      * Enforce the edit contract on the server so a tampered form state cannot
-     * rename a Gym template or change content while Meta owns a copy of it.
+     * rename a Gym template or change content while the provider owns a copy.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data): array
+    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data, ?string $providerType = null): array
     {
-        return TemplateEditContract::enforceEditConstraints($record, $data);
+        return TemplateEditContract::enforceEditConstraints($record, $data, $providerType);
     }
 
-    public static function readOnlyHint(?WhatsAppTemplate $record): ?string
+    public static function readOnlyHint(?WhatsAppTemplate $record, ?string $providerType = null): ?string
     {
-        if ($record === null || ! static::isContentLocked($record)) {
-            return null;
+        return TemplateEditContract::readOnlyHint($record, $providerType);
+    }
+
+    public static function reapprovalHint(?WhatsAppTemplate $record, ?string $providerType = null): ?string
+    {
+        return TemplateEditContract::reapprovalHint($record, $providerType);
+    }
+
+    private static function categoryHelperText(?WhatsAppTemplate $record, ?string $providerType): string
+    {
+        if (
+            static::isCategoryLocked($record, $providerType)
+            && $record?->status === WhatsAppTemplateStatusEnum::APPROVED
+            && TemplateEditContract::resolveProviderType($record, $providerType) === WhatsAppProviderTypeEnum::WABA->value
+        ) {
+            return TemplateEditContract::META_CATEGORY_LOCKED_MESSAGE;
         }
 
-        $statusLabel = $record->status?->getLabel() ?? 'this status';
-
-        return 'This template is ' . $statusLabel . '. Template content is read-only while it is '
-            . $statusLabel . ' so your local copy cannot drift from what Meta approved. '
-            . 'Only Draft and Rejected templates can be edited.';
+        return 'Utility covers transactional messages (reminders, updates, confirmations). Marketing is for promotions and offers.';
     }
 
     /**
@@ -940,81 +987,14 @@ class WhatsAppTemplateResource extends BaseResource
      */
     public static function normalizeTemplateData(array $data): array
     {
-        $body = is_string($data['body'] ?? null) ? $data['body'] : '';
-        preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
-        $uniqueNumbers = array_unique($matches[1] ?? []);
-        sort($uniqueNumbers);
+        return TemplateContentNormalizer::normalize($data);
+    }
 
-        $data['variable_count'] = count($uniqueNumbers);
+    public static function providerTypeForCurrentTenant(): ?string
+    {
+        $tenantId = static::getTenantKey();
 
-        $defaultData = TemplateVariableHelper::getDefaultVariableData();
-
-        $sources = WhatsAppVariableResolver::getAvailableDataSources();
-        /** @var array<string, mixed> $variablePlaceholder */
-        $variablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
-        $normalizedPlaceholder = [];
-        $variables = [];
-
-        foreach ($uniqueNumbers as $num) {
-            $existing = $variablePlaceholder[$num] ?? [];
-
-            if (is_array($existing) && isset($existing[0]) && is_array($existing[0])) {
-                $existing = $existing[0];
-            }
-
-            if (! is_array($existing)) {
-                $existing = [];
-            }
-
-            $defaults = $defaultData[$num] ?? [
-                'placeholder' => 'Variable ' . $num,
-                'name' => 'variable_' . $num,
-                'example' => 'Example ' . $num,
-                'type' => 'text',
-                'source' => 'custom',
-            ];
-
-            $existingSource = $existing['source'] ?? null;
-            $existingPlaceholder = $existing['placeholder'] ?? null;
-            $existingExample = $existing['example'] ?? null;
-            $existingType = $existing['type'] ?? null;
-            $existingName = $existing['name'] ?? null;
-
-            $defaultSource = $defaults['source'] ?? null;
-            $defaultPlaceholder = $defaults['placeholder'] ?? null;
-            $defaultExample = $defaults['example'] ?? null;
-            $defaultType = $defaults['type'] ?? null;
-            $defaultName = $defaults['name'] ?? null;
-
-            $source = is_scalar($existingSource) && filled($existingSource) ? (string) $existingSource : $defaultSource;
-            $sourceLabel = isset($sources[$source]) ? $sources[$source]['label'] : null;
-            $sourceExample = isset($sources[$source]) ? $sources[$source]['example'] : null;
-
-            $placeholder = is_scalar($existingPlaceholder) && filled($existingPlaceholder) ? (string) $existingPlaceholder : ($sourceLabel ?? $defaultPlaceholder);
-            $example = is_scalar($existingExample) && filled($existingExample) ? (string) $existingExample : ($sourceExample ?? $defaultExample);
-            $type = is_scalar($existingType) && filled($existingType) ? (string) $existingType : $defaultType;
-            $name = is_scalar($existingName) && filled($existingName) ? (string) $existingName : $defaultName;
-
-            $normalizedPlaceholder[$num] = [
-                'variable' => '{{' . $num . '}}',
-                'source' => $source,
-                'placeholder' => $placeholder,
-                'example' => $example,
-                'type' => $type,
-                'name' => $name,
-            ];
-
-            $variables[] = [
-                'name' => $name,
-                'format' => $type,
-                'example' => $example,
-            ];
-        }
-
-        $data['variable_placeholder'] = $normalizedPlaceholder;
-        $data['variables'] = $variables;
-
-        return $data;
+        return $tenantId !== null ? WhatsAppProviderFactory::getProviderForGym($tenantId) : null;
     }
 
     /**
@@ -1030,6 +1010,13 @@ class WhatsAppTemplateResource extends BaseResource
                     'display_name' => $template->display_name,
                     'body' => $template->body,
                     'category' => $template->category,
+                    'header_type' => $template->header_type,
+                    'header_text' => $template->header_text,
+                    'footer' => $template->footer,
+                    'media_path' => $template->media_path,
+                    'media_filename' => $template->media_filename,
+                    'media_mime' => $template->media_mime,
+                    'media_size' => $template->media_size,
                     'variable_placeholder' => $template->variable_placeholder,
                     'variables' => $template->variables,
                     'variable_count' => $template->variable_count,

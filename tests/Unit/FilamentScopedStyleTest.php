@@ -22,6 +22,7 @@ final class FilamentScopedStyleTest extends TestCase
         return $this->sourceFiles([
             resource_path('views/forms/components/template-preview.blade.php'),
             resource_path('views/forms/components/template-picker.blade.php'),
+            resource_path('views/filament/admin/resources/whatsapp-template-resource/message-preview.blade.php'),
             ...glob(resource_path('views/filament/tenant/pages/broadcast-*.blade.php')) ?: [],
         ]);
     }
@@ -36,6 +37,7 @@ final class FilamentScopedStyleTest extends TestCase
         return $this->sourceFiles([
             resource_path('views/forms/components/template-preview.blade.php'),
             resource_path('views/forms/components/template-picker.blade.php'),
+            resource_path('views/filament/admin/resources/whatsapp-template-resource/message-preview.blade.php'),
         ]);
     }
 
@@ -152,6 +154,37 @@ final class FilamentScopedStyleTest extends TestCase
         $picker = $this->partials()['template-picker.blade.php'];
         $this->assertStringContainsString('.tpl-card-selected', $picker);
         $this->assertStringContainsString('.tpl-search:focus', $picker);
+    }
+
+    public function test_whatsapp_template_form_preview_uses_scoped_styles_and_shared_rendering(): void
+    {
+        $preview = $this->partials()['message-preview.blade.php'];
+
+        foreach ([
+            '.wa-tpl-preview-surface',
+            '.wa-tpl-preview-bubble',
+            '.wa-tpl-preview-header-text',
+            '.wa-tpl-preview-media-badge',
+            '.wa-tpl-preview-media-img',
+            '.wa-tpl-preview-footer',
+        ] as $selector) {
+            $this->assertStringContainsString($selector, $preview, "message-preview must style {$selector}");
+        }
+
+        foreach ([
+            '.dark .wa-tpl-preview-surface',
+            '.dark .wa-tpl-preview-header-text',
+            '.dark .wa-tpl-preview-media-badge',
+            '.dark .wa-tpl-preview-footer',
+        ] as $darkSelector) {
+            $this->assertStringContainsString($darkSelector, $preview, "message-preview must keep {$darkSelector}");
+        }
+
+        $this->assertStringContainsString('@once', $preview);
+        $this->assertStringNotContainsString('nl2br', $preview);
+        $this->assertStringNotContainsString('e($', $preview);
+        $this->assertStringContainsString('wa-tpl-preview-media-img', $preview);
+        $this->assertStringContainsString('wa-tpl-preview-footer', $preview);
     }
 
     public function test_broadcast_template_picker_shows_a_scoped_loading_state(): void

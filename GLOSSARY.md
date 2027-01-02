@@ -119,3 +119,27 @@ _Avoid_: master template, system template, blueprint
 **Gym template**:
 A WhatsApp message template owned by a gym, created from scratch or from a default template, and submitted for Meta approval; it is the only kind used in broadcasts and automated notifications.
 _Avoid_: custom template, copy, imported template
+
+**Header modality**:
+The single format a template's optional header takes: none, text, image, or document. Text and media headers are alternatives, never combined.
+_Avoid_: header type, header format
+
+**Media header**:
+A template header that carries an uploaded image or document instead of text.
+_Avoid_: attachment, template media, media file
+
+**Template footer**:
+Optional static text shown below a template body; it never contains variables.
+_Avoid_: subtitle, footer text
+
+**Provider media asset**:
+An uploaded media file together with the provider-specific identifiers required to submit and send a template that uses it.
+_Avoid_: media URL, media handle
+
+**Re-approval**:
+The provider review triggered by changing the content of an already approved template; until it completes, the template is pending and cannot be used to send messages.
+_Avoid_: template edit, resubmission
+
+**Variable map**:
+The mapping of positional `{{n}}` tokens within one template component to their labels, sample values, and data sources. Header and body each have an independent map.
+_Avoid_: placeholder map, variable_placeholder
