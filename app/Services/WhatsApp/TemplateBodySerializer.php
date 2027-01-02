@@ -96,6 +96,28 @@ final class TemplateBodySerializer
         return $html;
     }
 
+    /**
+     * Render canonical markers as escaped inline preview HTML, preserving
+     * emoji and turning newlines into <br> tags.
+     */
+    public static function markersToInlineHtml(?string $markers): string
+    {
+        if ($markers === null || $markers === '') {
+            return '';
+        }
+
+        $normalized = str_replace(["\r\n", "\r"], "\n", $markers);
+        $lines = explode("\n", $normalized);
+        $html = [];
+
+        foreach ($lines as $line) {
+            $escaped = htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $html[] = self::formatMarkerLine($escaped);
+        }
+
+        return implode('<br>', $html);
+    }
+
     private static function renderChildren(DOMNode $node): string
     {
         $output = '';

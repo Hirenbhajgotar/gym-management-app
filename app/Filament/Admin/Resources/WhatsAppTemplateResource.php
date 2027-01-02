@@ -28,8 +28,8 @@ use App\Services\WhatsApp\TemplateContentNormalizer;
 use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
+use App\Services\WhatsApp\TemplatePreviewRenderer;
 use App\Services\WhatsAppVariableResolver;
-use App\Support\TemplateVariableMap;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Grid;
@@ -232,23 +232,26 @@ class WhatsAppTemplateResource extends BaseResource
                         View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
                             ->viewData(function (Get $get): array {
                                 $selected = $get('_default_template');
-                                $body = '';
+                                $template = filled($selected) && is_scalar($selected)
+                                    ? (static::getDefaultTemplatesForForm()[(string) $selected] ?? null)
+                                    : null;
 
-                                if (filled($selected)) {
-                                    $template = static::getDefaultTemplatesForForm()[$selected] ?? null;
-                                    $body = is_array($template) && is_string($template['body'] ?? null)
-                                        ? $template['body']
-                                        : '';
-
-                                    $body = str_replace(
-                                        ['{{1}}', '{{2}}', '{{3}}', '{{4}}', '{{5}}', '{{6}}'],
-                                        ['John Doe', 'FitZone Gym', 'March 15, 2026', '₹1,499', '30 days', 'Premium Plan'],
-                                        $body,
-                                    );
+                                if (! is_array($template)) {
+                                    return [
+                                        'preview' => TemplatePreviewRenderer::forData([]),
+                                        'heading' => 'Default template preview',
+                                        'statusLabel' => 'Blueprint',
+                                    ];
                                 }
 
                                 return [
-                                    'resolvedBody' => $body,
+                                    'preview' => TemplatePreviewRenderer::forData([
+                                        'body' => is_string($template['body'] ?? null) ? $template['body'] : '',
+                                        'header_type' => $template['header_type'] ?? null,
+                                        'header_text' => is_string($template['header_text'] ?? null) ? $template['header_text'] : null,
+                                        'footer' => is_string($template['footer'] ?? null) ? $template['footer'] : null,
+                                        'variable_placeholder' => $template['variable_placeholder'] ?? [],
+                                    ]),
                                     'heading' => 'Default template preview',
                                     'statusLabel' => 'Blueprint',
                                 ];
@@ -355,7 +358,7 @@ class WhatsAppTemplateResource extends BaseResource
                                     })
                                     ->columnSpan([
                                         'default' => 1,
-                                        'xl' => fn (Get $get): int => filled($get('body')) ? 7 : 12,
+                                        'xl' => fn (Get $get): int => static::shouldShowPreview($get) ? 7 : 12,
                                     ]),
 
                                 View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
@@ -363,45 +366,22 @@ class WhatsAppTemplateResource extends BaseResource
                                         $body = is_string($get('body'))
                                             ? TemplateBodySerializer::htmlToMarkers($get('body'))
                                             : '';
-                                        $defaultSampleValues = [
-                                            '{{1}}' => 'John Doe',
-                                            '{{2}}' => 'FitZone Gym',
-                                            '{{3}}' => 'March 15, 2026',
-                                            '{{4}}' => '₹1,499',
-                                            '{{5}}' => '30 days',
-                                            '{{6}}' => 'Premium',
-                                        ];
-
-                                        $variablePlaceholder = TemplateVariableMap::body($get('variable_placeholder'));
-                                        $sampleValues = [];
-
-                                        foreach (range(1, 20) as $num) {
-                                            $key = '{{' . $num . '}}';
-                                            if (! str_contains($body, $key)) {
-                                                continue;
-                                            }
-
-                                            $item = $variablePlaceholder[$num] ?? [];
-                                            if (is_array($item) && isset($item[0]) && is_array($item[0])) {
-                                                $item = $item[0];
-                                            }
-
-                                            if (is_array($item) && isset($item['example']) && filled($item['example'])) {
-                                                $sampleValues[$key] = $item['example'];
-                                            } elseif (is_array($item) && isset($item['placeholder']) && filled($item['placeholder'])) {
-                                                $sampleValues[$key] = $item['placeholder'];
-                                            } else {
-                                                $sampleValues[$key] = $defaultSampleValues[$key] ?? 'Variable ' . $num;
-                                            }
-                                        }
 
                                         return [
-                                            'resolvedBody' => str_replace(array_keys($sampleValues), array_values($sampleValues), $body),
+                                            'preview' => TemplatePreviewRenderer::forData([
+                                                'body' => $body,
+                                                'header_type' => $get('header_type'),
+                                                'header_text' => is_string($get('header_text')) ? $get('header_text') : null,
+                                                'footer' => is_string($get('footer')) ? $get('footer') : null,
+                                                'media_path' => $get('media_path'),
+                                                'media_filename' => $get('media_filename'),
+                                                'variable_placeholder' => $get('variable_placeholder'),
+                                            ]),
                                             'heading' => 'Message preview',
                                             'statusLabel' => 'Draft preview',
                                         ];
                                     })
-                                    ->visible(fn (Get $get): bool => filled($get('body')))
+                                    ->visible(fn (Get $get): bool => static::shouldShowPreview($get))
                                     ->columnSpan(['default' => 1, 'xl' => 5]),
                             ]),
 
@@ -513,6 +493,18 @@ class WhatsAppTemplateResource extends BaseResource
         $body = is_string($body) ? TemplateBodySerializer::htmlToMarkers($body) : '';
 
         return filled($body) && preg_match_all('/\{\{(\d+)\}\}/', $body) > 0;
+    }
+
+    private static function shouldShowPreview(Get $get): bool
+    {
+        $headerType = TemplateContentNormalizer::normalizeModality($get('header_type'));
+
+        return filled($get('body'))
+            || filled($get('header_text'))
+            || filled($get('footer'))
+            || filled($get('media_path'))
+            || $headerType === WhatsAppTemplateHeaderTypeEnum::IMAGE->value
+            || $headerType === WhatsAppTemplateHeaderTypeEnum::DOCUMENT->value;
     }
 
     public static function table(Table $table): Table

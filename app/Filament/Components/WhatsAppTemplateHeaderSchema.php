@@ -91,6 +91,7 @@ final class WhatsAppTemplateHeaderSchema
                     ->acceptedFileTypes(fn (Get $get): array => self::acceptedMimeTypes($get('header_type')))
                     ->maxSize(fn (Get $get): int => self::maxSizeInKilobytes($get('header_type')))
                     ->disabled($isLocked)
+                    ->live()
                     ->visible(fn (Get $get): bool => self::isMediaModality($get('header_type')))
                     ->required(fn (Get $get, ?WhatsAppTemplate $record = null): bool => ! $isLocked($record)
                         && self::isMediaModality($get('header_type')))
