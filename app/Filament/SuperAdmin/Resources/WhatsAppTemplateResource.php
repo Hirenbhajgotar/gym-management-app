@@ -19,13 +19,15 @@ use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\TemplateBodySerializer;
+use App\Services\WhatsApp\TemplateContentNormalizer;
 use App\Services\WhatsApp\TemplateContentValidator;
-use App\Support\TemplateVariableMap;
+use App\Services\WhatsApp\TemplatePreviewRenderer;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\View;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
@@ -237,61 +239,36 @@ class WhatsAppTemplateResource extends BaseResource
                             })
                             ->visible(fn (Get $get) => filled($get('body')) && preg_match_all('/\{\{(\d+)\}\}/', $get('body') ?? '', $matches) > 0),
 
-                        Placeholder::make('message_preview')
-                            ->label('📱 Message Preview')
-                            ->content(function (Get $get) {
+                        View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
+                            ->viewData(function (Get $get): array {
                                 $body = is_string($get('body'))
                                     ? TemplateBodySerializer::htmlToMarkers($get('body'))
                                     : '';
 
-                                if (blank($body)) {
-                                    return new HtmlString('<div class="text-gray-400 italic text-sm">Start typing your message to see a preview...</div>');
-                                }
-
-                                $defaultSampleValues = [
-                                    '{{1}}' => 'John Doe',
-                                    '{{2}}' => 'FitZone Gym',
-                                    '{{3}}' => 'March 15, 2026',
-                                    '{{4}}' => '₹1,499',
-                                    '{{5}}' => '30 days',
-                                    '{{6}}' => 'Premium Plan',
+                                return [
+                                    'preview' => TemplatePreviewRenderer::forData([
+                                        'body' => $body,
+                                        'header_type' => $get('header_type'),
+                                        'header_text' => is_string($get('header_text')) ? $get('header_text') : null,
+                                        'footer' => is_string($get('footer')) ? $get('footer') : null,
+                                        'media_path' => $get('media_path'),
+                                        'media_filename' => $get('media_filename'),
+                                        'variable_placeholder' => $get('variable_placeholder'),
+                                    ]),
+                                    'heading' => 'Message preview',
+                                    'statusLabel' => 'Blueprint preview',
                                 ];
-
-                                $variablePlaceholder = TemplateVariableMap::body($get('variable_placeholder'));
-                                $sampleValues = [];
-
-                                foreach (range(1, 20) as $num) {
-                                    $key = '{{' . $num . '}}';
-                                    if (str_contains($body, $key)) {
-                                        if (isset($variablePlaceholder[$num]['example']) && filled($variablePlaceholder[$num]['example'])) {
-                                            $sampleValues[$key] = $variablePlaceholder[$num]['example'];
-                                        } elseif (isset($variablePlaceholder[$num]['placeholder']) && filled($variablePlaceholder[$num]['placeholder'])) {
-                                            $sampleValues[$key] = $variablePlaceholder[$num]['placeholder'];
-                                        } else {
-                                            $sampleValues[$key] = $defaultSampleValues[$key] ?? 'Variable ' . $num;
-                                        }
-                                    }
-                                }
-
-                                $preview = str_replace(array_keys($sampleValues), array_values($sampleValues), e($body));
-                                $preview = nl2br($preview);
-
-                                return new HtmlString('
-                                    <div class="bg-[#E5DDD5] dark:bg-[#0b141a] min-h-[200px] p-4 rounded-lg relative" style="background-image: url(\'https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png\'); background-repeat: repeat; background-size: contain;">
-                                        <div class="absolute inset-0 opacity-10 pointer-events-none rounded-lg"></div>
-                                        <div class="relative z-10 self-start max-w-[90%] bg-white dark:bg-[#202c33] rounded-lg shadow-sm p-3 rounded-tl-none">
-                                            <div class="text-sm text-gray-900 dark:text-gray-700 whitespace-pre-wrap leading-relaxed">' . $preview . '</div>
-                                            <div class="text-[10px] text-gray-500 dark:text-gray-400 text-right mt-1 flex justify-end items-center gap-1">
-                                                ' . now()->format('H:i') . '
-                                                <span class="text-blue-500">
-                                                    <svg viewBox="0 0 16 15" width="16" height="15" class="w-3 h-3 fill-current"><path d="M15.01 3.316l-.478-.372a.365.365 0 0 0-.51.063L8.666 9.879a.32.32 0 0 1-.484.033l-.358-.325a.319.319 0 0 0-.484.032l-.378.483a.418.418 0 0 0 .036.541l1.32 1.266c.143.14.361.125.484-.033l6.272-8.048a.366.366 0 0 0-.064-.512zm-4.1 0l-.478-.372a.365.365 0 0 0-.51.063L4.566 9.879a.32.32 0 0 1-.484.033L1.891 7.769a.366.366 0 0 0-.515.006l-.423.433a.364.364 0 0 0 .006.514l3.258 3.185c.143.14.361.125.484-.033l6.272-8.048a.365.365 0 0 0-.063-.51z"></path></svg>
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ');
                             })
-                            ->visible(fn (Get $get) => filled($get('body'))),
+                            ->visible(function (Get $get): bool {
+                                $headerType = TemplateContentNormalizer::normalizeModality($get('header_type'));
+
+                                return filled($get('body'))
+                                    || filled($get('header_text'))
+                                    || filled($get('footer'))
+                                    || filled($get('media_path'))
+                                    || $headerType === 'image'
+                                    || $headerType === 'document';
+                            }),
                     ])
                     ->columns(1),
 
