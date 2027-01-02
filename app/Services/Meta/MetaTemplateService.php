@@ -16,11 +16,13 @@ use App\Helpers\WhatsAppFailureClassifier;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\WhatsAppTemplate;
 use App\Services\Support\WhatsAppTemplateStatusMapper;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsAppTemplateService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -109,6 +111,12 @@ class MetaTemplateService implements TemplateManagementInterface
             };
 
             return new TemplateSubmissionResult(success: false, error: $reason);
+        }
+
+        try {
+            TemplateContentValidator::assertTemplateValid($template, WhatsAppProviderTypeEnum::WABA->value);
+        } catch (ValidationException $exception) {
+            return TemplateSubmissionResult::fromError(TemplateContentValidator::firstError($exception));
         }
 
         $lock = Cache::lock("meta_template_submit:{$template->id}", self::LOCK_TTL);

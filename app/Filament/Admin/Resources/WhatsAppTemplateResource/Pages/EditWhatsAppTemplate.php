@@ -8,6 +8,7 @@ use App\Actions\WhatsAppTemplate\DeleteTemplateAction;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -130,8 +131,14 @@ class EditWhatsAppTemplate extends EditRecord
         $record = $this->record;
 
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
+        $data = WhatsAppTemplateResource::enforceEditConstraints($record, $data);
 
-        return WhatsAppTemplateResource::enforceEditConstraints($record, $data);
+        TemplateContentValidator::assertHeaderData(
+            $data,
+            WhatsAppTemplateResource::providerTypeForCurrentTenant(),
+        );
+
+        return $data;
     }
 
     /**

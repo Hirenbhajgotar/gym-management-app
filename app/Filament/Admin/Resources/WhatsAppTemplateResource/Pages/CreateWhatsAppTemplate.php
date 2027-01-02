@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages;
 
 use App\Enums\TemplateCategoryEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
 use App\Models\Gym;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Support\TemplateVariableMap;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -39,6 +41,17 @@ class CreateWhatsAppTemplate extends CreateRecord
                 $data['display_name'] = $dispStr;
                 $data['body'] = $template['body'];
                 $data['category'] = $template['category'] ?? TemplateCategoryEnum::UTILITY->value;
+
+                $blueprintHeaderType = $template['header_type'] ?? null;
+                if ($blueprintHeaderType instanceof WhatsAppTemplateHeaderTypeEnum) {
+                    $data['header_type'] = $blueprintHeaderType->value;
+                } elseif (filled($blueprintHeaderType)) {
+                    $data['header_type'] = $blueprintHeaderType;
+                }
+
+                if (filled($template['header_text'] ?? null)) {
+                    $data['header_text'] = $template['header_text'];
+                }
 
                 if (filled($template['variable_placeholder'] ?? null)) {
                     $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
@@ -84,6 +97,11 @@ class CreateWhatsAppTemplate extends CreateRecord
 
         // Normalize: fill null/missing values, build variables array
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
+
+        TemplateContentValidator::assertHeaderData(
+            $data,
+            WhatsAppTemplateResource::providerTypeForCurrentTenant(),
+        );
 
         return $data;
     }

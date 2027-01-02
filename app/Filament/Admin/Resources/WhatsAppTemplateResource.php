@@ -10,16 +10,18 @@ use App\Actions\WhatsAppTemplate\SubmitTemplateAction;
 use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
-use App\Services\Support\TemplateVariableHelper;
+use App\Services\WhatsApp\TemplateContentNormalizer;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
@@ -151,6 +153,8 @@ class WhatsAppTemplateResource extends BaseResource
 
     public static function form(Form $form): Form
     {
+        $providerType = static::providerTypeForCurrentTenant();
+
         return $form
             ->schema([
                 Section::make('Template Rejected')
@@ -194,6 +198,15 @@ class WhatsAppTemplateResource extends BaseResource
                                     $set('display_name', $template['display_name'] ?? ucwords(str_replace('_', ' ', $templateName)));
                                     $set('body', $template['body']);
                                     $set('category', $template['category'] ?? TemplateCategoryEnum::UTILITY);
+
+                                    $blueprintHeaderType = $template['header_type'] ?? null;
+                                    $set(
+                                        'header_type',
+                                        $blueprintHeaderType instanceof WhatsAppTemplateHeaderTypeEnum
+                                            ? $blueprintHeaderType->value
+                                            : ($blueprintHeaderType ?? WhatsAppTemplateHeaderTypeEnum::NONE->value),
+                                    );
+                                    $set('header_text', $template['header_text'] ?? null);
 
                                     if (filled($template['variable_placeholder'])) {
                                         $set('variable_placeholder', $template['variable_placeholder']);
@@ -286,6 +299,11 @@ class WhatsAppTemplateResource extends BaseResource
                             ->helperText('A friendly name for easy identification. This is what you\'ll see in the template picker.'),
                     ])
                     ->columns(2),
+
+                WhatsAppTemplateHeaderSchema::make(
+                    $providerType,
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                ),
 
                 Section::make('Template Body')
                     ->description('Write your message. Use {{1}}, {{2}}, etc. for dynamic variables like member name, amount, dates.')
@@ -940,86 +958,14 @@ class WhatsAppTemplateResource extends BaseResource
      */
     public static function normalizeTemplateData(array $data): array
     {
-        $body = is_string($data['body'] ?? null) ? $data['body'] : '';
-        preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
-        $uniqueNumbers = array_unique($matches[1] ?? []);
-        sort($uniqueNumbers);
+        return TemplateContentNormalizer::normalize($data);
+    }
 
-        $data['variable_count'] = count($uniqueNumbers);
+    public static function providerTypeForCurrentTenant(): ?string
+    {
+        $tenantId = static::getTenantKey();
 
-        $defaultData = TemplateVariableHelper::getDefaultVariableData();
-
-        $sources = WhatsAppVariableResolver::getAvailableDataSources();
-        $rawVariablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
-        $headerPlaceholder = TemplateVariableMap::header($rawVariablePlaceholder);
-        /** @var array<string, mixed> $variablePlaceholder */
-        $variablePlaceholder = TemplateVariableMap::body($rawVariablePlaceholder);
-        $normalizedPlaceholder = [];
-        $variables = [];
-
-        foreach ($uniqueNumbers as $num) {
-            $existing = $variablePlaceholder[$num] ?? [];
-
-            if (is_array($existing) && isset($existing[0]) && is_array($existing[0])) {
-                $existing = $existing[0];
-            }
-
-            if (! is_array($existing)) {
-                $existing = [];
-            }
-
-            $defaults = $defaultData[$num] ?? [
-                'placeholder' => 'Variable ' . $num,
-                'name' => 'variable_' . $num,
-                'example' => 'Example ' . $num,
-                'type' => 'text',
-                'source' => 'custom',
-            ];
-
-            $existingSource = $existing['source'] ?? null;
-            $existingPlaceholder = $existing['placeholder'] ?? null;
-            $existingExample = $existing['example'] ?? null;
-            $existingType = $existing['type'] ?? null;
-            $existingName = $existing['name'] ?? null;
-
-            $defaultSource = $defaults['source'] ?? null;
-            $defaultPlaceholder = $defaults['placeholder'] ?? null;
-            $defaultExample = $defaults['example'] ?? null;
-            $defaultType = $defaults['type'] ?? null;
-            $defaultName = $defaults['name'] ?? null;
-
-            $source = is_scalar($existingSource) && filled($existingSource) ? (string) $existingSource : $defaultSource;
-            $sourceLabel = isset($sources[$source]) ? $sources[$source]['label'] : null;
-            $sourceExample = isset($sources[$source]) ? $sources[$source]['example'] : null;
-
-            $placeholder = is_scalar($existingPlaceholder) && filled($existingPlaceholder) ? (string) $existingPlaceholder : ($sourceLabel ?? $defaultPlaceholder);
-            $example = is_scalar($existingExample) && filled($existingExample) ? (string) $existingExample : ($sourceExample ?? $defaultExample);
-            $type = is_scalar($existingType) && filled($existingType) ? (string) $existingType : $defaultType;
-            $name = is_scalar($existingName) && filled($existingName) ? (string) $existingName : $defaultName;
-
-            $normalizedPlaceholder[$num] = [
-                'variable' => '{{' . $num . '}}',
-                'source' => $source,
-                'placeholder' => $placeholder,
-                'example' => $example,
-                'type' => $type,
-                'name' => $name,
-            ];
-
-            $variables[] = [
-                'name' => $name,
-                'format' => $type,
-                'example' => $example,
-            ];
-        }
-
-        $data['variable_placeholder'] = [
-            'header' => $headerPlaceholder,
-            'body' => $normalizedPlaceholder,
-        ];
-        $data['variables'] = $variables;
-
-        return $data;
+        return $tenantId !== null ? WhatsAppProviderFactory::getProviderForGym($tenantId) : null;
     }
 
     /**
@@ -1035,6 +981,8 @@ class WhatsAppTemplateResource extends BaseResource
                     'display_name' => $template->display_name,
                     'body' => $template->body,
                     'category' => $template->category,
+                    'header_type' => $template->header_type,
+                    'header_text' => $template->header_text,
                     'variable_placeholder' => $template->variable_placeholder,
                     'variables' => $template->variables,
                     'variable_count' => $template->variable_count,

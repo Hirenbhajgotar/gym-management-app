@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\DTOs\WhatsAppTemplates;
 
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
+
 readonly class UpdateTemplateData
 {
     /**
@@ -21,6 +23,8 @@ readonly class UpdateTemplateData
         public ?array $variables = null,
         public ?int $variable_count = null,
         public ?bool $is_default = null,
+        public WhatsAppTemplateHeaderTypeEnum|string|null $header_type = null,
+        public ?string $header_text = null,
     ) {}
 
     /**
@@ -38,6 +42,10 @@ readonly class UpdateTemplateData
             'variables' => $this->variables,
             'variable_count' => $this->variable_count,
             'is_default' => $this->is_default,
+            'header_type' => $this->header_type instanceof WhatsAppTemplateHeaderTypeEnum
+                ? $this->header_type->value
+                : $this->header_type,
+            'header_text' => $this->header_text,
         ], fn ($value) => $value !== null);
     }
 
@@ -46,6 +54,8 @@ readonly class UpdateTemplateData
      */
     public static function fromArray(array $data): self
     {
+        $headerType = $data['header_type'] ?? null;
+
         return new self(
             name: $data['name'] ?? null,
             display_name: $data['display_name'] ?? null,
@@ -56,6 +66,8 @@ readonly class UpdateTemplateData
             variables: $data['variables'] ?? null,
             variable_count: $data['variable_count'] ?? null,
             is_default: $data['is_default'] ?? null,
+            header_type: $headerType instanceof WhatsAppTemplateHeaderTypeEnum || is_string($headerType) ? $headerType : null,
+            header_text: is_string($data['header_text'] ?? null) ? $data['header_text'] : null,
         );
     }
 }

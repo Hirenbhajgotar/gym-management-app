@@ -9,6 +9,8 @@ use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource;
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -18,6 +20,18 @@ use Illuminate\Database\Eloquent\Builder;
 class EditWhatsAppTemplate extends EditRecord
 {
     protected static string $resource = WhatsAppTemplateResource::class;
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $data = TemplateContentNormalizer::normalize($data);
+        TemplateContentValidator::assertHeaderData($data, null);
+
+        return $data;
+    }
 
     protected function getHeaderActions(): array
     {

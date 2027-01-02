@@ -11,12 +11,16 @@ use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
+use App\Providers\WhatsAppProviderFactory;
 use App\Services\Meta\MetaTemplateService;
 use App\Services\Support\TemplateVariableHelper;
 use App\Services\Twilio\TwilioTemplateService;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsApp\TemplateNameCooldown;
+use App\Support\TemplateVariableMap;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
@@ -52,6 +56,8 @@ class WhatsAppTemplateService
                 language: $template->language,
                 variable_placeholder: $template->variable_placeholder,
                 is_default: false,
+                header_type: $template->header_type,
+                header_text: $template->header_text,
             ));
         }
 
@@ -72,6 +78,15 @@ class WhatsAppTemplateService
         }
 
         $variables = TemplateVariableHelper::extractVariables($data->body);
+        $providerType = $this->providerTypeForGym($gymId);
+
+        $normalizedHeader = TemplateContentNormalizer::normalizeHeader([
+            'header_type' => $data->header_type,
+            'header_text' => $data->header_text,
+            'variable_placeholder' => $data->variable_placeholder ?? TemplateVariableHelper::generateDefaultPlaceholders($variables),
+        ]);
+
+        TemplateContentValidator::assertHeaderData($normalizedHeader, $providerType);
 
         $template = WhatsAppTemplate::query()->create([
             'gym_id' => $gymId,
@@ -79,10 +94,12 @@ class WhatsAppTemplateService
             'display_name' => $data->display_name,
             'body' => $data->body,
             'category' => $data->category,
+            'header_type' => $normalizedHeader['header_type'],
+            'header_text' => $normalizedHeader['header_text'],
             'language' => $data->language ?? MetaTemplateService::defaultTemplateLanguage(),
             'variables' => $variables,
             'variable_count' => count($variables),
-            'variable_placeholder' => $data->variable_placeholder ?? TemplateVariableHelper::generateDefaultPlaceholders($variables),
+            'variable_placeholder' => $normalizedHeader['variable_placeholder'],
             'status' => WhatsAppTemplateStatusEnum::DRAFT,
             'is_active' => true,
         ]);
@@ -98,14 +115,38 @@ class WhatsAppTemplateService
     public function updateTemplate(WhatsAppTemplate $template, UpdateTemplateData $data): ?WhatsAppTemplate
     {
         $updateData = TemplateEditContract::enforceEditConstraints($template, $data->toArray());
+        $headerFieldsSupplied = array_key_exists('header_type', $updateData)
+            || array_key_exists('header_text', $updateData);
 
         if (isset($updateData['body'])) {
             $updateData['variables'] = TemplateVariableHelper::extractVariables($updateData['body']);
             $updateData['variable_count'] = count($updateData['variables']);
 
             if (! isset($updateData['variable_placeholder'])) {
-                $updateData['variable_placeholder'] = TemplateVariableHelper::generateDefaultPlaceholders($updateData['variables']);
+                $updateData['variable_placeholder'] = [
+                    'header' => TemplateVariableMap::header($template->variable_placeholder),
+                    'body' => TemplateVariableHelper::generateDefaultPlaceholders($updateData['variables']),
+                ];
             }
+        }
+
+        $basePlaceholders = $updateData['variable_placeholder'] ?? $template->variable_placeholder;
+
+        $normalizedHeader = TemplateContentNormalizer::normalizeHeader([
+            'header_type' => $updateData['header_type'] ?? $template->header_type,
+            'header_text' => $updateData['header_text'] ?? $template->header_text,
+            'variable_placeholder' => $basePlaceholders,
+        ]);
+
+        $providerType = $this->providerTypeForGym($template->gym_id);
+
+        TemplateContentValidator::assertHeaderData($normalizedHeader, $providerType);
+
+        $updateData['header_type'] = $normalizedHeader['header_type'];
+        $updateData['header_text'] = $normalizedHeader['header_text'];
+
+        if ($headerFieldsSupplied || array_key_exists('variable_placeholder', $updateData)) {
+            $updateData['variable_placeholder'] = $normalizedHeader['variable_placeholder'];
         }
 
         $template->update($updateData);
@@ -116,6 +157,11 @@ class WhatsAppTemplateService
         }
 
         return $template->fresh();
+    }
+
+    private function providerTypeForGym(?int $gymId): ?string
+    {
+        return $gymId !== null ? WhatsAppProviderFactory::getProviderForGym($gymId) : null;
     }
 
     public function softDeleteTemplate(WhatsAppTemplate $template): bool

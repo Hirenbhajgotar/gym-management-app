@@ -9,6 +9,7 @@ use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
@@ -115,6 +116,11 @@ class WhatsAppTemplateResource extends BaseResource
                             ->helperText('Utility for transactional, Marketing for promotional content.'),
                     ])
                     ->columns(2),
+
+                WhatsAppTemplateHeaderSchema::make(
+                    null,
+                    fn (): bool => false,
+                ),
 
                 Section::make('Template Body')
                     ->description('Write your message template. Use {{1}}, {{2}}, etc. for dynamic variables.')

@@ -7,6 +7,7 @@ namespace Tests\Feature\Services\Meta;
 use App\Enums\WhatsAppAccountStatusEnum;
 use App\Enums\WhatsAppAccountVerificationStatusEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Models\Gym;
 use App\Models\WhatsAppAccount;
@@ -14,6 +15,7 @@ use App\Models\WhatsAppTemplate;
 use App\Services\Meta\MetaApiClient;
 use App\Services\Meta\MetaContext;
 use App\Services\Meta\MetaTemplateService;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -619,5 +621,20 @@ final class MetaTemplateServiceSubmitTest extends TestCase
             'This template is already approved in Meta and cannot be resubmitted. Create a new template instead.',
             $result->error
         );
+    }
+
+    #[Test]
+    public function it_rejects_a_tampered_stored_header_before_contacting_meta(): void
+    {
+        $this->template->header_type = WhatsAppTemplateHeaderTypeEnum::TEXT;
+        $this->template->header_text = '*Bold* header';
+        $this->template->save();
+
+        $this->apiMock->shouldReceive('post')->never();
+
+        $result = $this->service->submitTemplate($this->template->fresh());
+
+        $this->assertFalse($result->success);
+        $this->assertSame(TemplateContentValidator::HEADER_TEXT_MARKDOWN_MESSAGE, $result->error);
     }
 }
