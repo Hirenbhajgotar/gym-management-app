@@ -53,10 +53,15 @@ class TwilioTemplateService implements TemplateManagementInterface
 
     private const SYNC_LOCK_TTL = 300;
 
+    protected TwilioContentPayloadBuilder $payloadBuilder;
+
     public function __construct(
         protected TwilioContext $context,
         protected BaseTemplateService $templateService,
-    ) {}
+        ?TwilioContentPayloadBuilder $payloadBuilder = null,
+    ) {
+        $this->payloadBuilder = $payloadBuilder ?? new TwilioContentPayloadBuilder();
+    }
 
     /**
      * Create a new template.
@@ -357,9 +362,7 @@ class TwilioTemplateService implements TemplateManagementInterface
             ->post("{$this->context->getApiBaseUrlv1()}/Content", [
                 'friendly_name' => $template->display_name,
                 'language' => $template->language ?: self::TWILIO_DEFAULT_LANGUAGE,
-                'types' => [
-                    'twilio/text' => ['body' => $template->body],
-                ],
+                'types' => $this->payloadBuilder->build($template),
             ]);
 
         if ($createResponse->failed()) {
