@@ -130,12 +130,14 @@ class EditWhatsAppTemplate extends EditRecord
         /** @var WhatsAppTemplate $record */
         $record = $this->record;
 
+        $providerType = WhatsAppTemplateResource::providerTypeForCurrentTenant();
+
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
-        $data = WhatsAppTemplateResource::enforceEditConstraints($record, $data);
+        $data = WhatsAppTemplateResource::enforceEditConstraints($record, $data, $providerType);
 
         TemplateContentValidator::assertContentData(
             $data,
-            WhatsAppTemplateResource::providerTypeForCurrentTenant(),
+            $providerType,
         );
 
         return $data;

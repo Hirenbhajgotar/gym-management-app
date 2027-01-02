@@ -259,9 +259,9 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->default(TemplateCategoryEnum::UTILITY)
                             ->live()
-                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
+                            ->disabled(fn (?WhatsAppTemplate $record): bool => static::isCategoryLocked($record, $providerType))
                             ->afterStateUpdated(fn (Set $set) => $set('_category_warning_shown', true))
-                            ->helperText('Utility covers transactional messages (reminders, updates, confirmations). Marketing is for promotions and offers.'),
+                            ->helperText(fn (?WhatsAppTemplate $record): string => static::categoryHelperText($record, $providerType)),
 
                         View::make('filament.admin.resources.whatsapp-template-resource.category-guide')
                             ->viewData(fn (Get $get): array => ['category' => $get('category')])
@@ -277,9 +277,16 @@ class WhatsAppTemplateResource extends BaseResource
                     ->schema([
                         View::make('filament.admin.resources.whatsapp-template-resource.content-read-only-hint')
                             ->viewData(fn (?WhatsAppTemplate $record): array => [
-                                'hint' => static::readOnlyHint($record) ?? '',
+                                'hint' => static::readOnlyHint($record, $providerType) ?? '',
                             ])
-                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record) !== null)
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::readOnlyHint($record, $providerType) !== null)
+                            ->columnSpanFull(),
+
+                        View::make('filament.admin.resources.whatsapp-template-resource.meta-reapproval-hint')
+                            ->viewData(fn (?WhatsAppTemplate $record): array => [
+                                'hint' => static::reapprovalHint($record, $providerType) ?? '',
+                            ])
+                            ->visible(fn (?WhatsAppTemplate $record): bool => static::reapprovalHint($record, $providerType) !== null)
                             ->columnSpanFull(),
 
                         TextInput::make('name')
@@ -301,19 +308,19 @@ class WhatsAppTemplateResource extends BaseResource
                             ->required()
                             ->maxLength(255)
                             ->placeholder('e.g., Payment Reminder')
-                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
+                            ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType))
                             ->helperText('A friendly name for easy identification. This is what you\'ll see in the template picker.'),
                     ])
                     ->columns(2),
 
                 WhatsAppTemplateHeaderSchema::make(
                     $providerType,
-                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
                 ),
 
                 WhatsAppTemplateFooterSchema::make(
                     $providerType,
-                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
                 ),
 
                 Section::make('Template Body')
@@ -324,7 +331,7 @@ class WhatsAppTemplateResource extends BaseResource
                         Grid::make(['default' => 1, 'xl' => 12])
                             ->schema([
                                 WhatsAppTemplateBodySchema::make(
-                                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record, $providerType),
                                 )
                                     ->helperText(function (Get $get) {
                                         $body = is_string($get('body'))
@@ -395,11 +402,11 @@ class WhatsAppTemplateResource extends BaseResource
                             ->visible(fn (Get $get): bool => static::bodyHasVariables($get('body'))),
 
                         Grid::make(1)
-                            ->schema(function (Get $get, ?WhatsAppTemplate $record): array {
+                            ->schema(function (Get $get, ?WhatsAppTemplate $record) use ($providerType): array {
                                 $body = is_string($get('body'))
                                     ? TemplateBodySerializer::htmlToMarkers($get('body'))
                                     : '';
-                                $variablesLocked = static::isContentLocked($record);
+                                $variablesLocked = static::isContentLocked($record, $providerType);
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
 
@@ -830,14 +837,24 @@ class WhatsAppTemplateResource extends BaseResource
         return TemplateEditContract::isGymOwned($record);
     }
 
-    public static function isContentLocked(?WhatsAppTemplate $record): bool
+    public static function isContentLocked(?WhatsAppTemplate $record, ?string $providerType = null): bool
     {
-        return TemplateEditContract::isContentLocked($record);
+        return TemplateEditContract::isContentLocked($record, $providerType);
     }
 
-    public static function canEditContent(?WhatsAppTemplate $record): bool
+    public static function canEditContent(?WhatsAppTemplate $record, ?string $providerType = null): bool
     {
-        return TemplateEditContract::canEditContent($record);
+        return TemplateEditContract::canEditContent($record, $providerType);
+    }
+
+    public static function isCategoryLocked(?WhatsAppTemplate $record, ?string $providerType = null): bool
+    {
+        return TemplateEditContract::isCategoryLocked($record, $providerType);
+    }
+
+    public static function canEditCategory(?WhatsAppTemplate $record, ?string $providerType = null): bool
+    {
+        return TemplateEditContract::canEditCategory($record, $providerType);
     }
 
     public static function immutableNameValidationRule(?WhatsAppTemplate $record): Closure
@@ -882,27 +899,37 @@ class WhatsAppTemplateResource extends BaseResource
 
     /**
      * Enforce the edit contract on the server so a tampered form state cannot
-     * rename a Gym template or change content while Meta owns a copy of it.
+     * rename a Gym template or change content while the provider owns a copy.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data): array
+    public static function enforceEditConstraints(?WhatsAppTemplate $record, array $data, ?string $providerType = null): array
     {
-        return TemplateEditContract::enforceEditConstraints($record, $data);
+        return TemplateEditContract::enforceEditConstraints($record, $data, $providerType);
     }
 
-    public static function readOnlyHint(?WhatsAppTemplate $record): ?string
+    public static function readOnlyHint(?WhatsAppTemplate $record, ?string $providerType = null): ?string
     {
-        if ($record === null || ! static::isContentLocked($record)) {
-            return null;
+        return TemplateEditContract::readOnlyHint($record, $providerType);
+    }
+
+    public static function reapprovalHint(?WhatsAppTemplate $record, ?string $providerType = null): ?string
+    {
+        return TemplateEditContract::reapprovalHint($record, $providerType);
+    }
+
+    private static function categoryHelperText(?WhatsAppTemplate $record, ?string $providerType): string
+    {
+        if (
+            static::isCategoryLocked($record, $providerType)
+            && $record?->status === WhatsAppTemplateStatusEnum::APPROVED
+            && TemplateEditContract::resolveProviderType($record, $providerType) === WhatsAppProviderTypeEnum::WABA->value
+        ) {
+            return TemplateEditContract::META_CATEGORY_LOCKED_MESSAGE;
         }
 
-        $statusLabel = $record->status?->getLabel() ?? 'this status';
-
-        return 'This template is ' . $statusLabel . '. Template content is read-only while it is '
-            . $statusLabel . ' so your local copy cannot drift from what Meta approved. '
-            . 'Only Draft and Rejected templates can be edited.';
+        return 'Utility covers transactional messages (reminders, updates, confirmations). Marketing is for promotions and offers.';
     }
 
     /**
