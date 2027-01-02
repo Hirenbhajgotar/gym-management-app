@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property WhatsAppTemplateHeaderTypeEnum|null $header_type
  * @property string|null $header_text
  * @property string|null $footer
+ * @property array<string, mixed>|null $provider_metadata
  * @property string $language
  * @property array<array-key, mixed>|null $variables
  * @property int|null $variable_count
@@ -131,6 +132,7 @@ class WhatsAppTemplate extends Model
             'variables' => 'array',
             'variable_count' => 'integer',
             'variable_placeholder' => TemplateVariableMapCast::class,
+            'provider_metadata' => 'array',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
             'usage_count' => 'integer',

@@ -11,6 +11,7 @@ use App\DTOs\WhatsAppTemplates\TemplateDeletionResult;
 use App\DTOs\WhatsAppTemplates\TemplateSubmissionResult;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppProviderTypeEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Helpers\WhatsAppFailureClassifier;
 use App\Interfaces\TemplateManagementInterface;
@@ -126,6 +127,25 @@ class MetaTemplateService implements TemplateManagementInterface
         }
 
         try {
+            $components = [];
+
+            if ($template->header_type === WhatsAppTemplateHeaderTypeEnum::TEXT
+                && is_string($template->header_text)
+                && trim($template->header_text) !== '') {
+                $headerComponent = [
+                    'type' => 'HEADER',
+                    'format' => 'TEXT',
+                    'text' => $template->header_text,
+                ];
+
+                $headerExample = $this->buildHeaderExample($template);
+                if ($headerExample !== null) {
+                    $headerComponent['example'] = $headerExample;
+                }
+
+                $components[] = $headerComponent;
+            }
+
             $bodyComponent = [
                 'type' => 'BODY',
                 'text' => $template->body,
@@ -136,6 +156,15 @@ class MetaTemplateService implements TemplateManagementInterface
                 $bodyComponent['example'] = $bodyExample;
             }
 
+            $components[] = $bodyComponent;
+
+            if (is_string($template->footer) && trim($template->footer) !== '') {
+                $components[] = [
+                    'type' => 'FOOTER',
+                    'text' => $template->footer,
+                ];
+            }
+
             Log::debug('Submitting WhatsApp template to Meta', [
                 'template_id' => $template->id,
                 'template_name' => $template->name,
@@ -143,6 +172,9 @@ class MetaTemplateService implements TemplateManagementInterface
                 'waba_id' => $wabaId,
                 'language' => $this->resolveLanguage($template),
                 'category' => strtoupper($template->category->value ?? TemplateCategoryEnum::UTILITY->value),
+                'header_type' => $template->header_type?->value,
+                'header_text' => $template->header_text,
+                'footer' => $template->footer,
                 'body' => $template->body,
                 'body_example' => $bodyExample,
             ]);
@@ -160,9 +192,7 @@ class MetaTemplateService implements TemplateManagementInterface
                 'name' => $template->name,
                 'language' => $this->resolveLanguage($template),
                 'category' => strtoupper($template->category->value ?? TemplateCategoryEnum::UTILITY->value),
-                'components' => [
-                    $bodyComponent,
-                ],
+                'components' => $components,
             ]);
 
             if (! $response['success']) {
@@ -455,6 +485,51 @@ class MetaTemplateService implements TemplateManagementInterface
         }
 
         return ['body_text' => [$examples]];
+    }
+
+    /**
+     * Build the Meta HEADER `example` payload from the template's header Variable map.
+     *
+     * Only the header map feeds `example.header_text`; body variables never leak
+     * into the header and the header variable never enters `example.body_text`.
+     *
+     * @return array{header_text: array<int, string>}|null
+     */
+    private function buildHeaderExample(WhatsAppTemplate $template): ?array
+    {
+        if (preg_match('/\{\{(\d+)\}\}/', (string) $template->header_text) !== 1) {
+            return null;
+        }
+
+        $placeholders = $template->getHeaderPlaceholders();
+        $entry = $placeholders[1] ?? $placeholders['1'] ?? null;
+
+        return ['header_text' => [$this->extractSafeExampleValue($entry, 'Sample 1')]];
+    }
+
+    private function extractSafeExampleValue(mixed $entry, string $fallback): string
+    {
+        if (is_string($entry) && $entry !== '' && ! str_contains($entry, '{{')) {
+            return $entry;
+        }
+
+        if (is_array($entry)) {
+            foreach (['example', 'placeholder'] as $key) {
+                $value = $entry[$key] ?? null;
+
+                if (! is_scalar($value)) {
+                    continue;
+                }
+
+                $stringValue = (string) $value;
+
+                if ($stringValue !== '' && ! str_contains($stringValue, '{{')) {
+                    return $stringValue;
+                }
+            }
+        }
+
+        return $fallback;
     }
 
     /**
