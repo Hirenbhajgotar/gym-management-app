@@ -46,6 +46,14 @@ final class TemplateContentValidator
 
     public const FOOTER_TWILIO_EMOJI_MESSAGE = 'The template footer cannot contain emojis on Twilio (error 63040). Use plain text only.';
 
+    public const BODY_MAX_LENGTH = 1024;
+
+    public const BODY_TOO_LONG_MESSAGE = 'The template body may not be longer than 1024 characters.';
+
+    public const BODY_STARTS_WITH_VARIABLE_MESSAGE = 'The template body cannot start with a variable.';
+
+    public const BODY_ENDS_WITH_VARIABLE_MESSAGE = 'The template body cannot end with a variable.';
+
     /**
      * @return array<string, list<string>>
      */
@@ -139,6 +147,47 @@ final class TemplateContentValidator
     }
 
     /**
+     * Validate the stored marker body string: the 1024-character limit is
+     * counted against canonical markers, never against editor HTML.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function bodyErrors(mixed $body): array
+    {
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        if (! is_string($body) || $body === '') {
+            return $errors;
+        }
+
+        if (mb_strlen($body, 'UTF-8') > self::BODY_MAX_LENGTH) {
+            $errors['body'][] = self::BODY_TOO_LONG_MESSAGE;
+        }
+
+        $trimmed = trim($body);
+
+        if (preg_match('/^\{\{\d+\}\}/', $trimmed) === 1) {
+            $errors['body'][] = self::BODY_STARTS_WITH_VARIABLE_MESSAGE;
+        }
+
+        if (preg_match('/\{\{\d+\}\}$/', $trimmed) === 1) {
+            $errors['body'][] = self::BODY_ENDS_WITH_VARIABLE_MESSAGE;
+        }
+
+        return $errors;
+    }
+
+    public static function bodyValidationRule(): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail): void {
+            foreach (self::bodyErrors($value)['body'] ?? [] as $message) {
+                $fail($message);
+            }
+        };
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException
@@ -183,6 +232,7 @@ final class TemplateContentValidator
         foreach ([
             self::headerErrors($data['header_type'] ?? null, $data['header_text'] ?? null, $providerType),
             self::footerErrors($data['footer'] ?? null, $providerType),
+            self::bodyErrors($data['body'] ?? null),
         ] as $groupErrors) {
             foreach ($groupErrors as $field => $messages) {
                 $errors[$field] = [...($errors[$field] ?? []), ...$messages];

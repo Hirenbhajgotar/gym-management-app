@@ -130,7 +130,7 @@ class WhatsAppTemplateEditabilityTest extends TestCase
 
         Livewire::test(EditWhatsAppTemplate::class, ['record' => $template->getRouteKey()])
             ->assertFormFieldIsDisabled('name')
-            ->assertFormFieldIsReadOnly('body')
+            ->assertFormFieldIsDisabled('body')
             ->assertFormFieldIsReadOnly('display_name')
             ->assertFormFieldIsDisabled('category')
             ->assertSeeHtml('template-content-read-only-hint')
