@@ -9,6 +9,7 @@ use App\Enums\DefaultRole;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateBodySchema;
 use App\Filament\Components\WhatsAppTemplateFooterSchema;
 use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
@@ -17,12 +18,13 @@ use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAp
 use App\Jobs\PushWhatsAppTemplateToGymJob;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateBodySerializer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Support\TemplateVariableMap;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -131,18 +133,21 @@ class WhatsAppTemplateResource extends BaseResource
                 Section::make('Template Body')
                     ->description('Write your message template. Use {{1}}, {{2}}, etc. for dynamic variables.')
                     ->schema([
-                        Textarea::make('body')
-                            ->required()
-                            ->rows(6)
-                            ->maxLength(1024)
-                            ->live(debounce: 500)
-                            ->placeholder('Hi {{1}}, your membership at {{2}} is due for renewal on {{3}}. Please renew to continue enjoying our services.')
-                            ->helperText(fn (Get $get) => new HtmlString(
-                                '<span class="text-xs">'
-                                . 'Characters: <strong>' . strlen($get('body') ?? '') . '/1024</strong>'
-                                . ' | Variables detected: <strong>' . preg_match_all('/\{\{\d+\}\}/', $get('body') ?? '') . '</strong>'
-                                . '</span>'
-                            )),
+                        WhatsAppTemplateBodySchema::make(
+                            fn (): bool => false,
+                        )
+                            ->helperText(function (Get $get) {
+                                $body = is_string($get('body'))
+                                    ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                    : '';
+
+                                return new HtmlString(
+                                    '<span class="text-xs">'
+                                    . 'Characters: <strong>' . mb_strlen($body, 'UTF-8') . '/' . TemplateContentValidator::BODY_MAX_LENGTH . '</strong>'
+                                    . ' | Variables detected: <strong>' . preg_match_all('/\{\{\d+\}\}/', $body) . '</strong>'
+                                    . '</span>'
+                                );
+                            }),
 
                         Placeholder::make('variable_helper')
                             ->label('')
@@ -172,7 +177,9 @@ class WhatsAppTemplateResource extends BaseResource
                                     ')),
                             ])
                             ->schema(function (Get $get) {
-                                $body = $get('body') ?? '';
+                                $body = is_string($get('body'))
+                                    ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                    : '';
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
 
@@ -233,7 +240,9 @@ class WhatsAppTemplateResource extends BaseResource
                         Placeholder::make('message_preview')
                             ->label('📱 Message Preview')
                             ->content(function (Get $get) {
-                                $body = $get('body') ?? '';
+                                $body = is_string($get('body'))
+                                    ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                    : '';
 
                                 if (blank($body)) {
                                     return new HtmlString('<div class="text-gray-400 italic text-sm">Start typing your message to see a preview...</div>');

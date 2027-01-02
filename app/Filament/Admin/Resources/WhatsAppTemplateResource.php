@@ -16,13 +16,16 @@ use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTe
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateBodySchema;
 use App\Filament\Components\WhatsAppTemplateFooterSchema;
 use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\Gym;
 use App\Models\WhatsAppTemplate;
 use App\Providers\WhatsAppProviderFactory;
+use App\Services\WhatsApp\TemplateBodySerializer;
 use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateNameCooldown;
 use App\Services\WhatsAppVariableResolver;
@@ -33,7 +36,6 @@ use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\View;
@@ -197,7 +199,9 @@ class WhatsAppTemplateResource extends BaseResource
 
                                     $set('name', $templateName);
                                     $set('display_name', $template['display_name'] ?? ucwords(str_replace('_', ' ', $templateName)));
-                                    $set('body', $template['body']);
+                                    $set('body', TemplateBodySerializer::markersToHtml(
+                                        is_string($template['body'] ?? null) ? $template['body'] : '',
+                                    ));
                                     $set('category', $template['category'] ?? TemplateCategoryEnum::UTILITY);
 
                                     $blueprintHeaderType = $template['header_type'] ?? null;
@@ -319,31 +323,17 @@ class WhatsAppTemplateResource extends BaseResource
                     ->schema([
                         Grid::make(['default' => 1, 'xl' => 12])
                             ->schema([
-                                Textarea::make('body')
-                                    ->required()
-                                    ->rows(7)
-                                    ->maxLength(1024)
-                                    ->live(debounce: 500)
-                                    ->readOnly(fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record))
-                                    ->rules([
-                                        fn (): Closure => function (string $attribute, $value, Closure $fail) {
-                                            $valStr = is_scalar($value) ? (string) $value : '';
-                                            $trimmed = trim($valStr);
-                                            if (preg_match('/^\{\{\d+\}\}/', $trimmed)) {
-                                                $fail('The template body cannot start with a variable.');
-                                            }
-                                            if (preg_match('/\{\{\d+\}\}$/', $trimmed)) {
-                                                $fail('The template body cannot end with a variable.');
-                                            }
-                                        },
-                                    ])
-                                    ->placeholder('Hi {{1}}, your membership at {{2}} is due for renewal on {{3}}. Please renew to continue enjoying our services.')
+                                WhatsAppTemplateBodySchema::make(
+                                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                                )
                                     ->helperText(function (Get $get) {
-                                        $body = is_string($get('body')) ? $get('body') : '';
+                                        $body = is_string($get('body'))
+                                            ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                            : '';
 
                                         return view('filament.admin.resources.whatsapp-template-resource.body-counter', [
                                             'charCount' => mb_strlen($body, 'UTF-8'),
-                                            'maxLength' => 1024,
+                                            'maxLength' => TemplateContentValidator::BODY_MAX_LENGTH,
                                             'variableCount' => preg_match_all('/\{\{\d+\}\}/', $body),
                                         ]);
                                     })
@@ -354,7 +344,9 @@ class WhatsAppTemplateResource extends BaseResource
 
                                 View::make('filament.admin.resources.whatsapp-template-resource.message-preview')
                                     ->viewData(function (Get $get): array {
-                                        $body = is_string($get('body')) ? $get('body') : '';
+                                        $body = is_string($get('body'))
+                                            ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                            : '';
                                         $defaultSampleValues = [
                                             '{{1}}' => 'John Doe',
                                             '{{2}}' => 'FitZone Gym',
@@ -404,7 +396,9 @@ class WhatsAppTemplateResource extends BaseResource
 
                         Grid::make(1)
                             ->schema(function (Get $get, ?WhatsAppTemplate $record): array {
-                                $body = is_string($get('body')) ? $get('body') : '';
+                                $body = is_string($get('body'))
+                                    ? TemplateBodySerializer::htmlToMarkers($get('body'))
+                                    : '';
                                 $variablesLocked = static::isContentLocked($record);
                                 preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
                                 $variableNumbers = array_unique($matches[1] ?? []);
@@ -500,7 +494,7 @@ class WhatsAppTemplateResource extends BaseResource
 
     private static function bodyHasVariables(mixed $body): bool
     {
-        $body = is_string($body) ? $body : '';
+        $body = is_string($body) ? TemplateBodySerializer::htmlToMarkers($body) : '';
 
         return filled($body) && preg_match_all('/\{\{(\d+)\}\}/', $body) > 0;
     }
