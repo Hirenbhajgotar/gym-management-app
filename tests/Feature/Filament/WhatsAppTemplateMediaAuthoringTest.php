@@ -9,6 +9,7 @@ use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
+use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Models\Gym;
 use App\Models\Role;
 use App\Models\User;
@@ -216,7 +217,7 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
     }
 
     #[Test]
-    public function changing_modality_to_none_or_text_clears_media_and_leaves_the_old_file_untouched(): void
+    public function changing_modality_to_none_or_text_clears_media_and_deletes_the_unreferenced_old_files(): void
     {
         $template = $this->createStoredImageTemplate();
 
@@ -235,7 +236,7 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
         $this->assertNull($template->media_filename);
         $this->assertNull($template->media_mime);
         $this->assertNull($template->media_size);
-        $this->assertTrue(Storage::disk('public')->exists('whatsapp-templates/header-photo.jpg'));
+        Storage::disk('public')->assertMissing('whatsapp-templates/header-photo.jpg');
 
         Livewire::test(EditWhatsAppTemplate::class, ['record' => $template->getRouteKey()])
             ->fillForm([
@@ -250,6 +251,8 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
         $this->assertStringEndsWith('.png', (string) $template->media_path);
         $this->assertSame('new.png', $template->media_filename);
         $this->assertSame('image/png', $template->media_mime);
+        $newPath = (string) $template->media_path;
+        Storage::disk('public')->assertExists($newPath);
 
         Livewire::test(EditWhatsAppTemplate::class, ['record' => $template->getRouteKey()])
             ->fillForm(['header_type' => WhatsAppTemplateHeaderTypeEnum::NONE->value])
@@ -260,6 +263,7 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
         $this->assertSame(WhatsAppTemplateHeaderTypeEnum::NONE, $template->header_type);
         $this->assertNull($template->media_path);
         $this->assertNull($template->media_mime);
+        Storage::disk('public')->assertMissing($newPath);
     }
 
     #[Test]
@@ -317,6 +321,147 @@ final class WhatsAppTemplateMediaAuthoringTest extends TestCase
         $this->assertSame('photo.jpg', $template->media_filename);
         $this->assertSame('image/jpeg', $template->media_mime);
         $this->assertSame(204800, $template->media_size);
+    }
+
+    #[Test]
+    public function creating_from_a_default_blueprint_copies_the_shared_media_reference(): void
+    {
+        $file = UploadedFile::fake()->image('blueprint-header.jpg', 20, 20);
+        Storage::disk('public')->put(
+            'whatsapp-templates/blueprint-header.jpg',
+            (string) file_get_contents($file->getRealPath()),
+        );
+
+        $blueprint = WhatsAppTemplate::factory()->create([
+            'gym_id' => null,
+            'name' => 'blueprint_image_header',
+            'display_name' => 'Blueprint Image Header',
+            'body' => 'Blueprint body.',
+            'category' => 'utility',
+            'language' => 'en_US',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+            'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE,
+            'media_path' => 'whatsapp-templates/blueprint-header.jpg',
+            'media_filename' => 'blueprint-header.jpg',
+            'media_mime' => 'image/jpeg',
+            'media_size' => Storage::disk('public')->size('whatsapp-templates/blueprint-header.jpg'),
+        ]);
+        $blueprint->is_default = true;
+        $blueprint->save();
+
+        Livewire::test(CreateWhatsAppTemplate::class)
+            ->fillForm(['_default_template' => $blueprint->name])
+            ->assertFormSet([
+                'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE->value,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $gymTemplate = WhatsAppTemplate::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', $blueprint->name)
+            ->firstOrFail();
+
+        $this->assertSame('whatsapp-templates/blueprint-header.jpg', $gymTemplate->media_path);
+        $this->assertSame('blueprint-header.jpg', $gymTemplate->media_filename);
+        $this->assertSame('image/jpeg', $gymTemplate->media_mime);
+        Storage::disk('public')->assertExists('whatsapp-templates/blueprint-header.jpg');
+    }
+
+    #[Test]
+    public function editing_a_shared_media_template_keeps_the_blueprint_file(): void
+    {
+        $file = UploadedFile::fake()->image('shared.jpg', 20, 20);
+        Storage::disk('public')->put(
+            'whatsapp-templates/shared.jpg',
+            (string) file_get_contents($file->getRealPath()),
+        );
+
+        $blueprint = WhatsAppTemplate::factory()->create([
+            'gym_id' => null,
+            'name' => 'shared_media_blueprint',
+            'display_name' => 'Shared Media Blueprint',
+            'body' => 'Blueprint body.',
+            'category' => 'utility',
+            'language' => 'en_US',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+            'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE,
+            'media_path' => 'whatsapp-templates/shared.jpg',
+            'media_filename' => 'shared.jpg',
+            'media_mime' => 'image/jpeg',
+            'media_size' => Storage::disk('public')->size('whatsapp-templates/shared.jpg'),
+        ]);
+        $blueprint->is_default = true;
+        $blueprint->save();
+
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'shared_media_copy',
+            'display_name' => 'Shared Media Copy',
+            'body' => 'Gym template body.',
+            'category' => 'utility',
+            'is_default' => false,
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+            'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE,
+            'media_path' => 'whatsapp-templates/shared.jpg',
+            'media_filename' => 'shared.jpg',
+            'media_mime' => 'image/jpeg',
+            'media_size' => Storage::disk('public')->size('whatsapp-templates/shared.jpg'),
+        ]);
+
+        Livewire::test(EditWhatsAppTemplate::class, ['record' => $template->getRouteKey()])
+            ->fillForm(['header_type' => WhatsAppTemplateHeaderTypeEnum::NONE->value])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(WhatsAppTemplateHeaderTypeEnum::NONE, $template->fresh()?->header_type);
+        Storage::disk('public')->assertExists('whatsapp-templates/shared.jpg');
+    }
+
+    #[Test]
+    public function importing_a_default_blueprint_copies_the_shared_media_reference(): void
+    {
+        $file = UploadedFile::fake()->image('import-header.jpg', 20, 20);
+        Storage::disk('public')->put(
+            'whatsapp-templates/import-header.jpg',
+            (string) file_get_contents($file->getRealPath()),
+        );
+
+        $blueprint = WhatsAppTemplate::factory()->create([
+            'gym_id' => null,
+            'name' => 'blueprint_import_media',
+            'display_name' => 'Blueprint Import Media',
+            'body' => 'Blueprint body.',
+            'category' => 'utility',
+            'language' => 'en_US',
+            'status' => WhatsAppTemplateStatusEnum::APPROVED,
+            'is_active' => true,
+            'header_type' => WhatsAppTemplateHeaderTypeEnum::IMAGE,
+            'media_path' => 'whatsapp-templates/import-header.jpg',
+            'media_filename' => 'import-header.jpg',
+            'media_mime' => 'image/jpeg',
+            'media_size' => Storage::disk('public')->size('whatsapp-templates/import-header.jpg'),
+        ]);
+        $blueprint->is_default = true;
+        $blueprint->save();
+
+        Livewire::test(ListWhatsAppTemplates::class)
+            ->callAction('importDefault', data: [
+                'template_names' => [$blueprint->name],
+            ])
+            ->assertHasNoActionErrors();
+
+        $copy = WhatsAppTemplate::query()
+            ->where('gym_id', $this->gym->id)
+            ->where('name', $blueprint->name)
+            ->firstOrFail();
+
+        $this->assertSame('whatsapp-templates/import-header.jpg', $copy->media_path);
+        $this->assertSame('import-header.jpg', $copy->media_filename);
+        $this->assertSame('image/jpeg', $copy->media_mime);
+        Storage::disk('public')->assertExists('whatsapp-templates/import-header.jpg');
     }
 
     private function createStoredImageTemplate(WhatsAppTemplateStatusEnum $status = WhatsAppTemplateStatusEnum::DRAFT): WhatsAppTemplate

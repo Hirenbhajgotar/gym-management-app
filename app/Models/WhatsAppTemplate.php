@@ -8,6 +8,7 @@ use App\Casts\TemplateVariableMapCast;
 use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
+use App\Observers\WhatsAppTemplateMediaObserver;
 use App\Observers\WhatsAppTemplateObserver;
 use App\Services\WhatsApp\TemplateMediaStorage;
 use App\Support\TemplateVariableMap;
@@ -93,7 +94,7 @@ use Illuminate\Support\Carbon;
  *
  * @mixin \Eloquent
  */
-#[ObservedBy([WhatsAppTemplateObserver::class])]
+#[ObservedBy([WhatsAppTemplateObserver::class, WhatsAppTemplateMediaObserver::class])]
 class WhatsAppTemplate extends Model
 {
     /** @use HasFactory<WhatsAppTemplateFactory> */

@@ -64,6 +64,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -213,6 +214,14 @@ class WhatsAppTemplateResource extends BaseResource
                                     );
                                     $set('header_text', $template['header_text'] ?? null);
                                     $set('footer', $template['footer'] ?? null);
+                                    $mediaPath = $template['media_path'] ?? null;
+                                    $set(
+                                        'media_path',
+                                        filled($mediaPath) ? [(string) Str::uuid() => $mediaPath] : null,
+                                    );
+                                    $set('media_filename', $template['media_filename'] ?? null);
+                                    $set('media_mime', $template['media_mime'] ?? null);
+                                    $set('media_size', $template['media_size'] ?? null);
 
                                     if (filled($template['variable_placeholder'])) {
                                         $set('variable_placeholder', $template['variable_placeholder']);
@@ -1012,6 +1021,10 @@ class WhatsAppTemplateResource extends BaseResource
                     'header_type' => $template->header_type,
                     'header_text' => $template->header_text,
                     'footer' => $template->footer,
+                    'media_path' => $template->media_path,
+                    'media_filename' => $template->media_filename,
+                    'media_mime' => $template->media_mime,
+                    'media_size' => $template->media_size,
                     'variable_placeholder' => $template->variable_placeholder,
                     'variables' => $template->variables,
                     'variable_count' => $template->variable_count,
