@@ -6,6 +6,7 @@ namespace App\Filament\Components;
 
 use App\Enums\WhatsAppProviderTypeEnum;
 use App\Enums\WhatsAppTemplateHeaderTypeEnum;
+use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\TemplateContentNormalizer;
 use App\Services\WhatsApp\TemplateContentValidator;
 use Closure;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Get;
+use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * Shared Header modality and Header text authoring section for the Admin and
@@ -47,6 +49,18 @@ final class WhatsAppTemplateHeaderSchema
                 TextInput::make('header_text')
                     ->label('Header text')
                     ->placeholder('e.g., Payment reminder for {{1}}')
+                    ->extraInputAttributes(['data-wa-template-header-input' => 'true'])
+                    ->hint(static function (Get $get, ?WhatsAppTemplate $record = null) use ($isLocked): ?Htmlable {
+                        if ($isLocked($record)) {
+                            return null;
+                        }
+
+                        if (TemplateContentNormalizer::normalizeModality($get('header_type')) !== WhatsAppTemplateHeaderTypeEnum::TEXT->value) {
+                            return null;
+                        }
+
+                        return view('filament.components.whatsapp-template-editor-tools', ['target' => 'header']);
+                    })
                     ->readOnly($isLocked)
                     ->live(debounce: 300)
                     ->visible(fn (Get $get): bool => TemplateContentNormalizer::normalizeModality($get('header_type')) === WhatsAppTemplateHeaderTypeEnum::TEXT->value)

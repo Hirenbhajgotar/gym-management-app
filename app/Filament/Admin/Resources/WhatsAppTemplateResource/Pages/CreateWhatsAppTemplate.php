@@ -8,6 +8,7 @@ use App\Enums\TemplateCategoryEnum;
 use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource;
+use App\Filament\Concerns\InteractsWithTemplateVariableInsertion;
 use App\Models\Gym;
 use App\Services\WhatsApp\TemplateContentValidator;
 use App\Support\TemplateVariableMap;
@@ -17,6 +18,8 @@ use Filament\Resources\Pages\CreateRecord;
 
 class CreateWhatsAppTemplate extends CreateRecord
 {
+    use InteractsWithTemplateVariableInsertion;
+
     protected static string $resource = WhatsAppTemplateResource::class;
 
     protected function mutateFormDataBeforeCreate(array $data): array

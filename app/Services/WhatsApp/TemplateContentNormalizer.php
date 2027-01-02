@@ -24,18 +24,21 @@ final class TemplateContentNormalizer
      */
     public static function normalize(array $data): array
     {
-        $body = is_string($data['body'] ?? null) ? $data['body'] : '';
-        preg_match_all('/\{\{(\d+)\}\}/', $body, $matches);
-        $uniqueNumbers = array_values(array_unique($matches[1]));
-        sort($uniqueNumbers);
+        $rawBody = is_string($data['body'] ?? null) ? $data['body'] : '';
+        $rawVariablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
+        $headerInputPlaceholder = TemplateVariableMap::header($rawVariablePlaceholder);
+        $variablePlaceholder = TemplateVariableMap::body($rawVariablePlaceholder);
 
+        $densifiedBody = TemplateVariableEditor::densify($rawBody, $variablePlaceholder);
+        $body = $densifiedBody['text'];
+        $variablePlaceholder = $densifiedBody['map'];
+        $data['body'] = $body;
+
+        $uniqueNumbers = TemplateVariableEditor::tokenNumbers($body);
         $data['variable_count'] = count($uniqueNumbers);
 
         $defaultData = TemplateVariableHelper::getDefaultVariableData();
         $sources = WhatsAppVariableResolver::getAvailableDataSources();
-        $rawVariablePlaceholder = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
-        $headerInputPlaceholder = TemplateVariableMap::header($rawVariablePlaceholder);
-        $variablePlaceholder = TemplateVariableMap::body($rawVariablePlaceholder);
         $normalizedPlaceholder = [];
         $variables = [];
 
@@ -111,6 +114,60 @@ final class TemplateContentNormalizer
         $data['variable_placeholder'] = [
             'header' => $headerPlaceholder,
             'body' => $bodyPlaceholder,
+        ];
+
+        return $data;
+    }
+
+    /**
+     * Merge submitted form Variable map fields over the stored map so keys the
+     * form does not render (such as Admin variable names or SuperAdmin data
+     * sources) survive dense renumbering on edit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function mergeStoredVariableMap(array $data, mixed $storedPlaceholder): array
+    {
+        if (! is_array($data['variable_placeholder'] ?? null) && ! is_array($storedPlaceholder)) {
+            return $data;
+        }
+
+        $incoming = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
+        $stored = is_array($storedPlaceholder) ? $storedPlaceholder : [];
+        $storedBody = TemplateVariableMap::body($stored);
+        $mergedBody = $storedBody;
+
+        foreach (TemplateVariableMap::body($incoming) as $num => $entry) {
+            if (is_array($entry) && isset($entry[0]) && is_array($entry[0])) {
+                $entry = $entry[0];
+            }
+
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $base = $mergedBody[$num] ?? [];
+
+            if (! is_array($base)) {
+                $base = [];
+            }
+
+            foreach ($entry as $key => $value) {
+                if (is_scalar($value) || $value === null) {
+                    $base[$key] = $value;
+                }
+            }
+
+            $mergedBody[$num] = $base;
+        }
+
+        $incomingHeader = TemplateVariableMap::header($incoming);
+        $header = $incomingHeader !== [] ? $incomingHeader : TemplateVariableMap::header($stored);
+
+        $data['variable_placeholder'] = [
+            'header' => $header,
+            'body' => $mergedBody,
         ];
 
         return $data;

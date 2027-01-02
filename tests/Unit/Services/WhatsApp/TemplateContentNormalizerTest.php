@@ -117,4 +117,39 @@ final class TemplateContentNormalizerTest extends TestCase
         $this->assertSame('video', $normalized['header_type']);
         $this->assertNull($normalized['header_text']);
     }
+
+    #[Test]
+    public function it_merges_submitted_variable_fields_over_unrendered_stored_map_keys(): void
+    {
+        $merged = TemplateContentNormalizer::mergeStoredVariableMap([
+            'body' => 'Hi {{1}}, visit {{2}}.',
+            'variable_placeholder' => [
+                'body' => [
+                    1 => ['placeholder' => 'Updated Name', 'example' => 'Jane'],
+                    2 => ['placeholder' => 'Visit Day', 'example' => 'Friday'],
+                ],
+            ],
+        ], [
+            'header' => [
+                1 => ['source' => 'member.name', 'placeholder' => 'Header Name', 'example' => 'John Doe'],
+            ],
+            'body' => [
+                1 => ['source' => 'member.name', 'name' => 'member_name', 'placeholder' => 'Member Name', 'example' => 'John Doe', 'type' => 'text'],
+                2 => ['source' => 'custom', 'name' => 'visit_day', 'placeholder' => 'Visit Day', 'example' => 'Friday', 'type' => 'text'],
+            ],
+        ]);
+
+        $bodyMap = $merged['variable_placeholder']['body'];
+
+        $this->assertSame('Updated Name', $bodyMap[1]['placeholder']);
+        $this->assertSame('Jane', $bodyMap[1]['example']);
+        $this->assertSame('member.name', $bodyMap[1]['source']);
+        $this->assertSame('member_name', $bodyMap[1]['name']);
+        $this->assertSame('custom', $bodyMap[2]['source']);
+        $this->assertSame('visit_day', $bodyMap[2]['name']);
+        $this->assertSame(
+            'member.name',
+            $merged['variable_placeholder']['header'][1]['source'],
+        );
+    }
 }
