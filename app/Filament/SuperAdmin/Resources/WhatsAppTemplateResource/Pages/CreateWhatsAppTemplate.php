@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages;
 
+use App\Filament\Concerns\InteractsWithTemplateVariableInsertion;
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource;
 use App\Models\WhatsAppTemplate;
 use App\Services\WhatsApp\TemplateContentNormalizer;
@@ -12,6 +13,8 @@ use Filament\Resources\Pages\CreateRecord;
 
 class CreateWhatsAppTemplate extends CreateRecord
 {
+    use InteractsWithTemplateVariableInsertion;
+
     protected static string $resource = WhatsAppTemplateResource::class;
 
     /**

@@ -20,6 +20,7 @@ use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateEditContract;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsApp\TemplateNameCooldown;
+use App\Services\WhatsApp\TemplateVariableEditor;
 use App\Support\TemplateVariableMap;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
@@ -79,12 +80,26 @@ class WhatsAppTemplateService
         }
 
         $variables = TemplateVariableHelper::extractVariables($data->body);
+        $body = $data->body;
+        $placeholder = $data->variable_placeholder ?? TemplateVariableHelper::generateDefaultPlaceholders($variables);
+        $bodyMap = TemplateVariableMap::body($placeholder);
+        $densifiedBody = TemplateVariableEditor::densify($body, $bodyMap);
+
+        if ($densifiedBody['text'] !== $body || $densifiedBody['map'] !== $bodyMap) {
+            $body = $densifiedBody['text'];
+            $variables = TemplateVariableHelper::extractVariables($body);
+            $placeholder = [
+                'header' => TemplateVariableMap::header($placeholder),
+                'body' => $densifiedBody['map'],
+            ];
+        }
+
         $providerType = $this->providerTypeForGym($gymId);
 
         $normalizedHeader = TemplateContentNormalizer::normalizeHeader([
             'header_type' => $data->header_type,
             'header_text' => $data->header_text,
-            'variable_placeholder' => $data->variable_placeholder ?? TemplateVariableHelper::generateDefaultPlaceholders($variables),
+            'variable_placeholder' => $placeholder,
         ]);
 
         $normalizedHeader['footer'] = TemplateContentNormalizer::normalizeFooter($data->footer);
@@ -95,7 +110,7 @@ class WhatsAppTemplateService
             'gym_id' => $gymId,
             'name' => $data->name,
             'display_name' => $data->display_name,
-            'body' => $data->body,
+            'body' => $body,
             'category' => $data->category,
             'header_type' => $normalizedHeader['header_type'],
             'header_text' => $normalizedHeader['header_text'],
@@ -133,6 +148,16 @@ class WhatsAppTemplateService
                     'body' => TemplateVariableHelper::generateDefaultPlaceholders($updateData['variables']),
                 ];
             }
+
+            $updateBodyMap = TemplateVariableMap::body($updateData['variable_placeholder']);
+            $densifiedBody = TemplateVariableEditor::densify($updateData['body'], $updateBodyMap);
+            $updateData['body'] = $densifiedBody['text'];
+            $updateData['variable_placeholder'] = [
+                'header' => TemplateVariableMap::header($updateData['variable_placeholder']),
+                'body' => $densifiedBody['map'],
+            ];
+            $updateData['variables'] = TemplateVariableHelper::extractVariables($densifiedBody['text']);
+            $updateData['variable_count'] = count($updateData['variables']);
         }
 
         $basePlaceholders = $updateData['variable_placeholder'] ?? $template->variable_placeholder;
