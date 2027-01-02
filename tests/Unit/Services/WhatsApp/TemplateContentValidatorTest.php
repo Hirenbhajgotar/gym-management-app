@@ -217,4 +217,132 @@ final class TemplateContentValidatorTest extends TestCase
 
         TemplateContentValidator::assertTemplateValid($template, WhatsAppProviderTypeEnum::WABA->value);
     }
+
+    #[Test]
+    public function it_accepts_a_static_60_character_footer_without_variables(): void
+    {
+        foreach ([WhatsAppProviderTypeEnum::WABA->value, WhatsAppProviderTypeEnum::TWILIO->value, null] as $providerType) {
+            $errors = TemplateContentValidator::footerErrors('Reply STOP to opt out. ' . str_repeat('a', 37), $providerType);
+
+            $this->assertSame([], $errors, 'A 60-character static footer should be valid.');
+        }
+    }
+
+    #[Test]
+    public function it_rejects_a_footer_longer_than_60_characters(): void
+    {
+        $errors = TemplateContentValidator::footerErrors(str_repeat('a', 61), WhatsAppProviderTypeEnum::WABA->value);
+
+        $this->assertSame(
+            [TemplateContentValidator::FOOTER_TOO_LONG_MESSAGE],
+            $errors['footer'] ?? [],
+        );
+    }
+
+    /**
+     * @return array<string, array{footer: string}>
+     */
+    public static function footerVariables(): array
+    {
+        return [
+            'positional token' => ['footer' => 'Replies stop for {{1}}'],
+            'repeated token' => ['footer' => 'Hi {{1}} / {{1}}'],
+            'named token' => ['footer' => 'Hi {{member_name}}'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('footerVariables')]
+    public function it_rejects_variables_in_a_footer(string $footer): void
+    {
+        foreach ([WhatsAppProviderTypeEnum::WABA->value, WhatsAppProviderTypeEnum::TWILIO->value, null] as $providerType) {
+            $errors = TemplateContentValidator::footerErrors($footer, $providerType);
+
+            $this->assertSame(
+                [TemplateContentValidator::FOOTER_VARIABLES_MESSAGE],
+                $errors['footer'] ?? [],
+            );
+        }
+    }
+
+    #[Test]
+    public function it_rejects_newlines_in_a_footer_on_twilio_only(): void
+    {
+        $footer = "Reply STOP\nto opt out";
+
+        $this->assertSame(
+            [TemplateContentValidator::FOOTER_TWILIO_NEWLINES_MESSAGE],
+            TemplateContentValidator::footerErrors($footer, WhatsAppProviderTypeEnum::TWILIO->value)['footer'] ?? [],
+        );
+        $this->assertSame(
+            [],
+            TemplateContentValidator::footerErrors($footer, WhatsAppProviderTypeEnum::WABA->value),
+        );
+    }
+
+    /**
+     * @return array<string, array{footer: string}>
+     */
+    public static function footerEmojis(): array
+    {
+        return [
+            'smiley' => ['footer' => 'Thanks 😊'],
+            'flag' => ['footer' => 'India 🇮🇳'],
+            'keycap' => ['footer' => 'Press 1️⃣'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('footerEmojis')]
+    public function it_rejects_emojis_in_a_footer_on_twilio_only(string $footer): void
+    {
+        $this->assertSame(
+            [TemplateContentValidator::FOOTER_TWILIO_EMOJI_MESSAGE],
+            TemplateContentValidator::footerErrors($footer, WhatsAppProviderTypeEnum::TWILIO->value)['footer'] ?? [],
+        );
+        $this->assertSame(
+            [],
+            TemplateContentValidator::footerErrors($footer, WhatsAppProviderTypeEnum::WABA->value),
+        );
+    }
+
+    #[Test]
+    public function it_accepts_copyright_and_decorative_symbols_in_a_twilio_footer(): void
+    {
+        $errors = TemplateContentValidator::footerErrors(
+            '© 2027 FitZone • Reply STOP to opt out',
+            WhatsAppProviderTypeEnum::TWILIO->value,
+        );
+
+        $this->assertSame([], $errors);
+    }
+
+    #[Test]
+    public function assert_content_data_throws_validation_exception_with_footer_errors(): void
+    {
+        try {
+            TemplateContentValidator::assertContentData([
+                'footer' => 'Thanks 😊',
+            ], WhatsAppProviderTypeEnum::TWILIO->value);
+
+            $this->fail('Invalid footer data should throw a ValidationException.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(
+                [TemplateContentValidator::FOOTER_TWILIO_EMOJI_MESSAGE],
+                $exception->errors()['footer'] ?? [],
+            );
+        }
+    }
+
+    #[Test]
+    public function assert_template_valid_rejects_a_tampered_stored_footer(): void
+    {
+        $template = new WhatsAppTemplate([
+            'footer' => "Reply STOP\nto opt out",
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        TemplateContentValidator::assertTemplateValid($template, WhatsAppProviderTypeEnum::TWILIO->value);
+    }
 }

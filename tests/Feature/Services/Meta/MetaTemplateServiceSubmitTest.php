@@ -637,4 +637,18 @@ final class MetaTemplateServiceSubmitTest extends TestCase
         $this->assertFalse($result->success);
         $this->assertSame(TemplateContentValidator::HEADER_TEXT_MARKDOWN_MESSAGE, $result->error);
     }
+
+    #[Test]
+    public function it_rejects_a_tampered_stored_footer_before_contacting_meta(): void
+    {
+        $this->template->footer = 'Reply to {{1}}';
+        $this->template->save();
+
+        $this->apiMock->shouldReceive('post')->never();
+
+        $result = $this->service->submitTemplate($this->template->fresh());
+
+        $this->assertFalse($result->success);
+        $this->assertSame(TemplateContentValidator::FOOTER_VARIABLES_MESSAGE, $result->error);
+    }
 }

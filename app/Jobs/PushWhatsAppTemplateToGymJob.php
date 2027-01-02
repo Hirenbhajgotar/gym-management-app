@@ -110,6 +110,7 @@ class PushWhatsAppTemplateToGymJob implements ShouldQueue
             'category' => $template->category,
             'header_type' => $template->header_type?->value,
             'header_text' => $template->header_text,
+            'footer' => $template->footer,
             'variables' => $template->variables,
             'variable_count' => $template->variable_count,
             'variable_placeholder' => $template->variable_placeholder,

@@ -36,6 +36,7 @@ final class TemplateEditContract
         'category',
         'header_type',
         'header_text',
+        'footer',
         'variable_placeholder',
         'variables',
         'variable_count',

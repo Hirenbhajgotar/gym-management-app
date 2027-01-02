@@ -79,6 +79,7 @@ final class TemplateContentNormalizer
 
         $data['header_type'] = $headerType;
         $data['header_text'] = $headerText;
+        $data['footer'] = self::normalizeFooter($data['footer'] ?? null);
         $data['variable_placeholder'] = [
             'header' => $headerPlaceholder,
             'body' => $normalizedPlaceholder,
@@ -134,6 +135,15 @@ final class TemplateContentNormalizer
         return is_scalar($value)
             ? (string) $value
             : 'invalid';
+    }
+
+    public static function normalizeFooter(mixed $footer): ?string
+    {
+        if (! is_string($footer) || trim($footer) === '') {
+            return null;
+        }
+
+        return $footer;
     }
 
     private static function normalizeHeaderText(mixed $headerText, string $headerType): ?string

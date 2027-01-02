@@ -133,7 +133,7 @@ class EditWhatsAppTemplate extends EditRecord
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
         $data = WhatsAppTemplateResource::enforceEditConstraints($record, $data);
 
-        TemplateContentValidator::assertHeaderData(
+        TemplateContentValidator::assertContentData(
             $data,
             WhatsAppTemplateResource::providerTypeForCurrentTenant(),
         );

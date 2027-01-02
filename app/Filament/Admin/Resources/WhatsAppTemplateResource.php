@@ -16,6 +16,7 @@ use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\CreateWhatsAppTe
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\EditWhatsAppTemplate;
 use App\Filament\Admin\Resources\WhatsAppTemplateResource\Pages\ListWhatsAppTemplates;
 use App\Filament\BaseResources\BaseResource;
+use App\Filament\Components\WhatsAppTemplateFooterSchema;
 use App\Filament\Components\WhatsAppTemplateHeaderSchema;
 use App\Interfaces\TemplateManagementInterface;
 use App\Models\Gym;
@@ -207,6 +208,7 @@ class WhatsAppTemplateResource extends BaseResource
                                             : ($blueprintHeaderType ?? WhatsAppTemplateHeaderTypeEnum::NONE->value),
                                     );
                                     $set('header_text', $template['header_text'] ?? null);
+                                    $set('footer', $template['footer'] ?? null);
 
                                     if (filled($template['variable_placeholder'])) {
                                         $set('variable_placeholder', $template['variable_placeholder']);
@@ -301,6 +303,11 @@ class WhatsAppTemplateResource extends BaseResource
                     ->columns(2),
 
                 WhatsAppTemplateHeaderSchema::make(
+                    $providerType,
+                    fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
+                ),
+
+                WhatsAppTemplateFooterSchema::make(
                     $providerType,
                     fn (?WhatsAppTemplate $record): bool => static::isContentLocked($record),
                 ),
@@ -983,6 +990,7 @@ class WhatsAppTemplateResource extends BaseResource
                     'category' => $template->category,
                     'header_type' => $template->header_type,
                     'header_text' => $template->header_text,
+                    'footer' => $template->footer,
                     'variable_placeholder' => $template->variable_placeholder,
                     'variables' => $template->variables,
                     'variable_count' => $template->variable_count,

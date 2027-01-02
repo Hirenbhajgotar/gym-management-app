@@ -20,6 +20,8 @@ final class TemplateContentValidator
 {
     public const HEADER_TEXT_MAX_LENGTH = 60;
 
+    public const FOOTER_MAX_LENGTH = 60;
+
     public const INVALID_HEADER_TYPE_MESSAGE = 'The header modality must be one of: none, text, image, or document.';
 
     public const TWILIO_TEXT_HEADER_MESSAGE = 'Text headers are not available on Twilio-provisioned gyms because Twilio card headers require button actions, which are not supported yet.';
@@ -35,6 +37,14 @@ final class TemplateContentValidator
     public const HEADER_TEXT_MARKDOWN_MESSAGE = 'The header text cannot contain Markdown special characters (*, _, ~, or `) on Meta.';
 
     public const HEADER_TEXT_NOT_ALLOWED_MESSAGE = 'The header text must be empty unless the text header modality is selected.';
+
+    public const FOOTER_TOO_LONG_MESSAGE = 'The template footer may not be longer than 60 characters.';
+
+    public const FOOTER_VARIABLES_MESSAGE = 'The template footer cannot contain variables ({{1}}, {{2}}, etc.); it must be static text.';
+
+    public const FOOTER_TWILIO_NEWLINES_MESSAGE = 'The template footer cannot contain newlines on Twilio (error 63040). Use a single line of text.';
+
+    public const FOOTER_TWILIO_EMOJI_MESSAGE = 'The template footer cannot contain emojis on Twilio (error 63040). Use plain text only.';
 
     /**
      * @return array<string, list<string>>
@@ -96,6 +106,39 @@ final class TemplateContentValidator
     }
 
     /**
+     * @return array<string, list<string>>
+     */
+    public static function footerErrors(mixed $footer, ?string $providerType = null): array
+    {
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        if (! is_string($footer) || trim($footer) === '') {
+            return $errors;
+        }
+
+        if (mb_strlen($footer, 'UTF-8') > self::FOOTER_MAX_LENGTH) {
+            $errors['footer'][] = self::FOOTER_TOO_LONG_MESSAGE;
+        }
+
+        if (preg_match('/\{\{.*?\}\}/s', $footer) === 1) {
+            $errors['footer'][] = self::FOOTER_VARIABLES_MESSAGE;
+        }
+
+        if ($providerType === WhatsAppProviderTypeEnum::TWILIO->value) {
+            if (preg_match('/[\r\n]/', $footer) === 1) {
+                $errors['footer'][] = self::FOOTER_TWILIO_NEWLINES_MESSAGE;
+            }
+
+            if (self::containsEmoji($footer)) {
+                $errors['footer'][] = self::FOOTER_TWILIO_EMOJI_MESSAGE;
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException
@@ -114,15 +157,54 @@ final class TemplateContentValidator
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    public static function assertFooterData(array $data, ?string $providerType = null): void
+    {
+        $errors = self::footerErrors($data['footer'] ?? null, $providerType);
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    public static function assertContentData(array $data, ?string $providerType = null): void
+    {
+        /** @var array<string, list<string>> $errors */
+        $errors = [];
+
+        foreach ([
+            self::headerErrors($data['header_type'] ?? null, $data['header_text'] ?? null, $providerType),
+            self::footerErrors($data['footer'] ?? null, $providerType),
+        ] as $groupErrors) {
+            foreach ($groupErrors as $field => $messages) {
+                $errors[$field] = [...($errors[$field] ?? []), ...$messages];
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * @throws ValidationException
      */
     public static function assertTemplateValid(WhatsAppTemplate $template, ?string $providerType = null): void
     {
         $attributes = $template->getAttributes();
 
-        self::assertHeaderData([
+        self::assertContentData([
             'header_type' => $attributes['header_type'] ?? null,
             'header_text' => $attributes['header_text'] ?? null,
+            'footer' => $attributes['footer'] ?? null,
         ], $providerType);
     }
 
@@ -147,6 +229,15 @@ final class TemplateContentValidator
             $errors = self::headerErrors($headerType, $value, $providerType);
 
             foreach ($errors['header_text'] ?? [] as $message) {
+                $fail($message);
+            }
+        };
+    }
+
+    public static function footerValidationRule(?string $providerType): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($providerType): void {
+            foreach (self::footerErrors($value, $providerType)['footer'] ?? [] as $message) {
                 $fail($message);
             }
         };
@@ -185,5 +276,13 @@ final class TemplateContentValidator
         }
 
         return is_scalar($headerType) ? (string) $headerType : 'invalid';
+    }
+
+    private static function containsEmoji(string $text): bool
+    {
+        $withoutTextSymbols = preg_replace('/[©®™]/u', '', $text);
+
+        return is_string($withoutTextSymbols)
+            && preg_match('/[\p{Emoji_Presentation}\p{Extended_Pictographic}\x{FE0F}]/u', $withoutTextSymbols) === 1;
     }
 }

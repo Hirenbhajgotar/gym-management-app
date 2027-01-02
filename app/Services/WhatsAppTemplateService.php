@@ -58,6 +58,7 @@ class WhatsAppTemplateService
                 is_default: false,
                 header_type: $template->header_type,
                 header_text: $template->header_text,
+                footer: $template->footer,
             ));
         }
 
@@ -86,7 +87,9 @@ class WhatsAppTemplateService
             'variable_placeholder' => $data->variable_placeholder ?? TemplateVariableHelper::generateDefaultPlaceholders($variables),
         ]);
 
-        TemplateContentValidator::assertHeaderData($normalizedHeader, $providerType);
+        $normalizedHeader['footer'] = TemplateContentNormalizer::normalizeFooter($data->footer);
+
+        TemplateContentValidator::assertContentData($normalizedHeader, $providerType);
 
         $template = WhatsAppTemplate::query()->create([
             'gym_id' => $gymId,
@@ -96,6 +99,7 @@ class WhatsAppTemplateService
             'category' => $data->category,
             'header_type' => $normalizedHeader['header_type'],
             'header_text' => $normalizedHeader['header_text'],
+            'footer' => $normalizedHeader['footer'],
             'language' => $data->language ?? MetaTemplateService::defaultTemplateLanguage(),
             'variables' => $variables,
             'variable_count' => count($variables),
@@ -138,9 +142,17 @@ class WhatsAppTemplateService
             'variable_placeholder' => $basePlaceholders,
         ]);
 
+        $updateData['footer'] = TemplateContentNormalizer::normalizeFooter(
+            $updateData['footer'] ?? $template->footer,
+        );
+
         $providerType = $this->providerTypeForGym($template->gym_id);
 
-        TemplateContentValidator::assertHeaderData($normalizedHeader, $providerType);
+        TemplateContentValidator::assertContentData([
+            'header_type' => $normalizedHeader['header_type'],
+            'header_text' => $normalizedHeader['header_text'],
+            'footer' => $updateData['footer'],
+        ], $providerType);
 
         $updateData['header_type'] = $normalizedHeader['header_type'];
         $updateData['header_text'] = $normalizedHeader['header_text'];

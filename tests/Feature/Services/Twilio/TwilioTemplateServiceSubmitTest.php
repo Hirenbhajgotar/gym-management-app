@@ -109,4 +109,28 @@ final class TwilioTemplateServiceSubmitTest extends TestCase
         $this->assertTrue($result->success);
         $this->assertSame('HX_new_485', $result->sid);
     }
+
+    #[Test]
+    public function it_rejects_a_tampered_stored_footer_before_contacting_twilio(): void
+    {
+        $template = WhatsAppTemplate::factory()->create([
+            'gym_id' => $this->gym->id,
+            'name' => 'twilio_tampered_footer',
+            'display_name' => 'Twilio Tampered Footer',
+            'body' => 'Body text',
+            'category' => 'utility',
+            'status' => WhatsAppTemplateStatusEnum::DRAFT,
+            'is_default' => false,
+            'is_active' => true,
+            'footer' => "Reply STOP\nto opt out",
+        ]);
+
+        Http::fake();
+
+        $result = $this->service->submitTemplate($template);
+
+        $this->assertFalse($result->success);
+        $this->assertSame(TemplateContentValidator::FOOTER_TWILIO_NEWLINES_MESSAGE, $result->error);
+        Http::assertNothingSent();
+    }
 }
