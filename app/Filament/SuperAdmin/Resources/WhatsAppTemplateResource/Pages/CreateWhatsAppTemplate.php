@@ -5,31 +5,54 @@ declare(strict_types=1);
 namespace App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource\Pages;
 
 use App\Filament\SuperAdmin\Resources\WhatsAppTemplateResource;
-use App\Services\Support\TemplateVariableHelper;
+use App\Models\WhatsAppTemplate;
+use App\Services\WhatsApp\TemplateContentNormalizer;
+use App\Services\WhatsApp\TemplateContentValidator;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateWhatsAppTemplate extends CreateRecord
 {
     protected static string $resource = WhatsAppTemplateResource::class;
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $templateBody = is_string($data['body']) ? $data['body'] : '';
-
         $data['is_default'] = true;
         $data['gym_id'] = null;
-        $data['variable_count'] = preg_match_all('/\{\{\d+\}\}/', $templateBody);
-        $data['variables'] = TemplateVariableHelper::extractVariables($templateBody);
 
-        return $data;
+        return $this->normalizeBlueprintData($data);
     }
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $templateBody = is_string($data['body']) ? $data['body'] : '';
+        return $this->normalizeBlueprintData($data);
+    }
 
-        $data['variable_count'] = preg_match_all('/\{\{\d+\}\}/', $templateBody);
-        $data['variables'] = TemplateVariableHelper::extractVariables($templateBody);
+    protected function afterCreate(): void
+    {
+        /** @var WhatsAppTemplate $record */
+        $record = $this->record;
+
+        $record->is_default = true;
+        $record->gym_id = null;
+        $record->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeBlueprintData(array $data): array
+    {
+        $data = TemplateContentNormalizer::normalize($data);
+        TemplateContentValidator::assertHeaderData($data, null);
 
         return $data;
     }

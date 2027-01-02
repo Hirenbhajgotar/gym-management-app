@@ -95,6 +95,7 @@ class ListWhatsAppTemplates extends ListRecords
 
     private function importDefaultTemplatesAction(array $data): void
     {
+        /** @var \App\Models\Gym|null $tenant */
         $tenant = Filament::getTenant();
         if (! $tenant) {
             Notification::make()
@@ -106,7 +107,7 @@ class ListWhatsAppTemplates extends ListRecords
             return;
         }
 
-        $selectedNames = $data['template_names'] ?? [];
+        $selectedNames = is_array($data['template_names'] ?? null) ? $data['template_names'] : [];
 
         if (blank($selectedNames)) {
             Notification::make()
@@ -124,6 +125,7 @@ class ListWhatsAppTemplates extends ListRecords
             ->pluck('name')
             ->all();
 
+        /** @var \Illuminate\Support\Collection<int, WhatsAppTemplate> $templatesToImport */
         $templatesToImport = collect();
         $cooldownBlocked = [];
         $skippedCount = 0;
@@ -141,7 +143,7 @@ class ListWhatsAppTemplates extends ListRecords
                 continue;
             }
 
-            $availableAfter = TemplateNameCooldown::availableAfter((int) $tenant->id, $selectedName);
+            $availableAfter = TemplateNameCooldown::availableAfter($tenant->id, $selectedName);
 
             if ($availableAfter !== null) {
                 $cooldownBlocked[$selectedName] = $availableAfter->toDateString();
@@ -150,7 +152,15 @@ class ListWhatsAppTemplates extends ListRecords
                 continue;
             }
 
-            $templatesToImport->push($globalDefaults->get($selectedName));
+            $template = $globalDefaults->get($selectedName);
+
+            if (! $template instanceof WhatsAppTemplate) {
+                $skippedCount++;
+
+                continue;
+            }
+
+            $templatesToImport->push($template);
         }
 
         $importedCount = $templatesToImport->count();
@@ -162,6 +172,8 @@ class ListWhatsAppTemplates extends ListRecords
                 'display_name' => $template->display_name,
                 'body' => $template->body,
                 'category' => $template->category,
+                'header_type' => $template->header_type?->value,
+                'header_text' => $template->header_text,
                 'variables' => json_encode($template->variables),
                 'variable_count' => $template->variable_count,
                 'variable_placeholder' => json_encode(

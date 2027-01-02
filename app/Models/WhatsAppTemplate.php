@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Casts\TemplateVariableMapCast;
 use App\Enums\TemplateCategoryEnum;
+use App\Enums\WhatsAppTemplateHeaderTypeEnum;
 use App\Enums\WhatsAppTemplateStatusEnum;
 use App\Observers\WhatsAppTemplateObserver;
 use App\Support\TemplateVariableMap;
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property string $display_name
  * @property string|null $body
  * @property TemplateCategoryEnum|null $category
+ * @property WhatsAppTemplateHeaderTypeEnum|null $header_type
+ * @property string|null $header_text
  * @property string $language
  * @property array<array-key, mixed>|null $variables
  * @property int|null $variable_count
@@ -61,6 +64,8 @@ use Illuminate\Support\Carbon;
  * @method static Builder<static>|WhatsAppTemplate whereDeletedAt($value)
  * @method static Builder<static>|WhatsAppTemplate whereDisplayName($value)
  * @method static Builder<static>|WhatsAppTemplate whereGymId($value)
+ * @method static Builder<static>|WhatsAppTemplate whereHeaderText($value)
+ * @method static Builder<static>|WhatsAppTemplate whereHeaderType($value)
  * @method static Builder<static>|WhatsAppTemplate whereId($value)
  * @method static Builder<static>|WhatsAppTemplate whereIsActive($value)
  * @method static Builder<static>|WhatsAppTemplate whereIsDefault($value)
@@ -101,6 +106,8 @@ class WhatsAppTemplate extends Model
         'display_name',
         'body',
         'category',
+        'header_type',
+        'header_text',
         'language',
         // Computed/derived fields (explicitly set by services, not from form input)
         'variables',
@@ -128,6 +135,7 @@ class WhatsAppTemplate extends Model
             'provider_deletion_permanent_failure_at' => 'datetime',
             'provider_deletion_failure_reason' => 'string',
             'category' => TemplateCategoryEnum::class,
+            'header_type' => WhatsAppTemplateHeaderTypeEnum::class,
             'status' => WhatsAppTemplateStatusEnum::class,
         ];
     }

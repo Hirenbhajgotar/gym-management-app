@@ -19,6 +19,7 @@ use App\Models\WhatsAppAccount;
 use App\Models\WhatsAppTemplate;
 use App\Services\Support\TemplateVariableHelper;
 use App\Services\Support\WhatsAppTemplateStatusMapper;
+use App\Services\WhatsApp\TemplateContentValidator;
 use App\Services\WhatsApp\TemplateFieldMapper;
 use App\Services\WhatsAppTemplateService as BaseTemplateService;
 use Exception;
@@ -28,6 +29,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 use Twilio\Exceptions\RestException;
@@ -95,10 +97,23 @@ class TwilioTemplateService implements TemplateManagementInterface
         }
 
         try {
-            $template = $template?->fresh();
+            $template = $template->fresh();
 
-            if ($template?->status === WhatsAppTemplateStatusEnum::PENDING) {
+            if (! $template) {
+                return new TemplateSubmissionResult(success: false, error: 'Template no longer exists.');
+            }
+
+            if ($template->status === WhatsAppTemplateStatusEnum::PENDING) {
                 return new TemplateSubmissionResult(success: false, error: 'Template is already pending verification.');
+            }
+
+            try {
+                TemplateContentValidator::assertTemplateValid($template, WhatsAppProviderTypeEnum::TWILIO->value);
+            } catch (ValidationException $exception) {
+                return new TemplateSubmissionResult(
+                    success: false,
+                    error: TemplateContentValidator::firstError($exception),
+                );
             }
 
             return $this->processTwilioSubmission($template, $account);

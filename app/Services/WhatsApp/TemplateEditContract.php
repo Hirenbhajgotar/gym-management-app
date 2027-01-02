@@ -30,10 +30,12 @@ final class TemplateEditContract
     /**
      * @var array<int, string>
      */
-    private const LOCKED_CONTENT_FIELDS = [
+    public const LOCKED_CONTENT_FIELDS = [
         'body',
         'display_name',
         'category',
+        'header_type',
+        'header_text',
         'variable_placeholder',
         'variables',
         'variable_count',
