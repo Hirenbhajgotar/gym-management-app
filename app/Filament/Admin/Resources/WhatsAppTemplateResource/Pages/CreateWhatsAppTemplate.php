@@ -53,6 +53,10 @@ class CreateWhatsAppTemplate extends CreateRecord
                     $data['header_text'] = $template['header_text'];
                 }
 
+                if (filled($template['footer'] ?? null)) {
+                    $data['footer'] = $template['footer'];
+                }
+
                 if (filled($template['variable_placeholder'] ?? null)) {
                     $formPlaceholders = is_array($data['variable_placeholder'] ?? null) ? $data['variable_placeholder'] : [];
                     $defaultPlaceholders = is_array($template['variable_placeholder']) ? $template['variable_placeholder'] : [];
@@ -98,7 +102,7 @@ class CreateWhatsAppTemplate extends CreateRecord
         // Normalize: fill null/missing values, build variables array
         $data = WhatsAppTemplateResource::normalizeTemplateData($data);
 
-        TemplateContentValidator::assertHeaderData(
+        TemplateContentValidator::assertContentData(
             $data,
             WhatsAppTemplateResource::providerTypeForCurrentTenant(),
         );

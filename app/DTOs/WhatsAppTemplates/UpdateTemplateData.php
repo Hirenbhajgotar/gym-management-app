@@ -25,6 +25,7 @@ readonly class UpdateTemplateData
         public ?bool $is_default = null,
         public WhatsAppTemplateHeaderTypeEnum|string|null $header_type = null,
         public ?string $header_text = null,
+        public ?string $footer = null,
     ) {}
 
     /**
@@ -46,6 +47,7 @@ readonly class UpdateTemplateData
                 ? $this->header_type->value
                 : $this->header_type,
             'header_text' => $this->header_text,
+            'footer' => $this->footer,
         ], fn ($value) => $value !== null);
     }
 
@@ -68,6 +70,7 @@ readonly class UpdateTemplateData
             is_default: $data['is_default'] ?? null,
             header_type: $headerType instanceof WhatsAppTemplateHeaderTypeEnum || is_string($headerType) ? $headerType : null,
             header_text: is_string($data['header_text'] ?? null) ? $data['header_text'] : null,
+            footer: is_string($data['footer'] ?? null) ? $data['footer'] : null,
         );
     }
 }

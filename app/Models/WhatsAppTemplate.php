@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property TemplateCategoryEnum|null $category
  * @property WhatsAppTemplateHeaderTypeEnum|null $header_type
  * @property string|null $header_text
+ * @property string|null $footer
  * @property string $language
  * @property array<array-key, mixed>|null $variables
  * @property int|null $variable_count
@@ -63,6 +64,7 @@ use Illuminate\Support\Carbon;
  * @method static Builder<static>|WhatsAppTemplate whereCreatedAt($value)
  * @method static Builder<static>|WhatsAppTemplate whereDeletedAt($value)
  * @method static Builder<static>|WhatsAppTemplate whereDisplayName($value)
+ * @method static Builder<static>|WhatsAppTemplate whereFooter($value)
  * @method static Builder<static>|WhatsAppTemplate whereGymId($value)
  * @method static Builder<static>|WhatsAppTemplate whereHeaderText($value)
  * @method static Builder<static>|WhatsAppTemplate whereHeaderType($value)
@@ -108,6 +110,7 @@ class WhatsAppTemplate extends Model
         'category',
         'header_type',
         'header_text',
+        'footer',
         'language',
         // Computed/derived fields (explicitly set by services, not from form input)
         'variables',

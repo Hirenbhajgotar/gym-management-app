@@ -52,7 +52,7 @@ class CreateWhatsAppTemplate extends CreateRecord
     private function normalizeBlueprintData(array $data): array
     {
         $data = TemplateContentNormalizer::normalize($data);
-        TemplateContentValidator::assertHeaderData($data, null);
+        TemplateContentValidator::assertContentData($data, null);
 
         return $data;
     }

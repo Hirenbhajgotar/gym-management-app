@@ -28,7 +28,7 @@ class EditWhatsAppTemplate extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $data = TemplateContentNormalizer::normalize($data);
-        TemplateContentValidator::assertHeaderData($data, null);
+        TemplateContentValidator::assertContentData($data, null);
 
         return $data;
     }

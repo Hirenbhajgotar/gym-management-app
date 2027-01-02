@@ -174,6 +174,7 @@ class ListWhatsAppTemplates extends ListRecords
                 'category' => $template->category,
                 'header_type' => $template->header_type?->value,
                 'header_text' => $template->header_text,
+                'footer' => $template->footer,
                 'variables' => json_encode($template->variables),
                 'variable_count' => $template->variable_count,
                 'variable_placeholder' => json_encode(
